@@ -28,9 +28,9 @@ const OUTLINE =
 const STEPS = [
   {
     n: "01",
-    title: "Measure online",
+    title: "Send photos or measure",
     body:
-      "Length times width for each bed.",
+      "Snap a few photos of your beds, or measure them online. Either works.",
   },
   {
     n: "02",

@@ -225,6 +225,48 @@ export default function RequestEstimateForm({
         </div>
       </fieldset>
 
+      {/* Photos. Uploaded to storage as they are picked, previewed locally. */}
+      <div>
+        <label className={LABEL}>Photos of the beds</label>
+        <p className="-mt-1 mb-3 text-sm text-[var(--ink-soft)]">
+          A wide shot of each bed and anything unusual, like a narrow gate or a
+          slope, gets you a tighter number faster.
+        </p>
+
+        <div className="flex flex-wrap gap-3">
+          {shots.map((s) => (
+            <div key={s.id} className="relative h-24 w-24 overflow-hidden rounded-lg border border-[var(--line)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.preview} alt={s.name} className="h-full w-full object-cover" />
+              {s.state !== "done" && (
+                <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs text-white">
+                  {s.state === "uploading" ? "…" : "failed"}
+                </span>
+              )}
+              <button type="button" onClick={() => removeShot(s.id)} aria-label={`Remove ${s.name}`} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-xs text-white">
+                ×
+              </button>
+            </div>
+          ))}
+
+          {shots.length === 0 ? (
+            // Nothing picked yet: one big, obvious button (opens the camera or photo library on a phone).
+            <button type="button" onClick={() => fileInput.current?.click()} className="flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-[var(--clay)] bg-[var(--paper-warm)] px-4 py-7 text-[var(--clay)] hover:bg-[var(--paper-deep)]">
+              <span className="text-3xl leading-none">+</span>
+              <span className="mt-2 text-lg font-medium">Add photos of your beds</span>
+              <span className="mt-1 text-sm text-[var(--ink-soft)]">Take them now or pick from your phone</span>
+            </button>
+          ) : shots.length < MAX_PHOTOS && (
+            <button type="button" onClick={() => fileInput.current?.click()} className="flex h-24 w-24 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--line-strong)] text-sm text-[var(--muted)] hover:border-[var(--clay)] hover:text-[var(--clay)]">
+              <span className="text-xl leading-none">+</span>
+              <span className="mt-1">Add more</span>
+            </button>
+          )}
+        </div>
+
+        <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label className={LABEL} htmlFor="re-name">Name</label>
@@ -261,41 +303,6 @@ export default function RequestEstimateForm({
           <option>Next week</option>
           <option>Just planning for now</option>
         </select>
-      </div>
-
-      {/* Photos. Uploaded to storage as they are picked, previewed locally. */}
-      <div>
-        <label className={LABEL}>Photos of the beds</label>
-        <p className="-mt-1 mb-3 text-sm text-[var(--ink-soft)]">
-          A wide shot of each bed and anything unusual, like a narrow gate or a
-          slope, gets you a tighter number faster.
-        </p>
-
-        <div className="flex flex-wrap gap-3">
-          {shots.map((s) => (
-            <div key={s.id} className="relative h-24 w-24 overflow-hidden rounded-lg border border-[var(--line)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={s.preview} alt={s.name} className="h-full w-full object-cover" />
-              {s.state !== "done" && (
-                <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs text-white">
-                  {s.state === "uploading" ? "…" : "failed"}
-                </span>
-              )}
-              <button type="button" onClick={() => removeShot(s.id)} aria-label={`Remove ${s.name}`} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-xs text-white">
-                ×
-              </button>
-            </div>
-          ))}
-
-          {shots.length < MAX_PHOTOS && (
-            <button type="button" onClick={() => fileInput.current?.click()} className="flex h-24 w-24 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--line-strong)] text-sm text-[var(--muted)] hover:border-[var(--clay)] hover:text-[var(--clay)]">
-              <span className="text-xl leading-none">+</span>
-              <span className="mt-1">Add</span>
-            </button>
-          )}
-        </div>
-
-        <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
       </div>
 
       <div>

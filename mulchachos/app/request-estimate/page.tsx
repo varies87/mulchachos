@@ -99,15 +99,15 @@ export default async function RequestEstimatePage({
         </p>
 
         {photoFirst && (
-          <ol className="mt-8 grid gap-4 sm:grid-cols-3">
+          <ol className="mt-6 grid grid-cols-3 gap-3 text-sm sm:text-base">
             {[
-              ["01", "Send photos of your beds"],
-              ["02", "Tell us your address"],
-              ["03", "Get your estimate by call or text"],
+              ["1", "Add photos"],
+              ["2", "Your address"],
+              ["3", "We call or text a price"],
             ].map(([n, t]) => (
-              <li key={n} className="rounded-lg border border-[var(--line)] p-4">
-                <span className={MONO + " text-xs text-[var(--clay)]"}>{n}</span>
-                <p className="mt-1 font-medium">{t}</p>
+              <li key={n} className="flex items-start gap-2">
+                <span className={MONO + " mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--clay)] text-[11px] text-white"}>{n}</span>
+                <span className="font-medium leading-snug">{t}</span>
               </li>
             ))}
           </ol>
