@@ -21,6 +21,10 @@ const CTA =
   "inline-block rounded-full bg-[var(--clay)] px-7 py-4 " +
   "text-lg font-medium text-white hover:bg-[var(--clay-deep)]";
 
+const OUTLINE =
+  "inline-block rounded-full border-2 border-[var(--clay)] px-7 py-[14px] " +
+  "text-lg font-medium text-[var(--clay)] hover:bg-[var(--clay)] hover:text-white";
+
 const STEPS = [
   {
     n: "01",
@@ -62,14 +66,21 @@ export default async function Home() {
           <span className="text-[var(--clay)]">delivered and spread.</span>
         </h1>
 
-        <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-          <a href="/estimate" className={CTA + " w-full text-center sm:w-auto"}>
-            Get my estimate
+        <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <a href="/request-estimate" className={CTA + " w-full text-center sm:w-auto"}>
+            Get a free estimate
           </a>
-          <a href="tel:214-708-7503" className="text-center text-base font-medium text-[var(--clay)] sm:text-left">
-            or call 214-708-7503
+          <a href="/estimate" className={OUTLINE + " w-full text-center sm:w-auto"}>
+            Measure it yourself
           </a>
         </div>
+        <p className="mt-4 text-[var(--ink-soft)]">
+          Send a few photos and we&apos;ll work out the rest, or{" "}
+          <a href="tel:214-708-7503" className="font-medium text-[var(--clay)] underline underline-offset-4">
+            call 214-708-7503
+          </a>
+          .
+        </p>
       </section>
 
       <DumpReel />
@@ -138,11 +149,14 @@ export default async function Home() {
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-3xl font-extrabold">Ready for fresh beds?</h2>
-            <p className="mt-2 text-white/85">Measure your beds and see what you need.</p>
+            <p className="mt-2 text-white/85">Send a few photos. We&apos;ll work out the material and amount.</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-            <a href="/estimate" className="inline-block rounded-full bg-white px-7 py-4 text-center text-lg font-medium text-[var(--clay)] hover:bg-white/90">
-              Get my estimate
+            <a href="/request-estimate" className="inline-block rounded-full bg-white px-7 py-4 text-center text-lg font-medium text-[var(--clay)] hover:bg-white/90">
+              Get a free estimate
+            </a>
+            <a href="/estimate" className="text-center font-medium text-white underline underline-offset-4">
+              or measure it yourself
             </a>
             <a href="tel:214-708-7503" className="text-center font-medium text-white underline underline-offset-4">
               or call 214-708-7503

@@ -156,6 +156,11 @@ export default function Estimator({
           <Step n="1" title="Measure your beds" />
           <p className="-mt-2 mb-5 text-[var(--ink-soft)]">
             Doesn&apos;t need to be perfect. It&apos;s an estimate.
+            Not sure how much you need?{" "}
+            <a href="/request-estimate" className="font-medium text-[var(--clay)] underline underline-offset-4">
+              Send us photos instead
+            </a>{" "}
+            and we&apos;ll work it out.
           </p>
 
           <div className="space-y-3">

@@ -14,7 +14,7 @@ import { decodeQuote } from "@/lib/quote-link";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Send your request",
+  title: "Get a free estimate",
   description:
     "Send your beds, a few photos, and the times that work. No payment and " +
     "nothing booked — we call or text to confirm the material and volume first.",
@@ -57,6 +57,9 @@ export default async function RequestEstimatePage({
       : null;
 
   const hasQuote = !!(material && quote && squareFeet > 0);
+  // No measurements and no on-site visit: the photo-first free estimate,
+  // which is where ads point.
+  const photoFirst = !hasQuote && params.visit !== "1";
   // Rock prices are texted, not shown, so they stay out of the page
   // entirely (hidden fields included). The server rebuilds the real total.
   const priced = hasQuote && showsPrice(material!.category);
@@ -82,18 +85,33 @@ export default async function RequestEstimatePage({
 
       <section className="mx-auto max-w-3xl px-6 pb-4 pt-12">
         <p className={MONO + " text-xs uppercase tracking-widest text-[var(--clay)]"}>
-          No commitment
+          {photoFirst ? "Free estimate" : "No commitment"}
         </p>
         <h1 className="mt-3 max-w-2xl text-4xl font-extrabold sm:text-5xl">
-          Send your request.
+          {photoFirst ? "Get a free estimate." : "Send your request."}
         </h1>
         <p className="mt-5 max-w-xl text-lg text-[var(--ink-soft)]">
           {params.visit === "1"
             ? "Tell us where the beds are and a Mulchacho will come measure, free. We'll text to set a time, and nothing is booked or charged until you say go."
             : hasQuote
             ? "Your estimate is attached below. Send it over with a couple of photos and we'll call or text to confirm the material and volume. Nothing is booked or charged."
-            : "Tell us about the beds and add a couple of photos. We'll call or text to confirm the material and volume — nothing is booked or charged until you say go."}
+            : "Send a few photos of your beds and your address. We'll figure out the material and amount and call or text you with an estimate. Nothing is booked or charged until you say go."}
         </p>
+
+        {photoFirst && (
+          <ol className="mt-8 grid gap-4 sm:grid-cols-3">
+            {[
+              ["01", "Send photos of your beds"],
+              ["02", "Tell us your address"],
+              ["03", "Get your estimate by call or text"],
+            ].map(([n, t]) => (
+              <li key={n} className="rounded-lg border border-[var(--line)] p-4">
+                <span className={MONO + " text-xs text-[var(--clay)]"}>{n}</span>
+                <p className="mt-1 font-medium">{t}</p>
+              </li>
+            ))}
+          </ol>
+        )}
       </section>
 
       <div className="mx-auto max-w-3xl px-6 pb-24 pt-6">
