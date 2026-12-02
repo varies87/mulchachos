@@ -148,8 +148,8 @@ export default function RequestEstimateForm({
         <h2 className="text-2xl font-extrabold">Request sent.</h2>
         <p className="mt-3 text-[var(--ink-soft)]">
           {visit
-            ? "Thanks — nothing is booked or charged. We will text you within a day to set a time to come measure. Want to talk it through now? Reach us at "
-            : "Thanks — nothing is booked or charged. We will call or text to go over the material and pick a delivery morning, usually within a day. Want to talk it through now? Reach us at "}
+            ? "Thanks. We'll text you to set a time for a Mulchacho to come out. Nothing is booked or charged. Want to talk now? "
+            : "Thanks. We'll call or text you with a price. Nothing is booked or charged. Want to talk now? "}
           <a href={"tel:" + PHONE} className="font-medium text-[var(--clay)]">
             {PHONE}
           </a>
@@ -218,31 +218,6 @@ export default function RequestEstimateForm({
         </a>
       )}
 
-      <fieldset>
-        <legend className="mb-2 text-sm font-medium">How should we price it?</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {[
-            { on: false, label: summary ? "Use my measurements" : "From my photos", note: "" },
-            { on: true, label: "Come measure (free)", note: "" },
-          ].map((o) => (
-            <button
-              key={o.label}
-              type="button"
-              aria-pressed={visit === o.on}
-              onClick={() => setVisit(o.on)}
-              className={
-                "rounded-lg border-2 px-4 py-3 text-left transition-colors " +
-                (visit === o.on
-                  ? "border-[var(--clay)] bg-[var(--paper-warm)]"
-                  : "border-[var(--line)] hover:border-[var(--line-strong)]")
-              }
-            >
-              <span className="block font-medium">{o.label}</span>
-              {o.note && <span className="mt-0.5 block text-sm text-[var(--ink-soft)]">{o.note}</span>}
-            </button>
-          ))}
-        </div>
-      </fieldset>
 
       {/* Photos. Uploaded to storage as they are picked, previewed locally. */}
       <div>
@@ -281,48 +256,39 @@ export default function RequestEstimateForm({
         <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
       </div>
 
+      <input type="hidden" name="zip" value={record.zip} />
+
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className={LABEL} htmlFor="re-name">Name</label>
-          <input id="re-name" name="name" required className={FIELD} autoComplete="name" />
-        </div>
         <div>
           <label className={LABEL} htmlFor="re-phone">Phone</label>
           <input id="re-phone" name="phone" type="tel" required className={FIELD} autoComplete="tel" placeholder="214-555-0100" />
         </div>
-      </div>
-
-      <div>
-        <label className={LABEL} htmlFor="re-email">Email (optional)</label>
-        <input id="re-email" name="email" type="email" className={FIELD} autoComplete="email" placeholder="you@email.com" />
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
         <div>
           <label className={LABEL} htmlFor="re-address">Address</label>
           <input id="re-address" name="address" required className={FIELD} autoComplete="street-address" placeholder="Street, Dallas" />
         </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className={LABEL} htmlFor="re-zip">ZIP (optional)</label>
-          <input id="re-zip" name="zip" defaultValue={record.zip} inputMode="numeric" maxLength={5} className={FIELD + " " + MONO} placeholder="75225" />
+          <label className={LABEL} htmlFor="re-name">Name (optional)</label>
+          <input id="re-name" name="name" className={FIELD} autoComplete="name" />
+        </div>
+        <div>
+          <label className={LABEL} htmlFor="re-email">Email (optional)</label>
+          <input id="re-email" name="email" type="email" className={FIELD} autoComplete="email" />
         </div>
       </div>
 
       <div>
-        <label className={LABEL} htmlFor="re-time">When works? (optional)</label>
-        <select id="re-time" name="preferred_time" className={FIELD} defaultValue="">
-          <option value="" disabled>Pick a window</option>
-          <option>As soon as you can</option>
-          <option>This week</option>
-          <option>Next week</option>
-          <option>Just planning for now</option>
-        </select>
+        <label className={LABEL} htmlFor="re-notes">Notes (optional)</label>
+        <textarea id="re-notes" name="notes" rows={2} className={FIELD} />
       </div>
 
-      <div>
-        <label className={LABEL} htmlFor="re-notes">Notes (optional)</label>
-        <textarea id="re-notes" name="notes" rows={3} className={FIELD} placeholder="Gate code, dogs, where to dump, questions…" />
-      </div>
+      <label className="flex items-center gap-3">
+        <input type="checkbox" checked={visit} onChange={(e) => setVisit(e.target.checked)} className="h-5 w-5 accent-[var(--clay)]" />
+        <span>Have a Mulchacho out for an estimate</span>
+      </label>
 
       <div className="flex flex-wrap items-center gap-4">
         <button disabled={pending || uploading} className={BTN}>

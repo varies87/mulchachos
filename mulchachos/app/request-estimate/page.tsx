@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import RequestEstimateForm from "@/components/RequestEstimateForm";
@@ -93,7 +92,7 @@ export default async function RequestEstimatePage({
         </h1>
         <p className="mt-5 max-w-xl text-lg text-[var(--ink-soft)]">
           {params.visit === "1"
-            ? "Tell us where the beds are and a Mulchacho will come measure, free. We'll text to set a time, and nothing is booked or charged until you say go."
+            ? "A Mulchacho will come out for a free estimate. No commitment."
             : hasQuote
             ? "Your estimate is attached below. Send it over with a couple of photos and we'll call or text to confirm the material and volume. Nothing is booked or charged."
             : "No commitment."}
@@ -114,22 +113,6 @@ export default async function RequestEstimatePage({
           </ol>
         )}
 
-        {photoFirst && (
-          <div className="mt-8 flex items-center gap-4 rounded-lg border border-[var(--line)] p-3">
-            <Image
-              src="/crew.jpg"
-              alt="The Preston Hollow Mulchachos crew"
-              width={96}
-              height={120}
-              className="h-[96px] w-[77px] shrink-0 rounded-md object-cover"
-            />
-            <p className="text-sm text-[var(--ink-soft)]">
-              <span className="block font-medium text-[var(--ink)]">Locally owned in Dallas.</span>
-              Started with a wagon. Four years and hundreds of jobs later,
-              it&apos;s a real crew.
-            </p>
-          </div>
-        )}
       </section>
 
       <div className="mx-auto max-w-3xl px-6 pb-24 pt-6">

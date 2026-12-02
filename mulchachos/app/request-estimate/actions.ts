@@ -28,12 +28,12 @@ export async function submitEstimateRequest(formData: FormData) {
     return Number.isFinite(n) && n > 0 ? n : null;
   };
 
-  const name = s("name");
+  // Name is optional; the table needs something, and the phone identifies them.
+  const name = s("name") || "No name given";
   const phone = s("phone");
   const email = s("email");
   const address = s("address");
 
-  if (!name) return { error: "Please add your name." };
   if (!phone) return { error: "Add a phone number so we can reach you." };
   // Email is optional; phone is how we reach people. Check it only if given.
   if (email && !looksLikeEmail(email)) return { error: "That email does not look right." };
@@ -51,7 +51,8 @@ export async function submitEstimateRequest(formData: FormData) {
     .filter((p) => typeof p === "string" && p.startsWith("requests/"))
     .slice(0, 12);
 
-  const zip = s("zip");
+  // ZIP from the estimator if they used it, otherwise pulled from the address.
+  const zip = s("zip") || (address.match(/\b(7[5-6]\d{3})\b/)?.[1] ?? "");
   const materialName = s("material_name");
   const squareFeet = num("square_feet");
   const depthInches = num("depth_inches");
@@ -137,14 +138,14 @@ export async function submitEstimateRequest(formData: FormData) {
   if (email && looksLikeEmail(email)) {
     const estimateLine =
       detail && !showsPrice(detail.material.category)
-        ? `${amountLabel(detail.material.category, detail.quote.billedYards)} of ${detail.material.name}. We'll text you a price, usually within a day.`
+        ? `${amountLabel(detail.material.category, detail.quote.billedYards)} of ${detail.material.name}. We'll text you a price.`
         : materialName && estimatedTotal
           ? `${materialName}, about ${usd(estimatedTotal)}` +
             (weedFabric ? ", plus weed fabric. We'll text you that price." : "")
           : materialName || null;
     await confirmToCustomer({
       to: email,
-      name,
+      name: s("name"), // blank becomes "Hi there,"
       estimateLine,
       billing: detail ? billingNote(detail.material.category, true) : null,
       siteVisit,

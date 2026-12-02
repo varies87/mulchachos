@@ -124,7 +124,7 @@ export default async function MaterialPage({
                 <span className="text-2xl font-extrabold text-[var(--ink)]">Priced per job</span>
                 <span className="mt-1 block">
                   Delivered and spread. Measure your beds online and we&apos;ll
-                  text you a price, usually within a day.
+                  text you a price.
                 </span>
               </p>
             )}

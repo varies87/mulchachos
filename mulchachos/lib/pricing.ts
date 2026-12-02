@@ -78,7 +78,7 @@ export function showsPrice(category: string): boolean {
   return category === "mulch";
 }
 
-export const ROCK_PRICE_NOTE = "We'll text you a price, usually within a day.";
+export const ROCK_PRICE_NOTE = "We'll text you a price.";
 
 // Weed fabric is never priced on the site, so its cost can be set per job.
 export const FABRIC_PRICE_NOTE = "Priced with your job. We'll text you that part.";

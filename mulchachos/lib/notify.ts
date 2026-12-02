@@ -86,7 +86,7 @@ export async function confirmToCustomer(opts: {
       <p style="font-size:16px;">Hi ${esc(first)},</p>
       <p style="font-size:16px;line-height:1.5;">
         ${opts.siteVisit
-          ? "Thanks for reaching out to Preston Hollow Mulchachos. We have your request for a free on-site estimate, and we'll text you shortly to set a time to come measure. Nothing is booked or charged yet."
+          ? "Thanks for reaching out to Preston Hollow Mulchachos. We have your request for a free on-site estimate, and we'll text you to set a time for a Mulchacho to come out. Nothing is booked or charged yet."
           : "Thanks for reaching out to Preston Hollow Mulchachos. We have your request and we'll call or text shortly to confirm the material and pick a delivery morning. Nothing is booked or charged yet."}
       </p>
       ${
