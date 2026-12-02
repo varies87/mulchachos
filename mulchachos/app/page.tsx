@@ -75,11 +75,9 @@ export default async function Home() {
           </a>
         </div>
         <p className="mt-4 text-[var(--ink-soft)]">
-          Send a few photos and we&apos;ll work out the rest, or{" "}
           <a href="tel:214-708-7503" className="font-medium text-[var(--clay)] underline underline-offset-4">
-            call 214-708-7503
+            or call 214-708-7503
           </a>
-          .
         </p>
       </section>
 
@@ -149,7 +147,6 @@ export default async function Home() {
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-3xl font-extrabold">Ready for fresh beds?</h2>
-            <p className="mt-2 text-white/85">Send a few photos. We&apos;ll work out the material and amount.</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
             <a href="/request-estimate" className="inline-block rounded-full bg-white px-7 py-4 text-center text-lg font-medium text-[var(--clay)] hover:bg-white/90">

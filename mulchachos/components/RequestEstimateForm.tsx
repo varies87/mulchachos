@@ -211,13 +211,7 @@ export default function RequestEstimateForm({
           onClick={() => track("Contact", { method: "sms" })}
           className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--paper-warm)] px-4 py-3"
         >
-          <span>
-            <span className="block font-medium">Prefer to text?</span>
-            <span className="block text-sm text-[var(--ink-soft)]">
-              Send photos and your address to{" "}
-              <span className="whitespace-nowrap">{PHONE}</span>
-            </span>
-          </span>
+          <span className="font-medium">Prefer to text?</span>
           <span className="shrink-0 rounded-full bg-[var(--clay)] px-4 py-2 text-sm font-medium text-white">
             Text us
           </span>
@@ -228,8 +222,8 @@ export default function RequestEstimateForm({
         <legend className="mb-2 text-sm font-medium">How should we price it?</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           {[
-            { on: false, label: summary ? "Use my measurements" : "From my photos and notes", note: "We confirm by call or text." },
-            { on: true, label: "Have a Mulchacho come measure", note: "Free, no obligation. We text to set a time." },
+            { on: false, label: summary ? "Use my measurements" : "From my photos", note: "" },
+            { on: true, label: "Come measure (free)", note: "" },
           ].map((o) => (
             <button
               key={o.label}
@@ -244,7 +238,7 @@ export default function RequestEstimateForm({
               }
             >
               <span className="block font-medium">{o.label}</span>
-              <span className="mt-0.5 block text-sm text-[var(--ink-soft)]">{o.note}</span>
+              {o.note && <span className="mt-0.5 block text-sm text-[var(--ink-soft)]">{o.note}</span>}
             </button>
           ))}
         </div>
@@ -252,11 +246,7 @@ export default function RequestEstimateForm({
 
       {/* Photos. Uploaded to storage as they are picked, previewed locally. */}
       <div>
-        <label className={LABEL}>Photos of the beds (optional)</label>
-        <p className="-mt-1 mb-3 text-sm text-[var(--ink-soft)]">
-          A wide shot of each bed gets you a tighter number faster. No photos
-          handy? Send this now and text them to us later.
-        </p>
+        <label className={LABEL}>Photos (optional)</label>
 
         <div className="flex flex-wrap gap-3">
           {shots.map((s) => (
@@ -278,13 +268,12 @@ export default function RequestEstimateForm({
             // Nothing picked yet: one big, obvious button (opens the camera or photo library on a phone).
             <button type="button" onClick={() => fileInput.current?.click()} className="flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-[var(--clay)] bg-[var(--paper-warm)] px-4 py-7 text-[var(--clay)] hover:bg-[var(--paper-deep)]">
               <span className="text-3xl leading-none">+</span>
-              <span className="mt-2 text-lg font-medium">Add photos of your beds</span>
-              <span className="mt-1 text-sm text-[var(--ink-soft)]">Take them now or pick from your phone</span>
+              <span className="mt-1 text-lg font-medium">Add photos</span>
             </button>
           ) : shots.length < MAX_PHOTOS && (
             <button type="button" onClick={() => fileInput.current?.click()} className="flex h-24 w-24 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--line-strong)] text-sm text-[var(--muted)] hover:border-[var(--clay)] hover:text-[var(--clay)]">
               <span className="text-xl leading-none">+</span>
-              <span className="mt-1">Add more</span>
+              <span className="mt-1">Add</span>
             </button>
           )}
         </div>
@@ -310,17 +299,17 @@ export default function RequestEstimateForm({
 
       <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
         <div>
-          <label className={LABEL} htmlFor="re-address">Job address</label>
+          <label className={LABEL} htmlFor="re-address">Address</label>
           <input id="re-address" name="address" required className={FIELD} autoComplete="street-address" placeholder="Street, Dallas" />
         </div>
         <div>
-          <label className={LABEL} htmlFor="re-zip">ZIP</label>
+          <label className={LABEL} htmlFor="re-zip">ZIP (optional)</label>
           <input id="re-zip" name="zip" defaultValue={record.zip} inputMode="numeric" maxLength={5} className={FIELD + " " + MONO} placeholder="75225" />
         </div>
       </div>
 
       <div>
-        <label className={LABEL} htmlFor="re-time">When works?</label>
+        <label className={LABEL} htmlFor="re-time">When works? (optional)</label>
         <select id="re-time" name="preferred_time" className={FIELD} defaultValue="">
           <option value="" disabled>Pick a window</option>
           <option>As soon as you can</option>
@@ -331,7 +320,7 @@ export default function RequestEstimateForm({
       </div>
 
       <div>
-        <label className={LABEL} htmlFor="re-notes">Anything else? (optional)</label>
+        <label className={LABEL} htmlFor="re-notes">Notes (optional)</label>
         <textarea id="re-notes" name="notes" rows={3} className={FIELD} placeholder="Gate code, dogs, where to dump, questions…" />
       </div>
 

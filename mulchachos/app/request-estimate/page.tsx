@@ -96,7 +96,7 @@ export default async function RequestEstimatePage({
             ? "Tell us where the beds are and a Mulchacho will come measure, free. We'll text to set a time, and nothing is booked or charged until you say go."
             : hasQuote
             ? "Your estimate is attached below. Send it over with a couple of photos and we'll call or text to confirm the material and volume. Nothing is booked or charged."
-            : "Send a few photos of your beds and your address. We'll figure out the material and amount and call or text you with an estimate. Nothing is booked or charged until you say go."}
+            : "No commitment."}
         </p>
 
         {photoFirst && (

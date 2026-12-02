@@ -155,12 +155,11 @@ export default function Estimator({
         <div>
           <Step n="1" title="Measure your beds" />
           <p className="-mt-2 mb-5 text-[var(--ink-soft)]">
-            Doesn&apos;t need to be perfect. It&apos;s an estimate.
-            Not sure how much you need?{" "}
+            Not sure?{" "}
             <a href="/request-estimate" className="font-medium text-[var(--clay)] underline underline-offset-4">
-              Send us photos instead
-            </a>{" "}
-            and we&apos;ll work it out.
+              Send photos instead
+            </a>
+            .
           </p>
 
           <div className="space-y-3">
@@ -219,7 +218,7 @@ export default function Estimator({
               <QuantityOnly quote={quote} material={material} href={quoteHref} />
             ) : (
               <p className="text-[var(--ink-soft)]">
-                Enter a bed size and your estimate builds here.
+                Enter a bed size.
               </p>
             )}
           </div>
@@ -453,14 +452,14 @@ function Quote({
       )}
 
       <p className={NOTE}>
-        This is an estimate to help you plan. {billingNote(material.category)}
+        {billingNote(material.category)}
       </p>
 
       <a href={href} className={PILL + " mt-6"}>
         Send request to Mulchachos
       </a>
       <p className="mt-3 text-center text-xs text-[var(--muted)]">
-        No payment, nothing booked yet. We call or text to confirm everything first.
+        No payment. Nothing booked.
       </p>
     </>
   );
@@ -528,15 +527,14 @@ function QuantityOnly({
       </div>
 
       <p className={NOTE}>
-        Rock is priced by the stone you pick, the same anywhere we work in
-        Dallas. {billingNote(material.category)}
+        {billingNote(material.category)}
       </p>
 
       <a href={href} className={PILL + " mt-6"}>
         Send request to Mulchachos
       </a>
       <p className="mt-3 text-center text-xs text-[var(--muted)]">
-        No payment, nothing booked yet. We call or text with your price first.
+        No payment. Nothing booked.
       </p>
     </>
   );
