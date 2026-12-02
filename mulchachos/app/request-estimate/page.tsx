@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import RequestEstimateForm from "@/components/RequestEstimateForm";
@@ -111,6 +112,23 @@ export default async function RequestEstimatePage({
               </li>
             ))}
           </ol>
+        )}
+
+        {photoFirst && (
+          <div className="mt-8 flex items-center gap-4 rounded-lg border border-[var(--line)] p-3">
+            <Image
+              src="/crew.jpg"
+              alt="The Preston Hollow Mulchachos crew"
+              width={96}
+              height={120}
+              className="h-[96px] w-[77px] shrink-0 rounded-md object-cover"
+            />
+            <p className="text-sm text-[var(--ink-soft)]">
+              <span className="block font-medium text-[var(--ink)]">Locally owned in Dallas.</span>
+              Started with a wagon. Four years and hundreds of jobs later,
+              it&apos;s a real crew.
+            </p>
+          </div>
         )}
       </section>
 

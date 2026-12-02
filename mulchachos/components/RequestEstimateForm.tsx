@@ -8,6 +8,12 @@ import { money } from "@/lib/pricing";
 import { PHONE } from "./SiteHeader";
 import { track } from "@/lib/pixel";
 
+// Opens the phone's texting app to our number with a starter message.
+// "?&body=" works on both iPhone and Android.
+const SMS_LINK =
+  "sms:+12147087503?&body=" +
+  encodeURIComponent("Hi! Here are photos of my beds for an estimate. My address is ");
+
 const FIELD =
   "w-full rounded-lg border border-[var(--line)] px-3 py-2.5 " +
   "focus:border-[var(--clay)] focus:outline-none";
@@ -199,6 +205,25 @@ export default function RequestEstimateForm({
       <input type="hidden" name="beds" value={record.beds} />
       <input type="hidden" name="site_visit" value={visit ? "1" : "0"} />
 
+      {!summary && (
+        <a
+          href={SMS_LINK}
+          onClick={() => track("Contact", { method: "sms" })}
+          className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--paper-warm)] px-4 py-3"
+        >
+          <span>
+            <span className="block font-medium">Prefer to text?</span>
+            <span className="block text-sm text-[var(--ink-soft)]">
+              Send photos and your address to{" "}
+              <span className="whitespace-nowrap">{PHONE}</span>
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full bg-[var(--clay)] px-4 py-2 text-sm font-medium text-white">
+            Text us
+          </span>
+        </a>
+      )}
+
       <fieldset>
         <legend className="mb-2 text-sm font-medium">How should we price it?</legend>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -227,10 +252,10 @@ export default function RequestEstimateForm({
 
       {/* Photos. Uploaded to storage as they are picked, previewed locally. */}
       <div>
-        <label className={LABEL}>Photos of the beds</label>
+        <label className={LABEL}>Photos of the beds (optional)</label>
         <p className="-mt-1 mb-3 text-sm text-[var(--ink-soft)]">
-          A wide shot of each bed and anything unusual, like a narrow gate or a
-          slope, gets you a tighter number faster.
+          A wide shot of each bed gets you a tighter number faster. No photos
+          handy? Send this now and text them to us later.
         </p>
 
         <div className="flex flex-wrap gap-3">
@@ -279,8 +304,8 @@ export default function RequestEstimateForm({
       </div>
 
       <div>
-        <label className={LABEL} htmlFor="re-email">Email</label>
-        <input id="re-email" name="email" type="email" required className={FIELD} autoComplete="email" placeholder="you@email.com" />
+        <label className={LABEL} htmlFor="re-email">Email (optional)</label>
+        <input id="re-email" name="email" type="email" className={FIELD} autoComplete="email" placeholder="you@email.com" />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-[1fr_140px]">

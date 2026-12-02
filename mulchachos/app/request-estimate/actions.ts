@@ -35,8 +35,8 @@ export async function submitEstimateRequest(formData: FormData) {
 
   if (!name) return { error: "Please add your name." };
   if (!phone) return { error: "Add a phone number so we can reach you." };
-  if (!email) return { error: "Add an email so we can send your quote." };
-  if (!looksLikeEmail(email)) return { error: "That email does not look right." };
+  // Email is optional; phone is how we reach people. Check it only if given.
+  if (email && !looksLikeEmail(email)) return { error: "That email does not look right." };
   if (!address) return { error: "Add the job address so we know where we are headed." };
 
   let photoPaths: string[] = [];
