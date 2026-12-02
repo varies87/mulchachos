@@ -204,9 +204,9 @@ export default function Estimator({
           </div>
 
           <Step n="4" title="Weed fabric?" />
-          <Check on={fabric} set={setFabric} label="Lay heavy duty weed fabric first" note={material.category === "rock" ? "Strongly recommended under rock. Stone does not break down, so weeds that come up stay up." : "Optional under mulch. Most beds do better letting mulch feed the soil."} />
+          <Check on={fabric} set={setFabric} label="Lay heavy duty weed fabric first" note={material.category === "rock" ? "Recommended under rock." : "Optional under mulch."} />
 
-          <WeedFabric selected={fabric} onSelect={setFabric} compact />
+          {material.category === "rock" && <WeedFabric compact />}
 
         </div>
 
