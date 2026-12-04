@@ -44,7 +44,7 @@ const STEPS = [
     title: "Delivered and spread in one visit",
     body:
       "We dump it where it is easiest to work from and spread it the " +
-      "same morning. Nothing sits in your driveway.",
+      "same day. Nothing sits in your driveway.",
   },
 ]
 
