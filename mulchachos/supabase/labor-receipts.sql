@@ -31,3 +31,20 @@ insert into storage.buckets (id, name, public) values ('receipts', 'receipts', f
 create policy receipts_admin_read on storage.objects for select using (bucket_id = 'receipts' and is_admin());
 create policy receipts_admin_write on storage.objects for insert with check (bucket_id = 'receipts' and is_admin());
 create policy receipts_admin_delete on storage.objects for delete using (bucket_id = 'receipts' and is_admin());
+
+-- Quote nudges and job photos.
+alter table crm_jobs add column if not exists quote_followup_at date;
+create table if not exists crm_job_photos (
+  id uuid primary key default gen_random_uuid(),
+  job_id uuid not null references crm_jobs(id) on delete cascade,
+  path text not null,
+  kind text not null default 'after' check (kind in ('before','after')),
+  created_at timestamptz not null default now()
+);
+create index if not exists crm_job_photos_job on crm_job_photos(job_id);
+alter table crm_job_photos enable row level security;
+create policy crm_job_photos_admin on crm_job_photos for all using (is_admin()) with check (is_admin());
+insert into storage.buckets (id, name, public) values ('job-photos', 'job-photos', false) on conflict do nothing;
+create policy job_photos_admin_read on storage.objects for select using (bucket_id = 'job-photos' and is_admin());
+create policy job_photos_admin_write on storage.objects for insert with check (bucket_id = 'job-photos' and is_admin());
+create policy job_photos_admin_delete on storage.objects for delete using (bucket_id = 'job-photos' and is_admin());

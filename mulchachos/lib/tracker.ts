@@ -35,6 +35,8 @@ export interface Job {
   material_cost: number | null;
   labor_hours: number | null;
   other_cost: number | null;
+  quote_followup_at: string | null;
+  created_at: string;
 }
 
 export const LABOR_RATE = 20; // dollars per labor hour
@@ -60,7 +62,11 @@ export function profit(j: Job, lines: Labor[] = [], expenses: Expense[] = []): {
   return { amount: j.price - cost, margin: j.price > 0 ? (j.price - cost) / j.price : 0 };
 }
 
-export type FollowUpKind = "48h" | "6mo" | "annual";
+export const REVIEW_URL = process.env.NEXT_PUBLIC_REVIEW_URL || "https://g.page/r/CQ01tyl1MmVbEBM/review";
+/** Share of profit to set aside for taxes. An estimate; change it if your accountant says otherwise. */
+export const TAX_SET_ASIDE = 0.25;
+
+export type FollowUpKind = "quote" | "48h" | "6mo" | "annual";
 
 export interface FollowUp {
   key: string;
@@ -72,6 +78,7 @@ export interface FollowUp {
 }
 
 export const KIND_LABEL: Record<FollowUpKind, string> = {
+  quote: "Quote follow-up",
   "48h": "48-hour check-in",
   "6mo": "6-month check-in",
   annual: "Annual check-in",
@@ -124,6 +131,17 @@ export function buildFollowUps(customers: Customer[], jobs: Job[], today = today
     }
   }
 
+  // Quotes gone quiet: nudge 3 days after sending, then every 5 days, for about a month.
+  for (const j of jobs) {
+    if (j.status !== "Quoted" || !(j.price && j.price > 0) || j.appointment_type === "estimate") continue;
+    const c = byId.get(j.customer_id);
+    if (!c) continue;
+    const sent = (j.created_at ?? "").slice(0, 10) || today;
+    if (daysBetween(sent, today) > 35) continue;
+    const due = j.quote_followup_at ? addDays(j.quote_followup_at, 5) : addDays(sent, 3);
+    out.push({ key: `${j.id}:quote`, kind: "quote", due, days: daysBetween(today, due), customer: c, job: j });
+  }
+
   // Annual: every past customer, every year, whether or not they bought again.
   for (const c of customers) {
     const done = jobs.filter((j) => j.customer_id === c.id && j.status === "Completed" && j.job_date);
@@ -153,8 +171,11 @@ export function draftMessage(f: FollowUp): string {
   const name = firstName(f.customer.name);
   const did = whatWeDid(f.job);
   const hello = `Hi ${name}, this is Harrison with Preston Hollow Mulchachos.`;
+  if (f.kind === "quote") {
+    return `${hello} Just following up on the quote for the ${did}. Happy to answer any questions or adjust anything. If you'd like to move forward, I can get you on the schedule.`;
+  }
   if (f.kind === "48h") {
-    return `${hello} Just checking in on the ${did} we put in. Does everything look good to you? If anything's off, tell me and I'll make it right. If you're happy with it, a quick review would mean a lot to a small local business.`;
+    return `${hello} Just checking in on the ${did} we put in. Does everything look good to you? If anything's off, tell me and I'll make it right. If you're happy with it, a quick review would mean a lot to a small local business: ${REVIEW_URL}`;
   }
   if (f.kind === "6mo") {
     return `${hello} It's been about six months since we did your ${did}. How's it holding up? If it needs a top-off or a refresh, I'm happy to stop by and take a look.`;

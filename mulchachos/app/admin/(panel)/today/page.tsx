@@ -8,6 +8,7 @@ import {
   KIND_LABEL,
   money,
   profit,
+  TAX_SET_ASIDE,
   timeLabel,
   todayDallas,
   wallParts,
@@ -58,6 +59,10 @@ export default async function TodayPage() {
   const profits = monthDone.map((x) => profit(x, labor.filter((q) => q.job_id === x.id), expenses.filter((q) => q.job_id === x.id))).filter((p): p is NonNullable<ReturnType<typeof profit>> => !!p);
   const monthProfit = profits.reduce((s, p) => s + p.amount, 0);
 
+  const monthJobIds = new Set(monthDone.map((x) => x.id));
+  const crewMonth = labor.filter((x) => monthJobIds.has(x.job_id)).reduce((t, x) => t + Number(x.hours) * Number(x.rate), 0);
+  const setAside = Math.max(0, profits.length ? monthProfit : monthRevenue) * TAX_SET_ASIDE;
+
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Chicago" }));
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const newRequests = (req ?? []).length;
@@ -73,6 +78,8 @@ export default async function TodayPage() {
         <Tile label="This month" value={money(monthRevenue)} sub={profits.length ? `${money(monthProfit)} profit` : `${monthDone.length} jobs done`} accent />
         <Tile label="Open quotes" value={money(quoteValue)} sub={`${quotes.length} waiting`} />
         <Tile label="Unpaid" value={money(unpaidTotal)} sub={`${unpaid.length} ${unpaid.length === 1 ? "job" : "jobs"}`} hot={unpaid.length > 0} />
+        <Tile label="Crew pay" value={money(crewMonth)} sub="this month" href="/admin/money" />
+        <Tile label="Tax set-aside" value={money(setAside)} sub={`${Math.round(TAX_SET_ASIDE * 100)}% of ${profits.length ? "profit" : "revenue"}, estimate`} />
         <Tile label="New requests" value={String(newRequests)} sub="not yet handled" href="/admin/requests" />
       </div>
 

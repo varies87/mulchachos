@@ -45,7 +45,9 @@ export async function completeFollowUp(formData: FormData) {
   const customerId = String(formData.get("customer_id"));
   const jobId = String(formData.get("job_id") ?? "");
 
-  if (kind === "annual") {
+  if (kind === "quote" && jobId) {
+    await sb.from("crm_jobs").update({ quote_followup_at: todayDallas() }).eq("id", jobId);
+  } else if (kind === "annual") {
     await sb.from("crm_customers").update({ last_annual_checkin: todayDallas() }).eq("id", customerId);
   } else if (jobId && (kind === "48h" || kind === "6mo")) {
     await sb.from("crm_jobs").update({ [kind === "48h" ? "checkin_48h" : "checkin_6mo"]: result }).eq("id", jobId);
@@ -198,4 +200,18 @@ export async function deleteExpense(formData: FormData) {
   if (path) await sb.storage.from("receipts").remove([path]);
   await sb.from("crm_expenses").delete().eq("id", id);
   refreshMoney();
+}
+
+export async function addJobPhoto(formData: FormData) {
+  const sb = await requireAdmin();
+  const kind = String(formData.get("kind")) === "before" ? "before" : "after";
+  await sb.from("crm_job_photos").insert({ job_id: String(formData.get("job_id")), path: String(formData.get("path")), kind });
+  refreshMoney(String(formData.get("customer_id") ?? ""));
+}
+
+export async function deleteJobPhoto(formData: FormData) {
+  const sb = await requireAdmin();
+  await sb.storage.from("job-photos").remove([String(formData.get("path"))]);
+  await sb.from("crm_job_photos").delete().eq("id", String(formData.get("id")));
+  refreshMoney(String(formData.get("customer_id") ?? ""));
 }

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
-import { saveCustomer, saveJob, addLabor, saveLabor, deleteLabor } from "../../../tracker-actions";
+import JobPhotoUploader from "@/components/admin/JobPhotoUploader";
+import { saveCustomer, saveJob, addLabor, saveLabor, deleteLabor, deleteJobPhoto } from "../../../tracker-actions";
 import { money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const { data: exp } = jobIds.length ? await sb.from("crm_expenses").select("*").in("job_id", jobIds) : { data: [] };
   const labor = (lab ?? []) as Labor[];
   const expenses = (exp ?? []) as Expense[];
+  const { data: ph } = jobIds.length ? await sb.from("crm_job_photos").select("*").in("job_id", jobIds).order("created_at") : { data: [] };
+  const photos = (ph ?? []) as { id: string; job_id: string; path: string; kind: "before" | "after" }[];
+  const photoUrls = new Map<string, string>();
+  if (photos.length) {
+    const { data: urls } = await sb.storage.from("job-photos").createSignedUrls(photos.map((p) => p.path), 3600);
+    for (const u of urls ?? []) if (u.path && u.signedUrl) photoUrls.set(u.path, u.signedUrl);
+  }
   const { data: allWorkers } = await sb.from("crm_labor").select("worker");
   const workerNames = [...new Set((allWorkers ?? []).map((w) => String(w.worker).trim()).filter(Boolean))];
   const spent = jobs.filter((x) => x.status === "Completed").reduce((s, x) => s + (x.price ?? 0), 0);
@@ -80,6 +88,26 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             })()}
             {x.notes && <p className="mt-2 text-sm text-[var(--muted)]">{x.notes}</p>}
             <Crew job={x} customerId={cu.id} lines={labor.filter((q) => q.job_id === x.id)} workers={workerNames} />
+            {photos.filter((p) => p.job_id === x.id).length > 0 && (
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {photos.filter((p) => p.job_id === x.id).map((p) => (
+                  <div key={p.id} className="relative">
+                    <a href={photoUrls.get(p.path)} target="_blank">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photoUrls.get(p.path)} alt={p.kind} className="aspect-square w-full rounded-lg object-cover" />
+                    </a>
+                    <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] uppercase text-white">{p.kind}</span>
+                    <form action={deleteJobPhoto} className="absolute right-1 top-1">
+                      <input type="hidden" name="id" value={p.id} />
+                      <input type="hidden" name="path" value={p.path} />
+                      <input type="hidden" name="customer_id" value={cu.id} />
+                      <button aria-label="Delete photo" className="rounded bg-black/60 px-1.5 text-xs text-white">✕</button>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            )}
+            <JobPhotoUploader jobId={x.id} customerId={cu.id} />
             <details className="mt-3">
               <summary className="cursor-pointer text-sm text-[var(--clay)]">Edit</summary>
               <JobForm customerId={cu.id} job={x} />
