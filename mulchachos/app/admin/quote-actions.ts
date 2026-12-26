@@ -47,24 +47,26 @@ export async function draftQuote(jobId: string, notes: string): Promise<QuoteDra
   ].join("\n");
 
   try {
-    const { text, finishReason } = await generateText({
-      model: QUOTE_MODEL,
-      system: QUOTE_SYSTEM,
-      messages: [{ role: "user", content: `Write the quote.\n\n${facts}` }],
-      maxOutputTokens: 3000,
-    });
-    const m = text.match(/\{[\s\S]*\}/);
-    if (!m) {
-      console.error("quote draft unreadable:", finishReason, JSON.stringify(text).slice(0, 600));
-      return { ok: false, error: "Claude's reply wasn't readable. Try again." };
+    let j: Record<string, unknown> | null = null;
+    let seen = "";
+    for (let attempt = 0; attempt < 2 && !j; attempt++) {
+      const { text, finishReason } = await generateText({
+        model: QUOTE_MODEL,
+        system: QUOTE_SYSTEM,
+        messages: [
+          {
+            role: "user",
+            content: `Write the quote.${attempt ? " Reply with the JSON object only, starting with { and ending with }." : ""}\n\n${facts}`,
+          },
+        ],
+        maxOutputTokens: 3000,
+      });
+      seen = `(${finishReason}) ${text.trim().slice(0, 160) || "empty reply"}`;
+      const m = text.match(/\{[\s\S]*\}/);
+      if (!m) { console.error("quote draft unreadable:", finishReason, JSON.stringify(text).slice(0, 600)); continue; }
+      try { j = JSON.parse(m[0]); } catch { console.error("quote draft bad JSON:", finishReason, m[0].slice(0, 600)); }
     }
-    let j;
-    try {
-      j = JSON.parse(m[0]);
-    } catch {
-      console.error("quote draft bad JSON:", finishReason, m[0].slice(0, 600));
-      return { ok: false, error: "Claude's reply wasn't readable. Try again." };
-    }
+    if (!j) return { ok: false, error: `Claude's reply wasn't readable. It sent: ${seen}` };
     if (typeof j.subject !== "string" || typeof j.body !== "string") return { ok: false, error: "Claude's reply was incomplete. Try again." };
     const items: QuoteItem[] = Array.isArray(j.items)
       ? j.items
