@@ -116,6 +116,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 email={cu.email ?? ""}
                 defaultSubject={`Your quote from Preston Hollow Mulchachos`}
                 defaultBody={quoteBody(cu, x)}
+                initialNotes={x.quote_notes ?? ""}
+                jobPrice={x.price}
               />
             )}
             <details className="mt-3">

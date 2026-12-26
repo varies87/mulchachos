@@ -66,3 +66,6 @@ alter table crm_jobs
 alter table estimate_requests drop constraint if exists estimate_requests_status_check;
 alter table estimate_requests add constraint estimate_requests_status_check
   check (status = any (array['new','contacted','scheduled','quoted','closed','done','lost']));
+
+-- Notes Harrison writes for Claude when drafting a quote for a job.
+alter table crm_jobs add column if not exists quote_notes text;
