@@ -49,11 +49,13 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await pdf.embedJpg(Buffer.from(LOGO_JPG_BASE64, "base64"));
+  const logo = await pdf.embedPng(Buffer.from(LOGO_JPG_BASE64, "base64"));
 
   const W = 612, H = 792, M = 54;
   let page = pdf.addPage([W, H]);
   let y = H - M;
+  page.drawRectangle({ x: 0, y: H - 10, width: W, height: 10, color: CLAY });
+  y -= 6;
 
   const ensure = (need: number) => {
     if (y - need < M + 40) { page = pdf.addPage([W, H]); y = H - M; }
@@ -83,14 +85,12 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
 
   // Line items
   ensure(40);
-  page.drawLine({ start: { x: M, y: y + 4 }, end: { x: W - M, y: y + 4 }, thickness: 1.2, color: BROWN });
-  y -= 10;
-  text("DESCRIPTION", M, 9, bold, CLAY);
+  page.drawRectangle({ x: M, y: y - 8, width: W - 2 * M, height: 24, color: rgb(0.97, 0.94, 0.93) });
+  y -= 2;
+  text("DESCRIPTION", M + 8, 9, bold, CLAY);
   const ah = "AMOUNT";
-  page.drawText(ah, { x: W - M - bold.widthOfTextAtSize(ah, 9), y, size: 9, font: bold, color: CLAY });
-  y -= 10;
-  page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: LINE });
-  y -= 16;
+  page.drawText(ah, { x: W - M - 8 - bold.widthOfTextAtSize(ah, 9), y, size: 9, font: bold, color: CLAY });
+  y -= 22;
 
   const descW = W - 2 * M - 100;
   let total = 0;
@@ -99,9 +99,9 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
     const lines = wrap(it.description, font, 11, descW);
     ensure(lines.length * 15 + 12);
     const top = y;
-    for (const l of lines) { text(l, M, 11); y -= 15; }
+    for (const l of lines) { text(l, M + 8, 11); y -= 15; }
     const a = fmt(it.amount);
-    page.drawText(a, { x: W - M - font.widthOfTextAtSize(a, 11), y: top, size: 11, font, color: BROWN });
+    page.drawText(a, { x: W - M - 8 - font.widthOfTextAtSize(a, 11), y: top, size: 11, font, color: BROWN });
     y -= 4;
     page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.4, color: LINE });
     y -= 8;
@@ -112,9 +112,17 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
   y -= 6;
   const tl = "TOTAL";
   const tv = fmt(total);
-  text(tl, W - M - 200, 12, bold);
-  page.drawText(tv, { x: W - M - bold.widthOfTextAtSize(tv, 18), y: y - 2, size: 18, font: bold, color: CLAY });
-  y -= 34;
+  page.drawRectangle({ x: W - M - 220, y: y - 14, width: 220, height: 38, color: BROWN });
+  page.drawText(tl, { x: W - M - 208, y: y - 1, size: 11, font: bold, color: rgb(1, 1, 1) });
+  page.drawText(tv, { x: W - M - 10 - bold.widthOfTextAtSize(tv, 18), y: y - 3, size: 18, font: bold, color: rgb(1, 1, 1) });
+  y -= 50;
+
+  // Next step
+  ensure(70);
+  page.drawRectangle({ x: M, y: y - 44, width: W - 2 * M, height: 54, color: rgb(0.97, 0.94, 0.93) });
+  page.drawText("Ready to go ahead?", { x: M + 14, y: y - 6, size: 12, font: bold, color: BROWN });
+  page.drawText("Reply to the email or text Harrison at 214-708-7503 and we'll get you on the schedule.", { x: M + 14, y: y - 24, size: 10, font, color: GREY });
+  y -= 70;
 
   // Notes and billing policy
   const all = q.items.map((i) => i.description).join(" ");
@@ -124,7 +132,7 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
   const extra = [q.notes, ...policy].filter(Boolean).join("\n\n");
   if (extra) {
     ensure(40);
-    text("NOTES", M, 9, bold, CLAY); y -= 14;
+    text("GOOD TO KNOW", M, 9, bold, CLAY); y -= 14;
     for (const l of wrap(extra, font, 10, W - 2 * M)) { ensure(14); text(l, M, 10, font, GREY); y -= 13.5; }
   }
 
