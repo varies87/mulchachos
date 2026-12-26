@@ -2,6 +2,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import RequestStatus from "@/components/admin/RequestStatus";
 import RequestTotal from "@/components/admin/RequestTotal";
 import AddOrder from "@/components/admin/AddOrder";
+import AskClaude from "@/components/admin/AskClaude";
 
 export const dynamic = "force-dynamic";
 
@@ -146,6 +147,8 @@ export default async function RequestsPage() {
                 })}
               </div>
             )}
+
+            {r.status !== "closed" && <AskClaude id={r.id} />}
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
               <RequestTotal id={r.id} value={r.final_total} />
