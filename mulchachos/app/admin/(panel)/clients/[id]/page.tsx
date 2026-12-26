@@ -4,6 +4,8 @@ import { supabaseServer } from "@/lib/supabase-server";
 import JobPhotoUploader from "@/components/admin/JobPhotoUploader";
 import EmailQuote from "@/components/admin/EmailQuote";
 import ConfirmDelete from "@/components/admin/ConfirmDelete";
+import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
+import { signedQuoteUrl } from "@/lib/quote-store";
 import { deleteJob, deleteClient, saveCustomer, saveJob, addLabor, saveLabor, deleteLabor, deleteJobPhoto } from "../../../tracker-actions";
 import { firstName, money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
 
@@ -37,6 +39,19 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     const { data: urls } = await sb.storage.from("job-photos").createSignedUrls(photos.map((p) => p.path), 3600);
     for (const u of urls ?? []) if (u.path && u.signedUrl) photoUrls.set(u.path, u.signedUrl);
   }
+  const { data: ql } = await sb.from("crm_quotes").select("*").eq("customer_id", id).order("created_at", { ascending: false });
+  const quoteRows: QuoteLogRow[] = await Promise.all(
+    (ql ?? []).map(async (r) => ({
+      id: r.id as string,
+      customerId: id,
+      name: cu.name,
+      total: Number(r.total),
+      via: r.via as "email" | "saved" | "text",
+      sentTo: (r.sent_to as string | null) ?? null,
+      createdAt: r.created_at as string,
+      url: await signedQuoteUrl(sb, r.pdf_path as string | null, 3600),
+    })),
+  );
   const { data: allWorkers } = await sb.from("crm_labor").select("worker");
   const workerNames = [...new Set((allWorkers ?? []).map((w) => String(w.worker).trim()).filter(Boolean))];
   const spent = jobs.filter((x) => x.status === "Completed").reduce((s, x) => s + (x.price ?? 0), 0);
@@ -62,6 +77,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
       </p>
       {cu.address && <p className="mt-1 text-sm text-[var(--ink-soft)]">{cu.address}</p>}
       {spent > 0 && <p className="mt-2 text-sm text-[var(--muted)]">{money(spent)} spent with you so far.</p>}
+
+      <QuoteLog rows={quoteRows} />
 
       <h2 className={DISPLAY + " mt-8 text-lg font-extrabold"}>Jobs</h2>
       <ul className="mt-3 space-y-3">
@@ -119,6 +136,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 defaultBody={quoteBody(cu, x)}
                 initialNotes={x.quote_notes ?? ""}
                 jobPrice={x.price}
+                phone={cu.phone ?? ""}
+                firstName={firstName(cu.name)}
                 initialItem={(x.detail || x.material || "").replace(/\s*\(.*?\)/g, "").trim()}
               />
             )}

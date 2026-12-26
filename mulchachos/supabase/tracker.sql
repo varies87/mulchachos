@@ -69,3 +69,26 @@ alter table estimate_requests add constraint estimate_requests_status_check
 
 -- Notes Harrison writes for Claude when drafting a quote for a job.
 alter table crm_jobs add column if not exists quote_notes text;
+
+-- Log of every quote PDF made (saved to share, or emailed), with the PDF kept in storage.
+create table if not exists crm_quotes (
+  id uuid primary key default gen_random_uuid(),
+  customer_id uuid not null references crm_customers(id) on delete cascade,
+  job_id uuid references crm_jobs(id) on delete set null,
+  total numeric not null,
+  items jsonb not null default '[]',
+  intro text,
+  notes text,
+  via text not null default 'saved' check (via in ('email','saved','text')),
+  sent_to text,
+  pdf_path text,
+  created_at timestamptz not null default now()
+);
+create index if not exists crm_quotes_customer on crm_quotes(customer_id, created_at desc);
+create index if not exists crm_quotes_created on crm_quotes(created_at desc);
+alter table crm_quotes enable row level security;
+create policy crm_quotes_admin on crm_quotes for all using (is_admin()) with check (is_admin());
+insert into storage.buckets (id, name, public) values ('quotes', 'quotes', false) on conflict do nothing;
+create policy quotes_admin_read on storage.objects for select using (bucket_id = 'quotes' and is_admin());
+create policy quotes_admin_write on storage.objects for insert with check (bucket_id = 'quotes' and is_admin());
+create policy quotes_admin_delete on storage.objects for delete using (bucket_id = 'quotes' and is_admin());

@@ -1,0 +1,47 @@
+import Link from "next/link";
+import { money } from "@/lib/tracker";
+
+export interface QuoteLogRow {
+  id: string;
+  customerId: string;
+  name: string;
+  total: number;
+  via: "email" | "saved" | "text";
+  sentTo: string | null;
+  createdAt: string; // ISO
+  url: string | null;
+}
+
+const VIA = { email: "Emailed", text: "Texted", saved: "Saved" } as const;
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
+
+/** A list of quote PDFs that were made, newest first. */
+export default function QuoteLog({ rows, showName }: { rows: QuoteLogRow[]; showName?: boolean }) {
+  if (!rows.length) return null;
+  return (
+    <section className="mt-8">
+      <h2 className="text-lg font-extrabold" style={{ fontFamily: "var(--font-display)" }}>Quote log</h2>
+      <div className="mt-3 space-y-2">
+        {rows.map((r) => (
+          <div key={r.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] p-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">
+                {showName ? <Link href={`/admin/clients/${r.customerId}`} className="hover:text-[var(--clay)]">{r.name}</Link> : money(r.total)}
+                {showName && <span className="ml-2 font-normal text-[var(--ink-soft)]">{money(r.total)}</span>}
+              </p>
+              <p className="text-xs text-[var(--muted)]">
+                {VIA[r.via]}{r.sentTo ? ` to ${r.sentTo}` : ""} · {when(r.createdAt)}
+              </p>
+            </div>
+            {r.url && (
+              <a href={r.url} target="_blank" rel="noopener" className="shrink-0 rounded-lg border border-[var(--line-strong)] px-3 py-2 text-sm text-[var(--clay)]">
+                PDF
+              </a>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { emailQuote } from "@/app/admin/tracker-actions";
-import { draftQuote, previewQuotePdf, setJobPrice } from "@/app/admin/quote-actions";
+import { draftQuote, markQuoteTexted, previewQuotePdf, saveQuote, setJobPrice } from "@/app/admin/quote-actions";
 
 interface Item { description: string; qty: string; unit: string; unitPrice: string; amount: string }
 
@@ -15,6 +15,8 @@ export default function EmailQuote({
   initialNotes,
   jobPrice,
   initialItem,
+  phone,
+  firstName,
 }: {
   customerId: string;
   jobId: string;
@@ -24,6 +26,8 @@ export default function EmailQuote({
   initialNotes: string;
   jobPrice: number | null;
   initialItem: string;
+  phone: string;
+  firstName: string;
 }) {
   const [to, setTo] = useState(email);
   const [subject, setSubject] = useState(defaultSubject);
@@ -33,6 +37,7 @@ export default function EmailQuote({
   const [pdfNotes, setPdfNotes] = useState("");
   const [items, setItems] = useState<Item[]>([{ description: initialItem, qty: "", unit: "", unitPrice: "", amount: jobPrice != null ? String(jobPrice) : "" }]);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ url: string; logId?: string; file: File | null } | null>(null);
   const [check, setCheck] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [writing, startWrite] = useTransition();
@@ -139,6 +144,59 @@ export default function EmailQuote({
           <a href={pdfUrl} target="_blank" rel="noopener" download="Quote-preview.pdf" className="rounded-lg bg-[var(--paper-warm)] px-4 py-3 text-center text-sm font-medium text-[var(--clay)]">
             Tap to open the PDF
           </a>
+        )}
+
+        <button
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              setMsg(null);
+              const r = await saveQuote({ customerId, jobId, intro, items: parsed, notes: pdfNotes });
+              if (!r.ok || !r.url) { setMsg({ ok: false, text: r.error ?? "Couldn't save the PDF." }); return; }
+              let file: File | null = null;
+              try {
+                const blob = await (await fetch(r.url)).blob();
+                file = new File([blob], "Mulchachos-Quote.pdf", { type: "application/pdf" });
+              } catch { /* sharing the file is optional */ }
+              setSaved({ url: r.url, logId: r.logId, file });
+              setMsg({ ok: true, text: "Saved to the quote log." });
+            })
+          }
+          className="rounded-lg border border-[var(--line)] px-4 py-2.5 text-sm font-medium disabled:opacity-50"
+        >
+          Save PDF to send by text
+        </button>
+        {saved && (
+          <div className="grid gap-2 rounded-lg bg-[var(--paper-warm)] p-3">
+            {saved.file && typeof navigator !== "undefined" && "share" in navigator && (
+              <button
+                onClick={async () => {
+                  try {
+                    await navigator.share({ files: [saved.file as File], text: `Hi ${firstName}, here is your quote from Preston Hollow Mulchachos.` });
+                    if (saved.logId) await markQuoteTexted(saved.logId, customerId);
+                  } catch { /* cancelled */ }
+                }}
+                className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-sm font-medium text-white"
+              >
+                Share the PDF (Messages, AirDrop, Files)
+              </button>
+            )}
+            <a
+              href={`sms:${phone}${/iPhone|iPad|iPod/.test(typeof navigator !== "undefined" ? navigator.userAgent : "") ? "&" : "?"}body=${encodeURIComponent(`Hi ${firstName}, here is your quote from Preston Hollow Mulchachos: ${saved.url}`)}`}
+              onClick={() => { if (saved.logId) void markQuoteTexted(saved.logId, customerId); }}
+              className="rounded-lg border border-[var(--clay)] px-4 py-2.5 text-center text-sm font-medium text-[var(--clay)]"
+            >
+              Text her a link to it
+            </a>
+            <button
+              onClick={async () => { try { await navigator.clipboard.writeText(saved.url); setMsg({ ok: true, text: "Link copied." }); } catch { setMsg({ ok: false, text: "Couldn't copy. Use the open link." }); } }}
+              className="text-left text-sm text-[var(--clay)] underline"
+            >
+              Copy the link
+            </button>
+            <a href={saved.url} target="_blank" rel="noopener" download="Mulchachos-Quote.pdf" className="text-sm text-[var(--clay)] underline">Open or save the PDF</a>
+            <p className="text-xs text-[var(--muted)]">The link works for 60 days.</p>
+          </div>
         )}
 
         <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">The email</p>

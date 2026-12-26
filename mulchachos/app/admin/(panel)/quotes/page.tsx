@@ -1,4 +1,6 @@
 import Link from "next/link";
+import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
+import { signedQuoteUrl } from "@/lib/quote-store";
 import { supabaseServer } from "@/lib/supabase-server";
 import { markQuoteLost, reviveQuote, snoozeQuote } from "../../tracker-actions";
 import {
@@ -37,6 +39,19 @@ export default async function QuotesPage() {
   const [{ data: c }, { data: j }] = await Promise.all([sb.from("crm_customers").select("*"), sb.from("crm_jobs").select("*")]);
   const customers = new Map(((c ?? []) as Customer[]).map((x) => [x.id, x]));
   const jobs = (j ?? []) as Job[];
+  const { data: ql } = await sb.from("crm_quotes").select("*").order("created_at", { ascending: false }).limit(30);
+  const logRows: QuoteLogRow[] = await Promise.all(
+    (ql ?? []).map(async (r) => ({
+      id: r.id as string,
+      customerId: r.customer_id as string,
+      name: customers.get(r.customer_id as string)?.name ?? "Unknown",
+      total: Number(r.total),
+      via: r.via as "email" | "saved" | "text",
+      sentTo: (r.sent_to as string | null) ?? null,
+      createdAt: r.created_at as string,
+      url: await signedQuoteUrl(sb, r.pdf_path as string | null, 3600),
+    })),
+  );
   const today = todayDallas();
   const choices = reminderChoices(today);
 
@@ -75,6 +90,7 @@ export default async function QuotesPage() {
           </div>
         </details>
       )}
+      <QuoteLog rows={logRows} showName />
     </main>
   );
 }

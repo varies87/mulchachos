@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { todayDallas } from "@/lib/tracker";
 import { sendFromHarrison } from "@/lib/notify";
-import { buildQuotePdf, type QuoteItem } from "@/lib/quote-pdf";
+import { buildQuotePdf, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
+import { archiveQuote } from "@/lib/quote-store";
 
 async function requireAdmin() {
   const sb = await supabaseServer();
@@ -320,6 +321,17 @@ export async function emailQuote(input: {
     attachments: [{ filename: `Mulchachos-Quote-${safe}.pdf`, content: Buffer.from(bytes).toString("base64") }],
   });
   if (!r.ok) return r;
+  await archiveQuote(sb, {
+    customerId: input.customerId,
+    jobId: input.jobId,
+    items,
+    total: items.reduce((t, i) => t + lineAmount(i), 0),
+    intro: input.intro,
+    notes: input.notes,
+    via: "email",
+    sentTo: to,
+    bytes,
+  });
   // Save the address on the customer if they had none, and note the send on the job.
   const { data: cu } = await sb.from("crm_customers").select("email").eq("id", input.customerId).maybeSingle();
   if (cu && !cu.email) await sb.from("crm_customers").update({ email: to }).eq("id", input.customerId);
@@ -357,9 +369,12 @@ export async function deleteClient(customerId: string): Promise<{ ok: boolean; e
     const { data: ph } = await sb.from("crm_job_photos").select("path").in("job_id", ids);
     paths = (ph ?? []).map((p) => p.path as string);
   }
+  const { data: qp } = await sb.from("crm_quotes").select("pdf_path").eq("customer_id", customerId);
+  const quotePaths = (qp ?? []).map((q) => q.pdf_path as string | null).filter((x): x is string => !!x);
   const { error } = await sb.from("crm_customers").delete().eq("id", customerId);
   if (error) return { ok: false, error: error.message };
   if (paths.length) await sb.storage.from("job-photos").remove(paths);
+  if (quotePaths.length) await sb.storage.from("quotes").remove(quotePaths);
   for (const p of ["/admin/clients", "/admin/today", "/admin/schedule", "/admin/quotes", "/admin/follow-ups"]) revalidatePath(p);
   return { ok: true };
 }

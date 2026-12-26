@@ -6,6 +6,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { QUOTE_MODEL, QUOTE_SYSTEM } from "@/lib/quote";
 import { buildQuotePdf, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
 import { todayDallas } from "@/lib/tracker";
+import { archiveQuote, signedQuoteUrl } from "@/lib/quote-store";
 
 export interface QuoteDraft {
   ok: boolean;
@@ -135,4 +136,56 @@ export async function previewQuotePdf(input: {
     notes: input.notes,
   });
   return { ok: true, base64: Buffer.from(bytes).toString("base64") };
+}
+
+
+/** Build the PDF, keep a copy in the quote log, and return a link Harrison can text or share. */
+export async function saveQuote(input: {
+  customerId: string;
+  jobId: string;
+  intro: string;
+  items: QuoteItem[];
+  notes: string;
+}): Promise<{ ok: boolean; error?: string; url?: string; logId?: string }> {
+  const sb = await supabaseServer();
+  const { data: auth } = await sb.auth.getUser();
+  if (!auth.user) return { ok: false, error: "Sign in again." };
+  const { data: cu } = await sb.from("crm_customers").select("name,address,zip").eq("id", input.customerId).maybeSingle();
+  if (!cu) return { ok: false, error: "Customer not found." };
+  const items = input.items.filter((i) => i.description.trim());
+  if (!items.length) return { ok: false, error: "Add at least one line item first." };
+  const bytes = await buildQuotePdf({
+    customerName: cu.name,
+    address: cu.address ? `${cu.address}${cu.zip ? " " + cu.zip : ""}` : null,
+    dateLabel: dateLabel(),
+    intro: input.intro,
+    items,
+    notes: input.notes,
+  });
+  const total = items.reduce((t, i) => t + lineAmount(i), 0);
+  const r = await archiveQuote(sb, {
+    customerId: input.customerId,
+    jobId: input.jobId,
+    items,
+    total,
+    intro: input.intro,
+    notes: input.notes,
+    via: "saved",
+    bytes,
+  });
+  if (!r.path) return { ok: false, error: "Couldn't store the PDF: " + (r.error ?? "unknown error") };
+  const url = await signedQuoteUrl(sb, r.path);
+  revalidatePath(`/admin/clients/${input.customerId}`);
+  revalidatePath("/admin/quotes");
+  return { ok: true, url: url ?? undefined, logId: r.id ?? undefined };
+}
+
+/** Note that a saved quote was texted to the customer. */
+export async function markQuoteTexted(logId: string, customerId: string) {
+  const sb = await supabaseServer();
+  const { data: auth } = await sb.auth.getUser();
+  if (!auth.user) return;
+  await sb.from("crm_quotes").update({ via: "text" }).eq("id", logId);
+  revalidatePath(`/admin/clients/${customerId}`);
+  revalidatePath("/admin/quotes");
 }
