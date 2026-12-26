@@ -20,6 +20,7 @@ export interface QuotePdfInput {
   customerName: string;
   address?: string | null;
   dateLabel: string; // e.g. "December 26, 2026"
+  title?: string;
   intro?: string;
   items: QuoteItem[];
   notes?: string;
@@ -90,6 +91,10 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
   if (q.address) { text(q.address, M, 11, font, GREY); y -= 15; }
   y -= 10;
 
+  if (q.title) {
+    for (const l of wrap(q.title, bold, 15, W - 2 * M)) { ensure(20); text(l, M, 15, bold); y -= 20; }
+    y -= 2;
+  }
   if (q.intro) {
     for (const l of wrap(q.intro, font, 11, W - 2 * M)) { ensure(16); text(l, M, 11); y -= 15; }
     y -= 6;

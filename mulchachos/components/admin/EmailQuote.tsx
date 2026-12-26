@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { emailQuote } from "@/app/admin/tracker-actions";
-import { draftQuote, markQuoteTexted, previewQuotePdf, saveQuote, setJobPrice } from "@/app/admin/quote-actions";
+import { draftQuote, markQuoteTexted, previewQuotePdf, saveQuote, saveQuoteDraft, setJobPrice } from "@/app/admin/quote-actions";
 
 interface Item { description: string; qty: string; unit: string; unitPrice: string; amount: string }
+interface Draft {
+  notes?: string; subject?: string; body?: string; to?: string; title?: string; intro?: string; pdfNotes?: string; check?: string | null; items?: Item[];
+}
 
 export default function EmailQuote({
   customerId,
@@ -17,6 +20,7 @@ export default function EmailQuote({
   initialItem,
   phone,
   firstName,
+  initialDraft,
 }: {
   customerId: string;
   jobId: string;
@@ -28,17 +32,21 @@ export default function EmailQuote({
   initialItem: string;
   phone: string;
   firstName: string;
+  initialDraft: unknown;
 }) {
-  const [to, setTo] = useState(email);
-  const [subject, setSubject] = useState(defaultSubject);
-  const [body, setBody] = useState(defaultBody);
-  const [notes, setNotes] = useState(initialNotes);
-  const [intro, setIntro] = useState("");
-  const [pdfNotes, setPdfNotes] = useState("");
-  const [items, setItems] = useState<Item[]>([{ description: initialItem, qty: "", unit: "", unitPrice: "", amount: jobPrice != null ? String(jobPrice) : "" }]);
+  const d = (initialDraft && typeof initialDraft === "object" ? initialDraft : {}) as Draft;
+  const [to, setTo] = useState(d.to ?? email);
+  const [subject, setSubject] = useState(d.subject ?? defaultSubject);
+  const [body, setBody] = useState(d.body ?? defaultBody);
+  const [notes, setNotes] = useState(d.notes ?? initialNotes);
+  const [title, setTitle] = useState(d.title ?? "");
+  const [intro, setIntro] = useState(d.intro ?? "");
+  const [pdfNotes, setPdfNotes] = useState(d.pdfNotes ?? "");
+  const [items, setItems] = useState<Item[]>(d.items?.length ? d.items : [{ description: initialItem, qty: "", unit: "", unitPrice: "", amount: jobPrice != null ? String(jobPrice) : "" }]);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ url: string; logId?: string; file: File | null } | null>(null);
-  const [check, setCheck] = useState<string | null>(null);
+  const [check, setCheck] = useState<string | null>(d.check ?? null);
+  const [draftNote, setDraftNote] = useState<string | null>(initialDraft ? "Draft restored" : null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [writing, startWrite] = useTransition();
   const [pending, start] = useTransition();
@@ -62,10 +70,26 @@ export default function EmailQuote({
   const total = parsed.reduce((s, i) => s + i.amount, 0);
   const setItem = (idx: number, patch: Partial<Item>) => setItems((a) => a.map((x, i) => (i === idx ? { ...x, ...patch } : x)));
 
+  // Save the working quote to the job as it changes, so closing the app loses nothing.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const t = setTimeout(async () => {
+      try {
+        await saveQuoteDraft(jobId, { notes, subject, body, to, title, intro, pdfNotes, check, items });
+        setDraftNote("Draft saved");
+      } catch {
+        setDraftNote("Couldn't save the draft");
+      }
+    }, 800);
+    return () => clearTimeout(t);
+  }, [jobId, notes, subject, body, to, title, intro, pdfNotes, check, items]);
+
   return (
-    <details className="mt-3">
+    <details className="mt-3" open={!!initialDraft}>
       <summary className="cursor-pointer text-sm text-[var(--clay)]">Email quote (PDF)</summary>
       <div className="mt-2 grid gap-2">
+        {draftNote && <p className="text-xs text-[var(--success)]">{draftNote}. Your quote is kept on this job until you send it.</p>}
         <label className="text-xs text-[var(--muted)]">Notes for Claude (size, material, depth, what they said, price you have in mind)</label>
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="e.g. front beds, about 400 sq ft, 3 inches of hardwood mulch, dog in back yard, wants it before the 10th" className={field} />
         <button
@@ -73,10 +97,12 @@ export default function EmailQuote({
           onClick={() =>
             startWrite(async () => {
               setMsg(null);
+              if (draftNote && !window.confirm("Replace your current draft with a new one from Claude?")) return;
               const r = await draftQuote(jobId, notes);
               if (!r.ok) { setMsg({ ok: false, text: r.error ?? "Couldn't write it." }); return; }
               setSubject(r.subject ?? subject);
               setBody(r.body ?? body);
+              setTitle(r.title ?? "");
               setIntro(r.intro ?? "");
               setPdfNotes(r.notes ?? "");
               if (r.items?.length) setItems(r.items.map((i) => ({ description: i.description, qty: i.qty != null ? String(i.qty) : "", unit: i.unit ?? "", unitPrice: i.unitPrice != null ? String(i.unitPrice) : "", amount: String(i.amount) })));
@@ -90,6 +116,7 @@ export default function EmailQuote({
         {check && <p className="rounded-lg bg-[var(--paper-warm)] p-3 text-xs text-[var(--ink-soft)]">Check: {check}</p>}
 
         <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">In the PDF</p>
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Job title (e.g. Salt and Pepper River Rock with Weed Fabric)" className={field} />
         <textarea value={intro} onChange={(e) => setIntro(e.target.value)} rows={2} placeholder="Short intro line (optional)" className={field} />
         {items.map((it, idx) => (
           <div key={idx} className="grid gap-2 rounded-lg border border-[var(--line)] p-2">
@@ -128,7 +155,7 @@ export default function EmailQuote({
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const r = await previewQuotePdf({ customerId, intro, items: parsed, notes: pdfNotes });
+              const r = await previewQuotePdf({ customerId, title, intro, items: parsed, notes: pdfNotes });
               if (!r.ok || !r.base64) { setMsg({ ok: false, text: r.error ?? "Couldn't build the PDF." }); return; }
               const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
               if (pdfUrl) URL.revokeObjectURL(pdfUrl);
@@ -151,7 +178,7 @@ export default function EmailQuote({
           onClick={() =>
             start(async () => {
               setMsg(null);
-              const r = await saveQuote({ customerId, jobId, intro, items: parsed, notes: pdfNotes });
+              const r = await saveQuote({ customerId, jobId, title, intro, items: parsed, notes: pdfNotes });
               if (!r.ok || !r.url) { setMsg({ ok: false, text: r.error ?? "Couldn't save the PDF." }); return; }
               let file: File | null = null;
               try {
@@ -208,7 +235,7 @@ export default function EmailQuote({
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const r = await emailQuote({ customerId, jobId, to, subject, body, intro, items: parsed, notes: pdfNotes });
+              const r = await emailQuote({ customerId, jobId, to, subject, body, title, intro, items: parsed, notes: pdfNotes });
               setMsg({ ok: r.ok, text: r.ok ? `Sent to ${to} with the PDF.` : r.error ?? "Didn't send." });
             })
           }

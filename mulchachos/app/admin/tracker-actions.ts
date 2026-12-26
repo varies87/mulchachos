@@ -293,6 +293,7 @@ export async function emailQuote(input: {
   to: string;
   subject: string;
   body: string;
+  title?: string;
   intro: string;
   items: QuoteItem[];
   notes: string;
@@ -309,6 +310,7 @@ export async function emailQuote(input: {
     customerName: cust.name,
     address: cust.address ? `${cust.address}${cust.zip ? " " + cust.zip : ""}` : null,
     dateLabel: new Date(todayDallas() + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }),
+    title: input.title,
     intro: input.intro,
     items,
     notes: input.notes,
@@ -332,6 +334,7 @@ export async function emailQuote(input: {
     sentTo: to,
     bytes,
   });
+  await sb.from("crm_jobs").update({ quote_draft: null }).eq("id", input.jobId);
   // Save the address on the customer if they had none, and note the send on the job.
   const { data: cu } = await sb.from("crm_customers").select("email").eq("id", input.customerId).maybeSingle();
   if (cu && !cu.email) await sb.from("crm_customers").update({ email: to }).eq("id", input.customerId);

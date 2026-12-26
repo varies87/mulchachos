@@ -15,6 +15,7 @@ export interface QuoteDraft {
   body?: string;
   price?: number | null;
   check?: string;
+  title?: string;
   intro?: string;
   items?: QuoteItem[];
   notes?: string;
@@ -89,6 +90,7 @@ export async function draftQuote(jobId: string, notes: string): Promise<QuoteDra
       subject: j.subject,
       body: j.body,
       items,
+      title: typeof j.title === "string" ? j.title : "",
       intro: typeof j.intro === "string" ? j.intro : "",
       notes: typeof j.notes === "string" ? j.notes : "",
       price: items.length ? items.reduce((s, i) => s + i.amount, 0) : null,
@@ -98,6 +100,14 @@ export async function draftQuote(jobId: string, notes: string): Promise<QuoteDra
     console.error("quote draft failed:", e);
     return { ok: false, error: "Claude couldn't write this right now. Try again in a minute." };
   }
+}
+
+/** Save the quote being worked on, as Harrison types, so a closed app loses nothing. */
+export async function saveQuoteDraft(jobId: string, draft: unknown): Promise<void> {
+  const sb = await supabaseServer();
+  const { data: auth } = await sb.auth.getUser();
+  if (!auth.user) return;
+  await sb.from("crm_jobs").update({ quote_draft: draft ?? null }).eq("id", jobId);
 }
 
 /** Put the quoted total on the job. */
@@ -116,6 +126,7 @@ const dateLabel = () =>
 /** Build the PDF the customer will get, so Harrison can look at it first. Returns base64. */
 export async function previewQuotePdf(input: {
   customerId: string;
+  title?: string;
   intro: string;
   items: QuoteItem[];
   notes: string;
@@ -131,6 +142,7 @@ export async function previewQuotePdf(input: {
     customerName: cu.name,
     address: cu.address ? `${cu.address}${cu.zip ? " " + cu.zip : ""}` : null,
     dateLabel: dateLabel(),
+    title: input.title,
     intro: input.intro,
     items,
     notes: input.notes,
@@ -143,6 +155,7 @@ export async function previewQuotePdf(input: {
 export async function saveQuote(input: {
   customerId: string;
   jobId: string;
+  title?: string;
   intro: string;
   items: QuoteItem[];
   notes: string;
@@ -158,6 +171,7 @@ export async function saveQuote(input: {
     customerName: cu.name,
     address: cu.address ? `${cu.address}${cu.zip ? " " + cu.zip : ""}` : null,
     dateLabel: dateLabel(),
+    title: input.title,
     intro: input.intro,
     items,
     notes: input.notes,

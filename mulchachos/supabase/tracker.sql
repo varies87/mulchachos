@@ -92,3 +92,6 @@ insert into storage.buckets (id, name, public) values ('quotes', 'quotes', false
 create policy quotes_admin_read on storage.objects for select using (bucket_id = 'quotes' and is_admin());
 create policy quotes_admin_write on storage.objects for insert with check (bucket_id = 'quotes' and is_admin());
 create policy quotes_admin_delete on storage.objects for delete using (bucket_id = 'quotes' and is_admin());
+
+-- The quote Harrison is working on for a job, saved as he types so nothing is lost.
+alter table crm_jobs add column if not exists quote_draft jsonb;
