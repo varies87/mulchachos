@@ -186,13 +186,17 @@ export default function AdminNav({ counts, signOut }: { counts: NavCounts; signO
         onPointerUp={() => onUp(false)}
         onPointerCancel={() => onUp(true)}
         onContextMenu={(e) => e.preventDefault()}
+        onSelect={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setOpen((o) => !o); } }}
         aria-label={open ? "Close menu" : "Open menu. Hold to talk."}
         aria-expanded={open}
         className={"fixed bottom-6 left-1/2 z-50 flex h-14 w-14 -translate-x-1/2 touch-none select-none items-center justify-center rounded-full bg-[var(--clay)] text-white shadow-[0_8px_24px_rgba(91,140,255,0.45)] transition-transform md:hidden " + (phase === "idle" ? "active:scale-95" : "scale-110 ring-4 ring-[var(--clay)]/40")}
-        style={{ marginBottom: "env(safe-area-inset-bottom)", WebkitTouchCallout: "none", WebkitUserSelect: "none" }}
+        style={{ marginBottom: "env(safe-area-inset-bottom)", WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none", WebkitTapHighlightColor: "transparent" }}
       >
-        <span className="text-2xl leading-none">{phase === "idle" ? (open ? "✕" : "≡") : "●"}</span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="pointer-events-none h-6 w-6 select-none" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+          {phase !== "idle" ? <circle cx="12" cy="12" r="5" fill="currentColor" stroke="none" /> : open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+        </svg>
         {phase === "idle" && !open && attention > 0 && (
           <span className="absolute -right-1 -top-1 rounded-full bg-[var(--danger)] px-1.5 py-0.5 text-[11px] font-semibold">{attention}</span>
         )}
