@@ -363,3 +363,62 @@ export async function deleteClient(customerId: string): Promise<{ ok: boolean; e
   for (const p of ["/admin/clients", "/admin/today", "/admin/schedule", "/admin/quotes", "/admin/follow-ups"]) revalidatePath(p);
   return { ok: true };
 }
+
+
+/** Turn a website request into a tracker client with a Quoted job, then open it ready to quote. */
+export async function addRequestToTracker(requestId: string) {
+  const sb = await requireAdmin();
+  const { data: r } = await sb.from("estimate_requests").select("*").eq("id", requestId).maybeSingle();
+  if (!r) return;
+
+  // Already in the tracker? Go to that client.
+  const { data: linked } = await sb.from("crm_jobs").select("customer_id").eq("request_id", requestId).limit(1);
+  if (linked?.[0]) redirect(`/admin/clients/${linked[0].customer_id}`);
+
+  // Reuse a client with the same email, otherwise make one.
+  let customerId: string | null = null;
+  const email = text(r.email);
+  if (email) {
+    const { data: ex } = await sb.from("crm_customers").select("id").ilike("email", email).limit(1);
+    customerId = ex?.[0]?.id ?? null;
+  }
+  if (!customerId) {
+    const { data: created } = await sb
+      .from("crm_customers")
+      .insert({
+        name: r.name || "New customer",
+        phone: text(r.phone),
+        email,
+        address: text(r.address),
+        zip: text(r.zip),
+        lead_source: "Website",
+        notes: text(r.notes),
+      })
+      .select("id")
+      .single();
+    customerId = created?.id ?? null;
+  }
+  if (!customerId) return;
+
+  const facts = [
+    r.notes ? `They wrote: ${r.notes}` : "",
+    r.square_feet ? `Area: ${r.square_feet} sq ft` : "",
+    r.depth_inches ? `Depth: ${Number(r.depth_inches)} in` : "",
+    r.yards ? `Yards: ${r.yards}` : "",
+    r.weed_fabric ? "Wants weed fabric" : "",
+    r.edging ? "Wants edging" : "",
+    r.limited_access ? "Limited access" : "",
+    r.site_visit ? "Asked for someone to come out and look" : "",
+  ].filter(Boolean);
+
+  await sb.from("crm_jobs").insert({
+    customer_id: customerId,
+    request_id: requestId,
+    status: "Quoted",
+    material: text(r.material_name) ?? "Other",
+    detail: text(r.notes),
+    quote_notes: facts.join("\n") || null,
+  });
+  for (const pth of ["/admin/clients", "/admin/requests", "/admin/today", "/admin/quotes"]) revalidatePath(pth);
+  redirect(`/admin/clients/${customerId}`);
+}

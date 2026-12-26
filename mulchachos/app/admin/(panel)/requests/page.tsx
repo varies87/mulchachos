@@ -3,6 +3,7 @@ import RequestStatus from "@/components/admin/RequestStatus";
 import MarkHandled from "@/components/admin/MarkHandled";
 import Link from "next/link";
 import AskClaude from "@/components/admin/AskClaude";
+import { addRequestToTracker } from "@/app/admin/tracker-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -180,7 +181,9 @@ export default async function RequestsPage() {
               {inTracker.get(r.id) ? (
                 <Link href={`/admin/clients/${inTracker.get(r.id)}`} className="text-sm text-[var(--success)]">In the tracker →</Link>
               ) : (
-                <span className="text-sm text-[var(--muted)]">Not in the tracker yet</span>
+                <form action={addRequestToTracker.bind(null, r.id)}>
+                  <button className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-sm font-medium text-white">Add to tracker and quote</button>
+                </form>
               )}
               <RequestStatus id={r.id} status={r.status} />
             </div>
