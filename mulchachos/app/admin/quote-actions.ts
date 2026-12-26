@@ -4,7 +4,7 @@ import { generateText } from "ai";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
 import { QUOTE_MODEL, QUOTE_SYSTEM } from "@/lib/quote";
-import { buildQuotePdf, type QuoteItem } from "@/lib/quote-pdf";
+import { buildQuotePdf, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
 import { todayDallas } from "@/lib/tracker";
 
 export interface QuoteDraft {
@@ -68,10 +68,20 @@ export async function draftQuote(jobId: string, notes: string): Promise<QuoteDra
     }
     if (!j) return { ok: false, error: `Claude's reply wasn't readable. It sent: ${seen}` };
     if (typeof j.subject !== "string" || typeof j.body !== "string") return { ok: false, error: "Claude's reply was incomplete. Try again." };
+    const num = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
     const items: QuoteItem[] = Array.isArray(j.items)
-      ? j.items
-          .filter((i: { description?: unknown; amount?: unknown }) => typeof i?.description === "string" && Number.isFinite(Number(i?.amount)))
-          .map((i: { description: string; amount: unknown }) => ({ description: i.description, amount: Number(i.amount) }))
+      ? (j.items as Record<string, unknown>[])
+          .filter((i) => typeof i?.description === "string" && Number.isFinite(Number(i?.amount)))
+          .map((i) => {
+            const it: QuoteItem = {
+              description: String(i.description),
+              amount: Number(i.amount),
+              qty: num(i.qty),
+              unit: typeof i.unit === "string" && i.unit.trim() ? i.unit.trim() : null,
+              unitPrice: num(i.unit_price ?? i.unitPrice),
+            };
+            return { ...it, amount: lineAmount(it) };
+          })
       : [];
     return {
       ok: true,

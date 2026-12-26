@@ -2,7 +2,19 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 import { LOGO_JPG_BASE64 } from "./logo-data";
 import { BILLING } from "./pricing";
 
-export interface QuoteItem { description: string; amount: number }
+export interface QuoteItem {
+  description: string;
+  amount: number;
+  qty?: number | null; // e.g. 3.75
+  unit?: string | null; // e.g. "cu yd", "bags", "sq ft"
+  unitPrice?: number | null; // price per unit, installed
+}
+
+/** Amount for a line: qty x unit price when both are given, otherwise the typed amount. */
+export const lineAmount = (i: QuoteItem) =>
+  i.qty != null && i.unitPrice != null && i.qty > 0 && i.unitPrice > 0
+    ? Math.round(i.qty * i.unitPrice * 100) / 100
+    : i.amount;
 
 export interface QuotePdfInput {
   customerName: string;
@@ -84,24 +96,38 @@ export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
   }
 
   // Line items
+  const unitMode = q.items.some((i) => i.qty != null && i.unitPrice != null);
+  const colAmt = W - M - 8; // right edge of the amount column
+  const colUnit = colAmt - 90; // right edge of the unit price column
+  const colQty = colUnit - 80; // right edge of the quantity column
+  const descW = (unitMode ? colQty - 70 : colAmt - 100) - (M + 8);
+  const right = (str: string, x: number, size: number, f: PDFFont, color = BROWN, yy = y) =>
+    page.drawText(clean(str), { x: x - f.widthOfTextAtSize(clean(str), size), y: yy, size, font: f, color });
+
   ensure(40);
   page.drawRectangle({ x: M, y: y - 8, width: W - 2 * M, height: 24, color: rgb(0.97, 0.94, 0.93) });
   y -= 2;
   text("DESCRIPTION", M + 8, 9, bold, CLAY);
-  const ah = "AMOUNT";
-  page.drawText(ah, { x: W - M - 8 - bold.widthOfTextAtSize(ah, 9), y, size: 9, font: bold, color: CLAY });
+  if (unitMode) {
+    right("QTY", colQty, 9, bold, CLAY);
+    right("UNIT PRICE", colUnit, 9, bold, CLAY);
+  }
+  right("AMOUNT", colAmt, 9, bold, CLAY);
   y -= 22;
 
-  const descW = W - 2 * M - 100;
   let total = 0;
   for (const it of q.items) {
-    total += it.amount;
+    const amt = lineAmount(it);
+    total += amt;
     const lines = wrap(it.description, font, 11, descW);
     ensure(lines.length * 15 + 12);
     const top = y;
     for (const l of lines) { text(l, M + 8, 11); y -= 15; }
-    const a = fmt(it.amount);
-    page.drawText(a, { x: W - M - 8 - font.widthOfTextAtSize(a, 11), y: top, size: 11, font, color: BROWN });
+    if (unitMode && it.qty != null && it.unitPrice != null) {
+      right(`${it.qty}${it.unit ? " " + it.unit : ""}`, colQty, 11, font, BROWN, top);
+      right(fmt(it.unitPrice), colUnit, 11, font, BROWN, top);
+    }
+    right(fmt(amt), colAmt, 11, font, BROWN, top);
     y -= 4;
     page.drawLine({ start: { x: M, y: y + 6 }, end: { x: W - M, y: y + 6 }, thickness: 0.4, color: LINE });
     y -= 8;

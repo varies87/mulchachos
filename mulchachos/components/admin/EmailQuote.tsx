@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { emailQuote } from "@/app/admin/tracker-actions";
 import { draftQuote, previewQuotePdf, setJobPrice } from "@/app/admin/quote-actions";
 
-interface Item { description: string; amount: string }
+interface Item { description: string; qty: string; unit: string; unitPrice: string; amount: string }
 
 export default function EmailQuote({
   customerId,
@@ -31,7 +31,7 @@ export default function EmailQuote({
   const [notes, setNotes] = useState(initialNotes);
   const [intro, setIntro] = useState("");
   const [pdfNotes, setPdfNotes] = useState("");
-  const [items, setItems] = useState<Item[]>([{ description: initialItem, amount: jobPrice != null ? String(jobPrice) : "" }]);
+  const [items, setItems] = useState<Item[]>([{ description: initialItem, qty: "", unit: "", unitPrice: "", amount: jobPrice != null ? String(jobPrice) : "" }]);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [check, setCheck] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -39,11 +39,23 @@ export default function EmailQuote({
   const [pending, start] = useTransition();
   const field = "w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2 text-sm";
 
+  const n = (v: string) => (v.trim() !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+  // With a quantity and a unit price the amount is worked out for you.
+  const autoAmount = (i: Item) => {
+    const q = n(i.qty), u = n(i.unitPrice);
+    return q != null && u != null && q > 0 && u > 0 ? Math.round(q * u * 100) / 100 : null;
+  };
   const parsed = items
-    .map((i) => ({ description: i.description.trim(), amount: Number(i.amount) }))
+    .map((i) => ({
+      description: i.description.trim(),
+      qty: n(i.qty),
+      unit: i.unit.trim() || null,
+      unitPrice: n(i.unitPrice),
+      amount: autoAmount(i) ?? Number(i.amount),
+    }))
     .filter((i) => i.description && Number.isFinite(i.amount) && i.amount > 0);
   const total = parsed.reduce((s, i) => s + i.amount, 0);
-  const setItem = (n: number, patch: Partial<Item>) => setItems((a) => a.map((x, i) => (i === n ? { ...x, ...patch } : x)));
+  const setItem = (idx: number, patch: Partial<Item>) => setItems((a) => a.map((x, i) => (i === idx ? { ...x, ...patch } : x)));
 
   return (
     <details className="mt-3">
@@ -62,7 +74,7 @@ export default function EmailQuote({
               setBody(r.body ?? body);
               setIntro(r.intro ?? "");
               setPdfNotes(r.notes ?? "");
-              if (r.items?.length) setItems(r.items.map((i) => ({ description: i.description, amount: String(i.amount) })));
+              if (r.items?.length) setItems(r.items.map((i) => ({ description: i.description, qty: i.qty != null ? String(i.qty) : "", unit: i.unit ?? "", unitPrice: i.unitPrice != null ? String(i.unitPrice) : "", amount: String(i.amount) })));
               setCheck(r.check ?? null);
             })
           }
@@ -74,19 +86,28 @@ export default function EmailQuote({
 
         <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">In the PDF</p>
         <textarea value={intro} onChange={(e) => setIntro(e.target.value)} rows={2} placeholder="Short intro line (optional)" className={field} />
-        {items.map((it, n) => (
-          <div key={n} className="flex gap-2">
-            <textarea value={it.description} onChange={(e) => setItem(n, { description: e.target.value })} rows={2} placeholder="What it is, quantity, area" className={field + " flex-1"} />
-            <div className="flex w-24 flex-col gap-1">
-              <input value={it.amount} onChange={(e) => setItem(n, { amount: e.target.value })} inputMode="decimal" placeholder="$" className={field} />
+        {items.map((it, idx) => (
+          <div key={idx} className="grid gap-2 rounded-lg border border-[var(--line)] p-2">
+            <textarea value={it.description} onChange={(e) => setItem(idx, { description: e.target.value })} rows={2} placeholder="What it is (material, area, depth)" className={field} />
+            <div className="grid grid-cols-3 gap-2">
+              <input value={it.qty} onChange={(e) => setItem(idx, { qty: e.target.value })} inputMode="decimal" placeholder="Qty" className={field} />
+              <input value={it.unit} onChange={(e) => setItem(idx, { unit: e.target.value })} placeholder="Unit (cu yd)" className={field} />
+              <input value={it.unitPrice} onChange={(e) => setItem(idx, { unitPrice: e.target.value })} inputMode="decimal" placeholder="$ each" className={field} />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              {autoAmount(it) != null ? (
+                <p className="text-sm font-semibold">${autoAmount(it)!.toLocaleString("en-US")}</p>
+              ) : (
+                <input value={it.amount} onChange={(e) => setItem(idx, { amount: e.target.value })} inputMode="decimal" placeholder="Line total $" className={field + " w-36"} />
+              )}
               {items.length > 1 && (
-                <button onClick={() => setItems((a) => a.filter((_, i) => i !== n))} className="text-xs text-[var(--muted)]">Remove</button>
+                <button onClick={() => setItems((a) => a.filter((_, i) => i !== idx))} className="text-xs text-[var(--muted)]">Remove</button>
               )}
             </div>
           </div>
         ))}
         <div className="flex items-center justify-between">
-          <button onClick={() => setItems((a) => [...a, { description: "", amount: "" }])} className="text-sm text-[var(--clay)]">+ Add a line</button>
+          <button onClick={() => setItems((a) => [...a, { description: "", qty: "", unit: "", unitPrice: "", amount: "" }])} className="text-sm text-[var(--clay)]">+ Add a line</button>
           <p className="text-sm font-semibold">Total ${total.toLocaleString("en-US")}</p>
         </div>
         <textarea value={pdfNotes} onChange={(e) => setPdfNotes(e.target.value)} rows={2} placeholder="PDF notes (optional)" className={field} />
