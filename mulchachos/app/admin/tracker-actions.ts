@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { todayDallas } from "@/lib/tracker";
+import { sendFromHarrison } from "@/lib/notify";
 
 async function requireAdmin() {
   const sb = await supabaseServer();
@@ -280,4 +281,31 @@ export async function createAppointment(formData: FormData) {
   revalidatePath("/admin/schedule");
   revalidatePath("/admin/today");
   revalidatePath("/admin/clients");
+}
+
+
+/** Email a quote to the customer from harrison@prestonhollowmulchachos.com. */
+export async function emailQuote(input: {
+  customerId: string;
+  jobId: string;
+  to: string;
+  subject: string;
+  body: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const sb = await requireAdmin();
+  const to = input.to.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: "That email address doesn't look right." };
+  if (!input.subject.trim() || !input.body.trim()) return { ok: false, error: "Subject and message can't be empty." };
+  const r = await sendFromHarrison({ to, subject: input.subject.trim(), text: input.body.trim() });
+  if (!r.ok) return r;
+  // Save the address on the customer if they had none, and note the send on the job.
+  const { data: cu } = await sb.from("crm_customers").select("email").eq("id", input.customerId).maybeSingle();
+  if (cu && !cu.email) await sb.from("crm_customers").update({ email: to }).eq("id", input.customerId);
+  const { data: job } = await sb.from("crm_jobs").select("notes").eq("id", input.jobId).maybeSingle();
+  if (job) {
+    const line = `Quote emailed ${todayDallas()}`;
+    await sb.from("crm_jobs").update({ notes: job.notes ? `${job.notes}\n${line}` : line }).eq("id", input.jobId);
+  }
+  revalidatePath(`/admin/clients/${input.customerId}`);
+  return { ok: true };
 }

@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import JobPhotoUploader from "@/components/admin/JobPhotoUploader";
+import EmailQuote from "@/components/admin/EmailQuote";
 import { saveCustomer, saveJob, addLabor, saveLabor, deleteLabor, deleteJobPhoto } from "../../../tracker-actions";
-import { money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
+import { firstName, money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +109,15 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </div>
             )}
             <JobPhotoUploader jobId={x.id} customerId={cu.id} />
+            {x.status === "Quoted" && (
+              <EmailQuote
+                customerId={cu.id}
+                jobId={x.id}
+                email={cu.email ?? ""}
+                defaultSubject={`Your quote from Preston Hollow Mulchachos`}
+                defaultBody={quoteBody(cu, x)}
+              />
+            )}
             <details className="mt-3">
               <summary className="cursor-pointer text-sm text-[var(--clay)]">Edit</summary>
               <JobForm customerId={cu.id} job={x} />
@@ -222,4 +232,26 @@ function Crew({ job, customerId, lines, workers }: { job: Job; customerId: strin
       </form>
     </details>
   );
+}
+
+
+function quoteBody(cu: Customer, j: Job): string {
+  const what = (j.detail || j.material || "your project").replace(/\s*\(.*?\)/g, "").trim();
+  const lines = [
+    `Hi ${firstName(cu.name)},`,
+    "",
+    `Thanks for reaching out to Preston Hollow Mulchachos. Here's your quote:`,
+    "",
+    `${what}${cu.address ? ` at ${cu.address}` : ""}`,
+    j.price != null ? `Total: ${money(j.price)}` : "Total: ",
+    "",
+    `If you'd like to move forward, just reply to this email or text me and I'll get you on the schedule.`,
+    "",
+    `Questions or changes? I'm happy to adjust anything.`,
+    "",
+    `Harrison`,
+    `Preston Hollow Mulchachos`,
+    `prestonhollowmulchachos.com`,
+  ];
+  return lines.filter((l, i) => l !== "" || lines[i - 1] !== "").join("\n");
 }

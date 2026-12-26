@@ -130,3 +130,47 @@ export function row(label: string, value?: string | number | null): string {
   if (value === null || value === undefined || value === "") return "";
   return `<tr><td style="padding:6px 16px 6px 0;color:#8A7878;white-space:nowrap;vertical-align:top;">${esc(label)}</td><td style="padding:6px 0;color:#453738;">${esc(String(value))}</td></tr>`;
 }
+
+
+/**
+ * Send a quote (or any message) to a customer from Harrison's own address.
+ * Unlike the best-effort notices above, this reports success so the admin can
+ * tell whether it went. Env (all optional, with these defaults):
+ *   QUOTE_FROM      "Harrison at Preston Hollow Mulchachos <harrison@prestonhollowmulchachos.com>"
+ *   QUOTE_REPLY_TO  where customer replies land (falls back to NOTIFY_EMAIL, then the from address)
+ * A copy goes to NOTIFY_EMAIL so you can see exactly what was sent.
+ */
+export async function sendFromHarrison(opts: {
+  to: string;
+  subject: string;
+  text: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return { ok: false, error: "RESEND_API_KEY is not set in Vercel." };
+  const from =
+    process.env.QUOTE_FROM ||
+    "Harrison at Preston Hollow Mulchachos <harrison@prestonhollowmulchachos.com>";
+  const replyTo = process.env.QUOTE_REPLY_TO || process.env.NOTIFY_EMAIL || undefined;
+  const bcc = process.env.NOTIFY_EMAIL || undefined;
+  const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1a1a1a;white-space:pre-wrap">${esc(opts.text)}</div>`;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from,
+        to: [opts.to],
+        subject: opts.subject,
+        html,
+        text: opts.text,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(bcc ? { bcc: [bcc] } : {}),
+      }),
+    });
+    if (!res.ok) return { ok: false, error: `Resend said ${res.status}: ${(await res.text()).slice(0, 200)}` };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Send failed" };
+  }
+}
