@@ -153,7 +153,10 @@ export async function sendFromHarrison(opts: {
   const replyTo = process.env.QUOTE_REPLY_TO || process.env.NOTIFY_EMAIL || undefined;
   const bcc = process.env.NOTIFY_EMAIL || undefined;
   const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  const html = `<div style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1a1a1a;white-space:pre-wrap">${esc(opts.text)}</div>`;
+  const html = `<div style="max-width:560px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#1a1a1a">
+<div style="white-space:pre-wrap">${esc(opts.text)}</div>
+<div style="margin-top:24px;padding-top:16px;border-top:1px solid #e5dcd8"><img src="https://www.prestonhollowmulchachos.com/logo-email.png" alt="Preston Hollow Mulchachos" width="140" style="display:block;border:0"><div style="margin-top:6px;font-size:13px;color:#8a5a54">214-708-7503 &middot; prestonhollowmulchachos.com</div></div>
+</div>`;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
