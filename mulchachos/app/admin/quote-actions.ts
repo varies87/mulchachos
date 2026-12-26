@@ -4,7 +4,7 @@ import { generateText } from "ai";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
 import { QUOTE_MODEL, QUOTE_SYSTEM } from "@/lib/quote";
-import { buildQuotePdf, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
+import { buildQuotePdf, quoteFileName, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
 import { todayDallas } from "@/lib/tracker";
 import { archiveQuote, signedQuoteUrl } from "@/lib/quote-store";
 
@@ -130,7 +130,7 @@ export async function previewQuotePdf(input: {
   intro: string;
   items: QuoteItem[];
   notes: string;
-}): Promise<{ ok: boolean; error?: string; base64?: string }> {
+}): Promise<{ ok: boolean; error?: string; base64?: string; fileName?: string }> {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return { ok: false, error: "Sign in again." };
@@ -147,7 +147,7 @@ export async function previewQuotePdf(input: {
     items,
     notes: input.notes,
   });
-  return { ok: true, base64: Buffer.from(bytes).toString("base64") };
+  return { ok: true, base64: Buffer.from(bytes).toString("base64"), fileName: quoteFileName(cu.name, input.title) };
 }
 
 
@@ -159,7 +159,7 @@ export async function saveQuote(input: {
   intro: string;
   items: QuoteItem[];
   notes: string;
-}): Promise<{ ok: boolean; error?: string; url?: string; logId?: string }> {
+}): Promise<{ ok: boolean; error?: string; url?: string; logId?: string; fileName?: string }> {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return { ok: false, error: "Sign in again." };
@@ -191,7 +191,7 @@ export async function saveQuote(input: {
   const url = await signedQuoteUrl(sb, r.path);
   revalidatePath(`/admin/clients/${input.customerId}`);
   revalidatePath("/admin/quotes");
-  return { ok: true, url: url ?? undefined, logId: r.id ?? undefined };
+  return { ok: true, url: url ?? undefined, logId: r.id ?? undefined, fileName: quoteFileName(cu.name, input.title) };
 }
 
 /** Note that a saved quote was texted to the customer. */

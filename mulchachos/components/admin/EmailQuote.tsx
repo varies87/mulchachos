@@ -44,7 +44,8 @@ export default function EmailQuote({
   const [pdfNotes, setPdfNotes] = useState(d.pdfNotes ?? "");
   const [items, setItems] = useState<Item[]>(d.items?.length ? d.items : [{ description: initialItem, qty: "", unit: "", unitPrice: "", amount: jobPrice != null ? String(jobPrice) : "" }]);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ url: string; logId?: string; file: File | null } | null>(null);
+  const [pdfName, setPdfName] = useState("Quote.pdf");
+  const [saved, setSaved] = useState<{ url: string; logId?: string; file: File | null; name: string } | null>(null);
   const [check, setCheck] = useState<string | null>(d.check ?? null);
   const [draftNote, setDraftNote] = useState<string | null>(initialDraft ? "Draft restored" : null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -159,6 +160,7 @@ export default function EmailQuote({
               if (!r.ok || !r.base64) { setMsg({ ok: false, text: r.error ?? "Couldn't build the PDF." }); return; }
               const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
               if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+              setPdfName(r.fileName ?? "Quote.pdf");
               setPdfUrl(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })));
               setMsg(null);
             })
@@ -168,7 +170,7 @@ export default function EmailQuote({
           Preview PDF
         </button>
         {pdfUrl && (
-          <a href={pdfUrl} target="_blank" rel="noopener" download="Quote-preview.pdf" className="rounded-lg bg-[var(--paper-warm)] px-4 py-3 text-center text-sm font-medium text-[var(--clay)]">
+          <a href={pdfUrl} target="_blank" rel="noopener" download={pdfName} className="rounded-lg bg-[var(--paper-warm)] px-4 py-3 text-center text-sm font-medium text-[var(--clay)]">
             Tap to open the PDF
           </a>
         )}
@@ -183,9 +185,9 @@ export default function EmailQuote({
               let file: File | null = null;
               try {
                 const blob = await (await fetch(r.url)).blob();
-                file = new File([blob], "Mulchachos-Quote.pdf", { type: "application/pdf" });
+                file = new File([blob], r.fileName ?? "Mulchachos-Quote.pdf", { type: "application/pdf" });
               } catch { /* sharing the file is optional */ }
-              setSaved({ url: r.url, logId: r.logId, file });
+              setSaved({ url: r.url, logId: r.logId, file, name: r.fileName ?? "Mulchachos-Quote.pdf" });
               setMsg({ ok: true, text: "Saved to the quote log." });
             })
           }
@@ -221,7 +223,7 @@ export default function EmailQuote({
             >
               Copy the link
             </button>
-            <a href={saved.url} target="_blank" rel="noopener" download="Mulchachos-Quote.pdf" className="text-sm text-[var(--clay)] underline">Open or save the PDF</a>
+            <a href={saved.url} target="_blank" rel="noopener" download={saved.name} className="text-sm text-[var(--clay)] underline">Open or save the PDF</a>
             <p className="text-xs text-[var(--muted)]">The link works for 60 days.</p>
           </div>
         )}

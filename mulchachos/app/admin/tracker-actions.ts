@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { todayDallas } from "@/lib/tracker";
 import { sendFromHarrison } from "@/lib/notify";
-import { buildQuotePdf, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
+import { buildQuotePdf, quoteFileName, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
 import { archiveQuote } from "@/lib/quote-store";
 
 async function requireAdmin() {
@@ -315,12 +315,11 @@ export async function emailQuote(input: {
     items,
     notes: input.notes,
   });
-  const safe = cust.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "Customer";
   const r = await sendFromHarrison({
     to,
     subject: input.subject.trim(),
     text: input.body.trim(),
-    attachments: [{ filename: `Mulchachos-Quote-${safe}.pdf`, content: Buffer.from(bytes).toString("base64") }],
+    attachments: [{ filename: quoteFileName(cust.name, input.title), content: Buffer.from(bytes).toString("base64") }],
   });
   if (!r.ok) return r;
   await archiveQuote(sb, {
