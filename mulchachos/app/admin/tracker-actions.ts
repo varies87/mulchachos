@@ -23,8 +23,16 @@ const numOrNull = (v: FormDataEntryValue | null) => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** datetime-local gives "2026-12-28T10:00". Keep it as Dallas wall-clock time. */
+function normalizeWhen(v: FormDataEntryValue | null) {
+  const s = String(v ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return null;
+  return s.length === 16 ? s + ":00" : s;
+}
+
 function refresh(customerId?: string) {
   revalidatePath("/admin/followups");
+  revalidatePath("/admin/schedule");
   revalidatePath("/admin/clients");
   if (customerId) revalidatePath(`/admin/clients/${customerId}`);
 }
@@ -89,8 +97,33 @@ export async function saveJob(formData: FormData) {
     paid: formData.get("paid") === "on",
     payment_method: text(formData.get("payment_method")),
     notes: text(formData.get("notes")),
+    scheduled_at: normalizeWhen(formData.get("scheduled_at")),
+    appointment_type: ["estimate", "job"].includes(String(formData.get("appointment_type")))
+      ? String(formData.get("appointment_type"))
+      : null,
   };
   if (id) await sb.from("crm_jobs").update(row).eq("id", id);
   else await sb.from("crm_jobs").insert(row);
+  refresh(customerId);
+}
+
+/** Put a job or estimate on the schedule (or take it off with no time). */
+export async function setAppointment(formData: FormData) {
+  const sb = await requireAdmin();
+  const id = String(formData.get("job_id"));
+  const customerId = String(formData.get("customer_id"));
+  const when = normalizeWhen(formData.get("scheduled_at"));
+  const type = String(formData.get("appointment_type")) === "job" ? "job" : "estimate";
+  const price = numOrNull(formData.get("price"));
+
+  const update: Record<string, unknown> = when
+    ? { scheduled_at: when, appointment_type: type }
+    : { scheduled_at: null, appointment_type: null };
+  if (price != null) update.price = price;
+  if (when && type === "job") {
+    update.job_date = when.slice(0, 10);
+    update.status = "Scheduled";
+  }
+  await sb.from("crm_jobs").update(update).eq("id", id);
   refresh(customerId);
 }

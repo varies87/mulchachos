@@ -124,6 +124,11 @@ function JobForm({ customerId, job }: { customerId: string; job?: Job }) {
           <select name="payment_method" defaultValue={job?.payment_method ?? ""} className={input}>{METHODS.map((m) => <option key={m} value={m}>{m || "—"}</option>)}</select></div>
         <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="paid" defaultChecked={job?.paid ?? false} /> Paid</label>
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><label className={label}>On the schedule</label><input name="scheduled_at" type="datetime-local" defaultValue={job?.scheduled_at?.slice(0, 16) ?? ""} className={input} /></div>
+        <div><label className={label}>Type</label>
+          <select name="appointment_type" defaultValue={job?.appointment_type ?? "job"} className={input}><option value="estimate">Estimate visit</option><option value="job">Job</option></select></div>
+      </div>
       <div><label className={label}>Notes</label><textarea name="notes" rows={3} defaultValue={job?.notes ?? ""} className={input} /></div>
       <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">{job ? "Save job" : "Add job"}</button>
     </form>

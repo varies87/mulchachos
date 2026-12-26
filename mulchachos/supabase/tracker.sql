@@ -48,3 +48,10 @@ create policy crm_customers_admin on crm_customers
 drop policy if exists crm_jobs_admin on crm_jobs;
 create policy crm_jobs_admin on crm_jobs
   for all using (is_admin()) with check (is_admin());
+
+-- Schedule: jobs and estimates get a Dallas wall-clock time (no time zone).
+alter table crm_jobs
+  add column if not exists scheduled_at timestamp,
+  add column if not exists appointment_type text check (appointment_type in ('estimate','job')),
+  add column if not exists request_id uuid unique;
+create index if not exists crm_jobs_scheduled on crm_jobs (scheduled_at) where scheduled_at is not null;

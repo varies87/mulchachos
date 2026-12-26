@@ -29,6 +29,9 @@ export interface Job {
   notes: string | null;
   checkin_48h: "done" | "skip" | null;
   checkin_6mo: "done" | "skip" | null;
+  scheduled_at: string | null; // Dallas wall-clock time, e.g. 2026-12-28T10:00:00
+  appointment_type: "estimate" | "job" | null;
+  request_id: string | null;
 }
 
 export type FollowUpKind = "48h" | "6mo" | "annual";
@@ -154,3 +157,31 @@ export function when(days: number) {
   if (days <= 60) return `In ${Math.round(days / 7)} weeks`;
   return `In ${Math.round(days / 30)} months`;
 }
+
+/** "2026-12-28T10:00:00" -> parts, read as plain wall-clock time. */
+export function wallParts(at: string) {
+  const [d, t = "00:00"] = at.split("T");
+  return { date: d, time: t.slice(0, 5) };
+}
+
+export function timeLabel(at: string) {
+  const { date, time } = wallParts(at);
+  const [h, m] = time.split(":").map(Number);
+  const hr = ((h + 11) % 12) + 1;
+  return `${hr}${m ? ":" + String(m).padStart(2, "0") : ""} ${h < 12 ? "AM" : "PM"}`;
+}
+
+export function dayLabel(date: string, today = todayDallas()) {
+  const diff = daysBetween(today, date);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Tomorrow";
+  return new Date(date + "T12:00:00Z").toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export const mapsHref = (address: string | null) =>
+  address ? `https://maps.apple.com/?q=${encodeURIComponent(address)}` : null;
