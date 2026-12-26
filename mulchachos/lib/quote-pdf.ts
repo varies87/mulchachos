@@ -58,17 +58,17 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
 }
 
 /** File name for a quote, like "Erin Ballard - Black Star Gravel Install.pdf". */
-export function quoteFileName(customerName: string, title?: string): string {
+export function quoteFileName(customerName: string, title?: string, firstItem?: string): string {
   const part = (v: string) => clean(v).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
   const name = part(customerName) || "Customer";
-  const t = part(title ?? "");
+  const t = part(title ?? "") || part((firstItem ?? "").split(/[.:(-]/)[0]).slice(0, 60).trim();
   return `${name}${t ? " - " + t : " - Quote"}.pdf`.slice(0, 120);
 }
 
 /** A one-page (or more) quote PDF with the logo, line items, total and billing note. */
 export async function buildQuotePdf(q: QuotePdfInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  pdf.setTitle(quoteFileName(q.customerName, q.title).replace(/\.pdf$/, ""));
+  pdf.setTitle(quoteFileName(q.customerName, q.title, q.items[0]?.description).replace(/\.pdf$/, ""));
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const logo = await pdf.embedPng(Buffer.from(LOGO_JPG_BASE64, "base64"));

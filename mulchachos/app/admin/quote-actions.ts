@@ -147,7 +147,7 @@ export async function previewQuotePdf(input: {
     items,
     notes: input.notes,
   });
-  return { ok: true, base64: Buffer.from(bytes).toString("base64"), fileName: quoteFileName(cu.name, input.title) };
+  return { ok: true, base64: Buffer.from(bytes).toString("base64"), fileName: quoteFileName(cu.name, input.title, items[0]?.description) };
 }
 
 
@@ -191,7 +191,7 @@ export async function saveQuote(input: {
   const url = await signedQuoteUrl(sb, r.path);
   revalidatePath(`/admin/clients/${input.customerId}`);
   revalidatePath("/admin/quotes");
-  return { ok: true, url: url ?? undefined, logId: r.id ?? undefined, fileName: quoteFileName(cu.name, input.title) };
+  return { ok: true, url: url ?? undefined, logId: r.id ?? undefined, fileName: quoteFileName(cu.name, input.title, items[0]?.description) };
 }
 
 /** Note that a saved quote was texted to the customer. */

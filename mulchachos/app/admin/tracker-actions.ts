@@ -319,7 +319,7 @@ export async function emailQuote(input: {
     to,
     subject: input.subject.trim(),
     text: input.body.trim(),
-    attachments: [{ filename: quoteFileName(cust.name, input.title), content: Buffer.from(bytes).toString("base64") }],
+    attachments: [{ filename: quoteFileName(cust.name, input.title, items[0]?.description), content: Buffer.from(bytes).toString("base64") }],
   });
   if (!r.ok) return r;
   await archiveQuote(sb, {
