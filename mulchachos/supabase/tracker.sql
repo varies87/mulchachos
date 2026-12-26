@@ -61,3 +61,8 @@ alter table crm_jobs
   add column if not exists material_cost numeric(10,2),
   add column if not exists labor_hours numeric(6,2),
   add column if not exists other_cost numeric(10,2);
+
+-- Allow the statuses the admin Requests page offers (quoted, closed) alongside the originals.
+alter table estimate_requests drop constraint if exists estimate_requests_status_check;
+alter table estimate_requests add constraint estimate_requests_status_check
+  check (status = any (array['new','contacted','scheduled','quoted','closed','done','lost']));
