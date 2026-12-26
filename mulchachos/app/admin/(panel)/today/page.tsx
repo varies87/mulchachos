@@ -8,6 +8,7 @@ import {
   dayLabel,
   KIND_LABEL,
   money,
+  ASSUMED_MARGIN,
   profit,
   TAX_SET_ASIDE,
   timeLabel,
@@ -76,7 +77,10 @@ export default async function TodayPage() {
   const monthProfit = profits.reduce((s, p) => s + p.amount, 0);
   const monthIds = new Set(monthDone.map((x) => x.id));
   const crewMonth = labor.filter((x) => monthIds.has(x.job_id)).reduce((t, x) => t + Number(x.hours) * Number(x.rate), 0);
-  const setAside = Math.max(0, profits.length ? monthProfit : monthRevenue) * TAX_SET_ASIDE;
+  // Set-aside is a share of profit, never of revenue. Jobs with no costs entered use an assumed margin.
+  const guessed = monthDone.filter((x) => !profit(x, labor.filter((q) => q.job_id === x.id), expenses.filter((q) => q.job_id === x.id)));
+  const estProfit = monthProfit + guessed.reduce((s, x) => s + (x.price ?? 0) * ASSUMED_MARGIN, 0);
+  const setAside = Math.max(0, estProfit) * TAX_SET_ASIDE;
 
   // Revenue by week, last 8 weeks, for the chart.
   const weeks = Array.from({ length: 8 }, (_, i) => {
@@ -226,7 +230,7 @@ export default async function TodayPage() {
           <Stat label="Revenue" value={money(monthRevenue)} sub={`${monthDone.length} ${monthDone.length === 1 ? "job" : "jobs"} done`} />
           <Stat label="Profit" value={profits.length ? money(monthProfit) : "—"} sub={profits.length ? `on ${profits.length} costed` : "add job costs"} />
           <Stat label="Crew pay" value={money(crewMonth)} href="/admin/money" />
-          <Stat label="Tax set-aside" value={money(setAside)} sub={`${Math.round(TAX_SET_ASIDE * 100)}% of ${profits.length ? "profit" : "revenue"}`} />
+          <Stat label="Tax set-aside" value={money(setAside)} sub={`${Math.round(TAX_SET_ASIDE * 100)}% of profit${guessed.length ? `, ${Math.round(ASSUMED_MARGIN * 100)}% margin assumed on ${guessed.length}` : ""}`} />
         </div>
         <div className="mt-3 rounded-xl border border-[var(--line)] p-4">
           <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">Revenue by week</p>

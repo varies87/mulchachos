@@ -63,8 +63,10 @@ export function profit(j: Job, lines: Labor[] = [], expenses: Expense[] = []): {
 }
 
 export const REVIEW_URL = process.env.NEXT_PUBLIC_REVIEW_URL || "https://g.page/r/CQ01tyl1MmVbEBM/review";
-/** Share of profit to set aside for taxes. An estimate; change it if your accountant says otherwise. */
+/** Share of profit to set aside for income and self-employment tax. An estimate; change it if your accountant says otherwise. */
 export const TAX_SET_ASIDE = 0.25;
+/** Margin assumed on jobs with no costs entered yet. Your jobs run about 30 to 50 percent. */
+export const ASSUMED_MARGIN = 0.4;
 
 export type FollowUpKind = "quote" | "48h" | "6mo" | "annual";
 
