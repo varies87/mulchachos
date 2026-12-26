@@ -137,7 +137,7 @@ export function row(label: string, value?: string | number | null): string {
  * Unlike the best-effort notices above, this reports success so the admin can
  * tell whether it went. Env (all optional, with these defaults):
  *   QUOTE_FROM      "Harrison at Preston Hollow Mulchachos <harrison@prestonhollowmulchachos.com>"
- *   QUOTE_REPLY_TO  where customer replies land (falls back to NOTIFY_EMAIL, then the from address)
+ *   QUOTE_REPLY_TO  where customer replies land (defaults to Harrison's Gmail, 27harth@gmail.com)
  * A copy goes to NOTIFY_EMAIL so you can see exactly what was sent.
  */
 export async function sendFromHarrison(opts: {
@@ -151,7 +151,7 @@ export async function sendFromHarrison(opts: {
   const from =
     process.env.QUOTE_FROM ||
     "Harrison at Preston Hollow Mulchachos <harrison@prestonhollowmulchachos.com>";
-  const replyTo = process.env.QUOTE_REPLY_TO || process.env.NOTIFY_EMAIL || undefined;
+  const replyTo = process.env.QUOTE_REPLY_TO || "27harth@gmail.com";
   const bcc = process.env.NOTIFY_EMAIL || undefined;
   const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const html = `<div style="max-width:560px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#2b2323">
