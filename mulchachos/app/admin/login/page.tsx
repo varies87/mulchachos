@@ -54,7 +54,7 @@ export default function AdminLogin() {
       setState("error");
       setMessage("That code didn't work. It may have expired. Send a new one.");
     } else {
-      window.location.href = "/admin";
+      window.location.href = "/admin/today";
     }
   }
 

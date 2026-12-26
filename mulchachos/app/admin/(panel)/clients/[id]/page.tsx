@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { saveCustomer, saveJob } from "../../../tracker-actions";
-import { money, type Customer, type Job } from "@/lib/tracker";
+import { money, profit, type Customer, type Job } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +63,14 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 </span>
               )}
             </p>
+            {(() => {
+              const pr = profit(x);
+              return pr ? (
+                <p className={MONO + " tnum mt-2 text-xs text-[var(--muted)]"}>
+                  Profit {money(pr.amount)} ({Math.round(pr.margin * 100)}%)
+                </p>
+              ) : null;
+            })()}
             {x.notes && <p className="mt-2 text-sm text-[var(--muted)]">{x.notes}</p>}
             <details className="mt-3">
               <summary className="cursor-pointer text-sm text-[var(--clay)]">Edit</summary>
@@ -123,6 +131,11 @@ function JobForm({ customerId, job }: { customerId: string; job?: Job }) {
         <div><label className={label}>Paid with</label>
           <select name="payment_method" defaultValue={job?.payment_method ?? ""} className={input}>{METHODS.map((m) => <option key={m} value={m}>{m || "—"}</option>)}</select></div>
         <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="paid" defaultChecked={job?.paid ?? false} /> Paid</label>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><label className={label}>Material cost ($)</label><input name="material_cost" type="number" step="0.01" min="0" defaultValue={job?.material_cost ?? ""} className={input} /></div>
+        <div><label className={label}>Labor hours</label><input name="labor_hours" type="number" step="0.25" min="0" defaultValue={job?.labor_hours ?? ""} className={input} placeholder="crew total" /></div>
+        <div><label className={label}>Other cost ($)</label><input name="other_cost" type="number" step="0.01" min="0" defaultValue={job?.other_cost ?? ""} className={input} placeholder="fuel, dump" /></div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div><label className={label}>On the schedule</label><input name="scheduled_at" type="datetime-local" defaultValue={job?.scheduled_at?.slice(0, 16) ?? ""} className={input} /></div>

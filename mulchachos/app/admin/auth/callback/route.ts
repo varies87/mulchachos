@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   if (code) {
     const sb = await supabaseServer();
     const { error } = await sb.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL("/admin", url.origin));
+    if (!error) return NextResponse.redirect(new URL("/admin/today", url.origin));
     console.error("admin sign-in failed:", error.message);
   }
 

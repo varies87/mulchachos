@@ -55,3 +55,9 @@ alter table crm_jobs
   add column if not exists appointment_type text check (appointment_type in ('estimate','job')),
   add column if not exists request_id uuid unique;
 create index if not exists crm_jobs_scheduled on crm_jobs (scheduled_at) where scheduled_at is not null;
+
+-- Job costs, for profit per job. Labor is costed at $20/hour in the app.
+alter table crm_jobs
+  add column if not exists material_cost numeric(10,2),
+  add column if not exists labor_hours numeric(6,2),
+  add column if not exists other_cost numeric(10,2);

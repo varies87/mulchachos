@@ -32,6 +32,18 @@ export interface Job {
   scheduled_at: string | null; // Dallas wall-clock time, e.g. 2026-12-28T10:00:00
   appointment_type: "estimate" | "job" | null;
   request_id: string | null;
+  material_cost: number | null;
+  labor_hours: number | null;
+  other_cost: number | null;
+}
+
+export const LABOR_RATE = 20; // dollars per labor hour
+
+/** Profit on a finished job, or null until costs are filled in. */
+export function profit(j: Job): { amount: number; margin: number } | null {
+  if (j.price == null || (j.material_cost == null && j.labor_hours == null && j.other_cost == null)) return null;
+  const cost = (j.material_cost ?? 0) + (j.labor_hours ?? 0) * LABOR_RATE + (j.other_cost ?? 0);
+  return { amount: j.price - cost, margin: j.price > 0 ? (j.price - cost) / j.price : 0 };
 }
 
 export type FollowUpKind = "48h" | "6mo" | "annual";

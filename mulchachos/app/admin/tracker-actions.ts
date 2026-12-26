@@ -97,6 +97,9 @@ export async function saveJob(formData: FormData) {
     paid: formData.get("paid") === "on",
     payment_method: text(formData.get("payment_method")),
     notes: text(formData.get("notes")),
+    material_cost: numOrNull(formData.get("material_cost")),
+    labor_hours: numOrNull(formData.get("labor_hours")),
+    other_cost: numOrNull(formData.get("other_cost")),
     scheduled_at: normalizeWhen(formData.get("scheduled_at")),
     appointment_type: ["estimate", "job"].includes(String(formData.get("appointment_type")))
       ? String(formData.get("appointment_type"))
@@ -126,4 +129,14 @@ export async function setAppointment(formData: FormData) {
   }
   await sb.from("crm_jobs").update(update).eq("id", id);
   refresh(customerId);
+}
+
+/** One tap on the dashboard: this job has been paid. */
+export async function markPaid(formData: FormData) {
+  const sb = await requireAdmin();
+  const id = String(formData.get("job_id"));
+  const method = text(formData.get("payment_method"));
+  await sb.from("crm_jobs").update({ paid: true, ...(method ? { payment_method: method } : {}) }).eq("id", id);
+  revalidatePath("/admin/today");
+  refresh(String(formData.get("customer_id") ?? ""));
 }

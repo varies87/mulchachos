@@ -50,6 +50,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <a href="/admin/today" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
+              Today
+            </a>
             <a href="/admin/followups" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
               Follow-ups
             </a>
