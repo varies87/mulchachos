@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import JobPhotoUploader from "@/components/admin/JobPhotoUploader";
 import EmailQuote from "@/components/admin/EmailQuote";
-import { saveCustomer, saveJob, addLabor, saveLabor, deleteLabor, deleteJobPhoto } from "../../../tracker-actions";
+import ConfirmDelete from "@/components/admin/ConfirmDelete";
+import { deleteJob, deleteClient, saveCustomer, saveJob, addLabor, saveLabor, deleteLabor, deleteJobPhoto } from "../../../tracker-actions";
 import { firstName, money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
@@ -125,6 +126,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               <summary className="cursor-pointer text-sm text-[var(--clay)]">Edit</summary>
               <JobForm customerId={cu.id} job={x} />
             </details>
+            <ConfirmDelete
+              label="Delete this job"
+              warning="Delete this job along with its crew lines and photos? This can't be undone."
+              onDelete={deleteJob.bind(null, x.id, cu.id)}
+            />
           </li>
         ))}
       </ul>
@@ -156,6 +162,12 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </div>
         <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">Save</button>
       </form>
+      <ConfirmDelete
+        label={`Delete ${cu.name}`}
+        warning={`Delete ${cu.name} and all ${jobs.length} of their job${jobs.length === 1 ? "" : "s"}, crew lines and photos? This can't be undone.`}
+        onDelete={deleteClient.bind(null, cu.id)}
+        redirectTo="/admin/clients"
+      />
     </main>
   );
 }

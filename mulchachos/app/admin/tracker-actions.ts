@@ -332,3 +332,34 @@ export async function emailQuote(input: {
   revalidatePath(`/admin/clients/${input.customerId}`);
   return { ok: true };
 }
+
+/** Delete one job, its crew lines and its photos. Receipts stay, just unlinked from the job. */
+export async function deleteJob(jobId: string, customerId: string): Promise<{ ok: boolean; error?: string }> {
+  const sb = await requireAdmin();
+  const { data: ph } = await sb.from("crm_job_photos").select("path").eq("job_id", jobId);
+  const paths = (ph ?? []).map((p) => p.path as string);
+  const { error } = await sb.from("crm_jobs").delete().eq("id", jobId);
+  if (error) return { ok: false, error: error.message };
+  if (paths.length) await sb.storage.from("job-photos").remove(paths);
+  revalidatePath(`/admin/clients/${customerId}`);
+  revalidatePath("/admin/clients");
+  revalidatePath("/admin/today");
+  return { ok: true };
+}
+
+/** Delete a client and all of their jobs, crew lines and photos. Receipts stay, unlinked. */
+export async function deleteClient(customerId: string): Promise<{ ok: boolean; error?: string }> {
+  const sb = await requireAdmin();
+  const { data: jobs } = await sb.from("crm_jobs").select("id").eq("customer_id", customerId);
+  const ids = (jobs ?? []).map((j) => j.id as string);
+  let paths: string[] = [];
+  if (ids.length) {
+    const { data: ph } = await sb.from("crm_job_photos").select("path").in("job_id", ids);
+    paths = (ph ?? []).map((p) => p.path as string);
+  }
+  const { error } = await sb.from("crm_customers").delete().eq("id", customerId);
+  if (error) return { ok: false, error: error.message };
+  if (paths.length) await sb.storage.from("job-photos").remove(paths);
+  for (const p of ["/admin/clients", "/admin/today", "/admin/schedule", "/admin/quotes", "/admin/follow-ups"]) revalidatePath(p);
+  return { ok: true };
+}
