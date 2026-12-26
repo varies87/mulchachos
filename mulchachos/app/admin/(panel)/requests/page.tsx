@@ -1,7 +1,7 @@
 import { supabaseServer } from "@/lib/supabase-server";
 import RequestStatus from "@/components/admin/RequestStatus";
-import RequestTotal from "@/components/admin/RequestTotal";
-import AddOrder from "@/components/admin/AddOrder";
+import MarkHandled from "@/components/admin/MarkHandled";
+import Link from "next/link";
 import AskClaude from "@/components/admin/AskClaude";
 
 export const dynamic = "force-dynamic";
@@ -43,11 +43,21 @@ export default async function RequestsPage() {
     .select("*")
     .order("created_at", { ascending: false });
 
-  const rows = (data ?? []) as EstimateRequest[];
-  const open = rows.filter((r) => r.status !== "closed");
+  const all = (data ?? []) as EstimateRequest[];
+  // Open ones first, oldest waiting at the top. Closed ones sit in a fold at the bottom.
+  const rows = all.filter((r) => r.status !== "closed").sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const closed = all.filter((r) => r.status === "closed");
+  const open = rows;
+
+  const { data: msgs } = await sb.from("inquiries").select("*").eq("handled", false).order("created_at", { ascending: true });
+  const messages = (msgs ?? []) as { id: string; name: string; contact: string; message: string; quote_note: string | null; handled: boolean; created_at: string }[];
+
+  // Requests that already have a job in the tracker.
+  const { data: linked } = await sb.from("crm_jobs").select("request_id,customer_id").not("request_id", "is", null);
+  const inTracker = new Map((linked ?? []).map((l) => [l.request_id as string, l.customer_id as string]));
 
   // Sign photo URLs so the owner can view them without a public bucket.
-  const allPaths = rows.flatMap((r) => r.photo_paths ?? []);
+  const allPaths = all.flatMap((r) => r.photo_paths ?? []);
   const signed = new Map<string, string>();
   if (allPaths.length > 0) {
     const { data: urls } = await sb.storage
@@ -59,22 +69,38 @@ export default async function RequestsPage() {
   }
 
   return (
-    <div>
-      <h1 className="text-2xl font-extrabold">Estimate requests</h1>
-      <p className="mt-2 text-[var(--ink-soft)]">
-        {open.length === 0 ? "Nothing open." : `${open.length} open.`}
+    <main className="mx-auto max-w-3xl px-5 py-8">
+      <h1 className="font-[family-name:var(--font-display)] text-3xl font-extrabold tracking-tight">Requests</h1>
+      <p className="mt-1 text-sm text-[var(--muted)]">
+        {open.length + messages.length === 0 ? "Nothing waiting on you." : `${open.length} ${open.length === 1 ? "request" : "requests"}${messages.length ? ` and ${messages.length} ${messages.length === 1 ? "message" : "messages"}` : ""}. Oldest first.`}
       </p>
 
-      <div className="mt-6">
-        <AddOrder />
-      </div>
+      {messages.length > 0 && (
+        <section className="mt-6">
+          <h2 className="font-[family-name:var(--font-display)] text-lg font-extrabold">Messages</h2>
+          <div className="mt-3 space-y-3">
+            {messages.map((m) => (
+              <article key={m.id} className="rounded-xl border border-[var(--clay)] p-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-3">
+                  <h3 className="font-semibold">{m.name}</h3>
+                  <span className={MONO + " text-xs text-[var(--muted)]"}>{new Date(m.created_at).toLocaleString()}</span>
+                </div>
+                <p className={MONO + " mt-1 text-sm text-[var(--clay)]"}>{m.contact}</p>
+                <p className="mt-3 whitespace-pre-wrap">{m.message}</p>
+                {m.quote_note && <p className="mt-3 rounded-lg bg-[var(--paper-deep)] p-3 text-xs text-[var(--ink-soft)]">Their estimate: {m.quote_note}</p>}
+                <div className="mt-4"><MarkHandled id={m.id} handled={m.handled} /></div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
-      <div className="mt-4 space-y-4">
+      <div className="mt-6 space-y-4">
         {rows.length === 0 && (
-          <p className="text-[var(--muted)]">No requests yet.</p>
+          <p className="rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">No open requests.</p>
         )}
 
-        {rows.map((r) => (
+        {[...rows, ...closed].map((r) => (
           <article key={r.id} className={"rounded-xl border p-5 " + (r.status === "closed" ? "border-[var(--line)] opacity-60" : "border-[var(--clay)]")}>
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="text-lg font-semibold">
@@ -151,12 +177,16 @@ export default async function RequestsPage() {
             {r.status !== "closed" && <AskClaude id={r.id} />}
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
-              <RequestTotal id={r.id} value={r.final_total} />
+              {inTracker.get(r.id) ? (
+                <Link href={`/admin/clients/${inTracker.get(r.id)}`} className="text-sm text-[var(--success)]">In the tracker →</Link>
+              ) : (
+                <span className="text-sm text-[var(--muted)]">Not in the tracker yet</span>
+              )}
               <RequestStatus id={r.id} status={r.status} />
             </div>
           </article>
         ))}
       </div>
-    </div>
+    </main>
   );
 }

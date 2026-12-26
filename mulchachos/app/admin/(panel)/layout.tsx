@@ -40,14 +40,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   // Counts for the badges, so what needs you is visible from any page.
-  const [{ count: requests }, { data: cu }, { data: jb }] = await Promise.all([
+  const [{ count: requests }, { count: messages }, { data: cu }, { data: jb }] = await Promise.all([
     sb.from("estimate_requests").select("id", { count: "exact", head: true }).eq("status", "new"),
+    sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
     sb.from("crm_customers").select("*"),
     sb.from("crm_jobs").select("*"),
   ]);
   const jobs = (jb ?? []) as Job[];
   const counts: NavCounts = {
-    requests: requests ?? 0,
+    requests: (requests ?? 0) + (messages ?? 0),
     followups: buildFollowUps((cu ?? []) as Customer[], jobs).filter((f) => f.days <= 0).length,
     unpaid: jobs.filter((x) => x.status === "Completed" && !x.paid).length,
   };

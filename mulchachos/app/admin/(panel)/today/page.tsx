@@ -39,12 +39,13 @@ function ago(iso: string) {
 
 export default async function TodayPage() {
   const sb = await supabaseServer();
-  const [{ data: c }, { data: j }, { data: req }, { data: lab }, { data: exp }] = await Promise.all([
+  const [{ data: c }, { data: j }, { data: req }, { data: lab }, { data: exp }, { count: msgCount }] = await Promise.all([
     sb.from("crm_customers").select("*"),
     sb.from("crm_jobs").select("*"),
     sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit").eq("status", "new").order("created_at", { ascending: true }),
     sb.from("crm_labor").select("*"),
     sb.from("crm_expenses").select("*"),
+    sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
   ]);
   const customers = (c ?? []) as Customer[];
   const jobs = (j ?? []) as Job[];
@@ -95,7 +96,7 @@ export default async function TodayPage() {
 
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Chicago" }));
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-  const allClear = requests.length + due.length + unpaid.length + agenda.length === 0;
+  const allClear = requests.length + (msgCount ?? 0) + due.length + unpaid.length + agenda.length === 0;
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
@@ -106,7 +107,7 @@ export default async function TodayPage() {
 
       {/* What needs you, most pressing first */}
       <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="New requests" value={String(requests.length)} sub="waiting on you" color="var(--clay)" href="/admin/requests" hot={requests.length > 0} />
+        <Tile label="New requests" value={String(requests.length + (msgCount ?? 0))} sub={(msgCount ?? 0) > 0 ? `incl. ${msgCount} ${msgCount === 1 ? "message" : "messages"}` : "waiting on you"} color="var(--clay)" href="/admin/requests" hot={requests.length + (msgCount ?? 0) > 0} />
         <Tile label="Reach out" value={String(due.length)} sub="due or overdue" color="var(--violet)" href="/admin/followups" hot={due.length > 0} />
         <Tile label="Unpaid" value={money(unpaidTotal)} sub={`${unpaid.length} ${unpaid.length === 1 ? "job" : "jobs"}`} color="var(--amber)" href="#unpaid" hot={unpaid.length > 0} />
         <Tile label="Open quotes" value={money(quoteValue)} sub={`${quotes.length} waiting`} color="var(--success)" href="#quotes" />

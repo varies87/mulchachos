@@ -22,8 +22,6 @@ const SITE: Item[] = [
   { href: "/admin", label: "Pricing", icon: "◇" },
   { href: "/admin/photos", label: "Photos", icon: "▣" },
   { href: "/admin/testimonials", label: "Reviews", icon: "★" },
-  { href: "/admin/inquiries", label: "Inquiries", icon: "?" },
-  { href: "/admin/customers", label: "Customers", icon: "☰" },
 ];
 
 function active(path: string, href: string) {
