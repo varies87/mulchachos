@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { supabaseServer } from "@/lib/supabase-server";
-import { setAppointment } from "../../tracker-actions";
+import { createAppointment, setAppointment } from "../../tracker-actions";
 import {
+  addDays,
   dayLabel,
+  isActiveQuote,
   mapsHref,
   money,
   timeLabel,
@@ -19,88 +21,124 @@ const DISPLAY = "font-[family-name:var(--font-display)]";
 const input =
   "w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 text-sm focus:border-[var(--clay)] focus:outline-none";
 
-export default async function SchedulePage() {
+const dow = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
+const short = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", timeZone: "UTC" });
+const dayNum = (d: string) => Number(d.slice(8));
+const longDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+
+export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
+  const { d: dParam } = await searchParams;
   const sb = await supabaseServer();
   const [{ data: c }, { data: j }] = await Promise.all([
-    sb.from("crm_customers").select("*"),
+    sb.from("crm_customers").select("*").order("name"),
     sb.from("crm_jobs").select("*"),
   ]);
-  const customers = new Map(((c ?? []) as Customer[]).map((x) => [x.id, x]));
+  const customerList = (c ?? []) as Customer[];
+  const customers = new Map(customerList.map((x) => [x.id, x]));
   const jobs = (j ?? []) as Job[];
   const today = todayDallas();
+  const selected = dParam && /^\d{4}-\d{2}-\d{2}$/.test(dParam) ? dParam : today;
 
   const booked = jobs
-    .filter((x) => x.scheduled_at && x.status !== "Cancelled" && wallParts(x.scheduled_at).date >= today)
+    .filter((x) => x.scheduled_at && x.status !== "Cancelled")
     .sort((a, b) => (a.scheduled_at as string).localeCompare(b.scheduled_at as string));
+  const onDay = (d: string) => booked.filter((x) => wallParts(x.scheduled_at as string).date === d);
 
-  const days = new Map<string, Job[]>();
-  for (const x of booked) {
-    const d = wallParts(x.scheduled_at as string).date;
-    days.set(d, [...(days.get(d) ?? []), x]);
-  }
+  const weekStart = addDays(selected, -dow(selected));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const items = onDay(selected);
+  const upcoming = booked.filter((x) => wallParts(x.scheduled_at as string).date > selected).slice(0, 8);
 
-  // Requests and quotes that don't have a time yet.
+  // Things that still need a time: scheduled jobs with no slot, and open quotes from the last two weeks.
   const needs = jobs
-    .filter((x) => !x.scheduled_at && (x.status === "Quoted" || x.status === "Scheduled"))
-    .sort((a, b) => (b.price ? 1 : 0) - (a.price ? 1 : 0) || (a.price ? 0 : 1));
-
-  const estimates = booked.filter((x) => x.appointment_type === "estimate").length;
+    .filter((x) => !x.scheduled_at && (x.status === "Scheduled" || isActiveQuote(x, today)))
+    .sort((a, b) => (b.price ? 1 : 0) - (a.price ? 1 : 0));
 
   return (
     <main className="mx-auto max-w-2xl px-5 py-8">
-      <h1 className={DISPLAY + " text-3xl font-extrabold tracking-tight"}>Schedule</h1>
-      <p className="mt-2 text-[var(--ink-soft)]">
-        {booked.length === 0
-          ? "Nothing on the calendar yet."
-          : `${booked.length} coming up, ${estimates} of them estimates.`}
+      <div className="flex items-end justify-between gap-3">
+        <h1 className={DISPLAY + " text-3xl font-extrabold tracking-tight"}>Schedule</h1>
+        <div className="flex items-center gap-1 text-sm">
+          <Link href={`/admin/schedule?d=${addDays(selected, -7)}`} aria-label="Previous week" className="rounded-lg border border-[var(--line)] px-3 py-2">←</Link>
+          <Link href="/admin/schedule" className="rounded-lg border border-[var(--line)] px-3 py-2">Today</Link>
+          <Link href={`/admin/schedule?d=${addDays(selected, 7)}`} aria-label="Next week" className="rounded-lg border border-[var(--line)] px-3 py-2">→</Link>
+        </div>
+      </div>
+
+      <p className="mt-3 flex items-center gap-4 text-xs text-[var(--muted)]">
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--amber)]" /> Estimate</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--clay)]" /> Job</span>
       </p>
 
-      {[...days.entries()].map(([date, items]) => (
-        <section key={date} className="mt-8">
-          <h2 className={DISPLAY + " text-lg font-extrabold"}>
-            {dayLabel(date, today)}
-            {dayLabel(date, today) === "Today" || dayLabel(date, today) === "Tomorrow" ? (
-              <span className={MONO + " ml-2 text-xs font-normal text-[var(--muted)]"}>
-                {new Date(date + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
+      {/* The week */}
+      <div className="mt-4 grid grid-cols-7 gap-1.5">
+        {week.map((d) => {
+          const list = onDay(d);
+          const est = list.filter((x) => x.appointment_type === "estimate").length;
+          const job = list.length - est;
+          const on = d === selected;
+          return (
+            <Link
+              key={d}
+              href={`/admin/schedule?d=${d}`}
+              className={"flex flex-col items-center rounded-xl border px-1 py-2.5 " + (on ? "border-[var(--clay)] bg-[var(--clay)] text-white" : d === today ? "border-[var(--clay)]" : "border-[var(--line)] bg-[var(--paper-warm)]")}
+            >
+              <span className="text-[10px] uppercase tracking-wider opacity-80">{short(d)}</span>
+              <span className={MONO + " mt-0.5 text-lg font-semibold"}>{dayNum(d)}</span>
+              <span className="mt-1 flex h-2 items-center gap-1">
+                {est > 0 && <i className="inline-block h-2 w-2 rounded-full bg-[var(--amber)]" />}
+                {job > 0 && <i className={"inline-block h-2 w-2 rounded-full " + (on ? "bg-white" : "bg-[var(--clay)]")} />}
               </span>
-            ) : null}
-          </h2>
+            </Link>
+          );
+        })}
+      </div>
+
+      <details className="mt-5 rounded-xl border border-[var(--line)] p-4">
+        <summary className="cursor-pointer font-medium text-[var(--clay)]">+ Add to the schedule</summary>
+        <AddForm customers={customerList} date={selected} />
+      </details>
+
+      <section className="mt-8">
+        <h2 className={DISPLAY + " text-lg font-extrabold"}>
+          {longDate(selected)}
+          {selected === today && <span className="ml-2 text-xs font-normal text-[var(--clay)]">Today</span>}
+        </h2>
+        {items.length === 0 ? (
+          <p className="mt-3 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">Nothing booked.</p>
+        ) : (
           <ul className="mt-3 space-y-3">
-            {items.map((x) => {
-              const cu = customers.get(x.customer_id);
-              const map = mapsHref(cu?.address ?? null);
-              const isEst = x.appointment_type === "estimate";
+            {items.map((x) => (
+              <Appt key={x.id} x={x} cu={customers.get(x.customer_id)} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {upcoming.length > 0 && (
+        <section className="mt-10">
+          <h2 className={DISPLAY + " text-lg font-extrabold"}>Coming up</h2>
+          <ul className="mt-3 space-y-2">
+            {upcoming.map((x) => {
+              const d = wallParts(x.scheduled_at as string).date;
+              const est = x.appointment_type === "estimate";
               return (
-                <li key={x.id} className={"rounded-xl border border-l-4 p-4 " + (isEst ? "border-[var(--line)] border-l-[var(--rose)]" : "border-[var(--line)] border-l-[var(--clay)]")}>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className={MONO + " text-lg font-semibold"}>{timeLabel(x.scheduled_at as string)}</p>
-                    <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-xs text-[var(--clay-deep)]">
-                      {isEst ? "Estimate" : "Job"}
-                    </span>
-                  </div>
-                  <Link href={`/admin/clients/${x.customer_id}`} className="mt-1 block text-lg font-semibold hover:text-[var(--clay)]">
-                    {cu?.name ?? "Unknown"}
+                <li key={x.id}>
+                  <Link href={`/admin/schedule?d=${d}`} className="flex items-center gap-3 rounded-xl border border-[var(--line)] px-4 py-3">
+                    <i className={"inline-block h-2.5 w-2.5 shrink-0 rounded-full " + (est ? "bg-[var(--amber)]" : "bg-[var(--clay)]")} />
+                    <span className="min-w-0 flex-1 truncate">{customers.get(x.customer_id)?.name ?? "Unknown"}</span>
+                    <span className={MONO + " shrink-0 text-xs text-[var(--muted)]"}>{dayLabel(d, today)} · {timeLabel(x.scheduled_at as string)}</span>
                   </Link>
-                  <p className="text-sm text-[var(--ink-soft)]">{[x.material, x.detail].filter(Boolean).join(": ")}</p>
-                  {x.price ? <p className={MONO + " tnum mt-1 text-sm"}>{money(x.price)}</p> : null}
-                  <div className="mt-3 flex flex-wrap gap-2 text-sm">
-                    {map && <a href={map} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">{cu?.address}</a>}
-                    {cu?.phone && <a href={`tel:${cu.phone}`} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Call</a>}
-                  </div>
-                  <details className="mt-3">
-                    <summary className="cursor-pointer text-sm text-[var(--clay)]">Reschedule or add the estimate price</summary>
-                    <Slot job={x} />
-                  </details>
                 </li>
               );
             })}
           </ul>
         </section>
-      ))}
+      )}
 
       <section className="mt-12">
         <h2 className={DISPLAY + " text-lg font-extrabold"}>Needs a time</h2>
-        <p className="mt-1 text-sm text-[var(--muted)]">New requests and open quotes. Pick a time to move one onto the calendar.</p>
+        <p className="mt-1 text-sm text-[var(--muted)]">Scheduled jobs with no slot, and quotes from the last two weeks.</p>
         {needs.length === 0 ? (
           <p className="mt-3 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">Everything has a time.</p>
         ) : (
@@ -125,6 +163,63 @@ export default async function SchedulePage() {
         )}
       </section>
     </main>
+  );
+}
+
+function Appt({ x, cu }: { x: Job; cu?: Customer }) {
+  const map = mapsHref(cu?.address ?? null);
+  const isEst = x.appointment_type === "estimate";
+  return (
+    <li className={"rounded-xl border border-l-4 p-4 " + (isEst ? "border-[var(--line)] border-l-[var(--amber)]" : "border-[var(--line)] border-l-[var(--clay)]")}>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className={MONO + " text-lg font-semibold"}>{timeLabel(x.scheduled_at as string)}</p>
+        <span className={"rounded-full px-2.5 py-1 text-xs " + (isEst ? "bg-[#3d3216] text-[var(--amber)]" : "bg-[var(--paper-deep)] text-[var(--clay-deep)]")}>
+          {isEst ? "Estimate" : "Job"}
+        </span>
+      </div>
+      <Link href={`/admin/clients/${x.customer_id}`} className="mt-1 block text-lg font-semibold hover:text-[var(--clay)]">
+        {cu?.name ?? "Unknown"}
+      </Link>
+      <p className="text-sm text-[var(--ink-soft)]">{[x.material, x.detail].filter(Boolean).join(": ")}</p>
+      {x.price ? <p className={MONO + " tnum mt-1 text-sm"}>{money(x.price)}</p> : null}
+      <div className="mt-3 flex flex-wrap gap-2 text-sm">
+        {map && <a href={map} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">{cu?.address}</a>}
+        {cu?.phone && <a href={`tel:${cu.phone}`} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Call</a>}
+      </div>
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm text-[var(--clay)]">Reschedule or add the estimate price</summary>
+        <Slot job={x} />
+      </details>
+    </li>
+  );
+}
+
+function AddForm({ customers, date }: { customers: Customer[]; date: string }) {
+  return (
+    <form action={createAppointment} className="mt-4 grid gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <select name="appointment_type" defaultValue="estimate" className={input}>
+          <option value="estimate">Estimate visit</option>
+          <option value="job">Job</option>
+        </select>
+        <input name="scheduled_at" type="datetime-local" required defaultValue={date + "T09:00"} className={input} />
+      </div>
+      <select name="customer_id" defaultValue="" className={input}>
+        <option value="">New person (fill in below)</option>
+        {customers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+      </select>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input name="name" placeholder="Name (new person)" className={input} />
+        <input name="phone" type="tel" placeholder="Phone" className={input} />
+      </div>
+      <input name="address" placeholder="Address" className={input} />
+      <input name="material" placeholder="What for (mulch, rock, soil…)" className={input} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input name="detail" placeholder="Notes" className={input} />
+        <input name="price" type="number" step="0.01" min="0" placeholder="Price, if you have one" className={input} />
+      </div>
+      <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">Add to schedule</button>
+    </form>
   );
 }
 

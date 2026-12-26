@@ -36,6 +36,8 @@ export interface Job {
   labor_hours: number | null;
   other_cost: number | null;
   quote_followup_at: string | null;
+  remind_on: string | null; // "ask me again on this date"
+  quote_anchor: string | null; // when the quote last became live again
   created_at: string;
 }
 
@@ -67,6 +69,19 @@ export const REVIEW_URL = process.env.NEXT_PUBLIC_REVIEW_URL || "https://g.page/
 export const TAX_SET_ASIDE = 0.25;
 /** Margin assumed on jobs with no costs entered yet. Your jobs run about 30 to 50 percent. */
 export const ASSUMED_MARGIN = 0.4;
+
+/** Quotes count as "open" for this many days. After that they are older, unless snoozed. */
+export const QUOTE_WINDOW_DAYS = 14;
+
+const isQuote = (j: Job) => j.status === "Quoted" && (j.price ?? 0) > 0 && j.appointment_type !== "estimate";
+export const quoteStart = (j: Job) => j.quote_anchor ?? j.created_at.slice(0, 10);
+export const quoteAge = (j: Job, today = todayDallas()) => daysBetween(quoteStart(j), today);
+/** Sent in the last two weeks and not snoozed. */
+export const isActiveQuote = (j: Job, today = todayDallas()) => isQuote(j) && !j.remind_on && quoteAge(j, today) <= QUOTE_WINDOW_DAYS;
+/** Saved to ask again later, such as spring mulch. */
+export const isLaterQuote = (j: Job) => isQuote(j) && !!j.remind_on;
+/** Over two weeks old with no answer and not snoozed. */
+export const isOlderQuote = (j: Job, today = todayDallas()) => isQuote(j) && !j.remind_on && quoteAge(j, today) > QUOTE_WINDOW_DAYS;
 
 export type FollowUpKind = "quote" | "48h" | "6mo" | "annual";
 
@@ -133,14 +148,18 @@ export function buildFollowUps(customers: Customer[], jobs: Job[], today = today
     }
   }
 
-  // Quotes gone quiet: nudge 3 days after sending, then every 5 days, for about a month.
+  // Quotes: a saved reminder comes back on its date. Otherwise nudge 3 days after sending,
+  // then every 5 days, but only while the quote is inside its two-week window.
   for (const j of jobs) {
-    if (j.status !== "Quoted" || !(j.price && j.price > 0) || j.appointment_type === "estimate") continue;
+    if (!isQuote(j)) continue;
     const c = byId.get(j.customer_id);
     if (!c) continue;
-    const sent = (j.created_at ?? "").slice(0, 10) || today;
-    if (daysBetween(sent, today) > 35) continue;
-    const due = j.quote_followup_at ? addDays(j.quote_followup_at, 5) : addDays(sent, 3);
+    let due: string;
+    if (j.remind_on) due = j.remind_on;
+    else {
+      if (quoteAge(j, today) > QUOTE_WINDOW_DAYS) continue;
+      due = j.quote_followup_at && j.quote_followup_at >= quoteStart(j) ? addDays(j.quote_followup_at, 5) : addDays(quoteStart(j), 3);
+    }
     out.push({ key: `${j.id}:quote`, kind: "quote", due, days: daysBetween(today, due), customer: c, job: j });
   }
 
@@ -173,6 +192,9 @@ export function draftMessage(f: FollowUp): string {
   const name = firstName(f.customer.name);
   const did = whatWeDid(f.job);
   const hello = `Hi ${name}, this is Harrison with Preston Hollow Mulchachos.`;
+  if (f.kind === "quote" && f.job?.remind_on) {
+    return `${hello} You asked me about ${did} a while back and said it'd be better later. Is now a good time? I can send a Mulchacho out this week or get you on the schedule.`;
+  }
   if (f.kind === "quote") {
     return `${hello} Just following up on the quote for the ${did}. Happy to answer any questions or adjust anything. If you'd like to move forward, I can get you on the schedule.`;
   }

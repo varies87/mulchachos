@@ -48,3 +48,6 @@ insert into storage.buckets (id, name, public) values ('job-photos', 'job-photos
 create policy job_photos_admin_read on storage.objects for select using (bucket_id = 'job-photos' and is_admin());
 create policy job_photos_admin_write on storage.objects for insert with check (bucket_id = 'job-photos' and is_admin());
 create policy job_photos_admin_delete on storage.objects for delete using (bucket_id = 'job-photos' and is_admin());
+
+-- Quotes that people want later (for example, spring mulch).
+alter table crm_jobs add column if not exists remind_on date, add column if not exists quote_anchor date;

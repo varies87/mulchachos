@@ -46,7 +46,10 @@ export async function completeFollowUp(formData: FormData) {
   const jobId = String(formData.get("job_id") ?? "");
 
   if (kind === "quote" && jobId) {
-    await sb.from("crm_jobs").update({ quote_followup_at: todayDallas() }).eq("id", jobId);
+    const { data: q } = await sb.from("crm_jobs").select("remind_on").eq("id", jobId).maybeSingle();
+    // A saved reminder that comes due makes the quote live again for another two weeks.
+    const revive = q?.remind_on ? { remind_on: null, quote_anchor: todayDallas() } : {};
+    await sb.from("crm_jobs").update({ quote_followup_at: todayDallas(), ...revive }).eq("id", jobId);
   } else if (kind === "annual") {
     await sb.from("crm_customers").update({ last_annual_checkin: todayDallas() }).eq("id", customerId);
   } else if (jobId && (kind === "48h" || kind === "6mo")) {
@@ -214,4 +217,67 @@ export async function deleteJobPhoto(formData: FormData) {
   await sb.storage.from("job-photos").remove([String(formData.get("path"))]);
   await sb.from("crm_job_photos").delete().eq("id", String(formData.get("id")));
   refreshMoney(String(formData.get("customer_id") ?? ""));
+}
+
+function refreshQuotes(customerId?: string) {
+  revalidatePath("/admin/quotes");
+  revalidatePath("/admin/today");
+  revalidatePath("/admin/followups");
+  if (customerId) revalidatePath(`/admin/clients/${customerId}`);
+}
+
+/** Save a quote to ask about again later. */
+export async function snoozeQuote(formData: FormData) {
+  const sb = await requireAdmin();
+  const on = text(formData.get("remind_on"));
+  if (!on || !/^\d{4}-\d{2}-\d{2}$/.test(on)) return;
+  await sb.from("crm_jobs").update({ remind_on: on }).eq("id", String(formData.get("job_id")));
+  refreshQuotes(String(formData.get("customer_id") ?? ""));
+}
+
+/** Bring a saved or older quote back into the open list. */
+export async function reviveQuote(formData: FormData) {
+  const sb = await requireAdmin();
+  await sb.from("crm_jobs").update({ remind_on: null, quote_anchor: todayDallas() }).eq("id", String(formData.get("job_id")));
+  refreshQuotes(String(formData.get("customer_id") ?? ""));
+}
+
+/** They went elsewhere or never answered. */
+export async function markQuoteLost(formData: FormData) {
+  const sb = await requireAdmin();
+  await sb.from("crm_jobs").update({ status: "Cancelled", remind_on: null }).eq("id", String(formData.get("job_id")));
+  refreshQuotes(String(formData.get("customer_id") ?? ""));
+}
+
+/** Put someone on the calendar, for an estimate visit or a job. A new person can be typed in. */
+export async function createAppointment(formData: FormData) {
+  const sb = await requireAdmin();
+  const when = normalizeWhen(formData.get("scheduled_at"));
+  if (!when) return;
+  const type = String(formData.get("appointment_type")) === "job" ? "job" : "estimate";
+  let customerId = text(formData.get("customer_id"));
+  if (!customerId) {
+    const name = text(formData.get("name"));
+    if (!name) return;
+    const { data: created } = await sb
+      .from("crm_customers")
+      .insert({ name, phone: text(formData.get("phone")), email: text(formData.get("email")), address: text(formData.get("address")), lead_source: text(formData.get("lead_source")) })
+      .select("id")
+      .single();
+    customerId = created?.id ?? null;
+  }
+  if (!customerId) return;
+  await sb.from("crm_jobs").insert({
+    customer_id: customerId,
+    status: type === "job" ? "Scheduled" : "Quoted",
+    appointment_type: type,
+    scheduled_at: when,
+    job_date: type === "job" ? when.slice(0, 10) : null,
+    price: numOrNull(formData.get("price")),
+    material: text(formData.get("material")),
+    detail: text(formData.get("detail")),
+  });
+  revalidatePath("/admin/schedule");
+  revalidatePath("/admin/today");
+  revalidatePath("/admin/clients");
 }

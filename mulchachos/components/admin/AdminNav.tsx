@@ -13,6 +13,7 @@ const MAIN: Item[] = [
   { href: "/admin/today", label: "Today", icon: "◉" },
   { href: "/admin/requests", label: "Requests", icon: "✉", badge: "requests" },
   { href: "/admin/followups", label: "Follow-ups", icon: "☏", badge: "followups" },
+  { href: "/admin/quotes", label: "Quotes", icon: "✎" },
   { href: "/admin/schedule", label: "Schedule", icon: "▦" },
   { href: "/admin/clients", label: "Clients", icon: "☺" },
   { href: "/admin/money", label: "Money", icon: "$", badge: "unpaid" },

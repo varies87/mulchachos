@@ -4,8 +4,11 @@ import { markPaid } from "../../tracker-actions";
 import {
   addDays,
   buildFollowUps,
-  daysBetween,
   dayLabel,
+  isActiveQuote,
+  isLaterQuote,
+  isOlderQuote,
+  quoteAge,
   KIND_LABEL,
   money,
   ASSUMED_MARGIN,
@@ -62,9 +65,8 @@ export default async function TodayPage() {
   const due = buildFollowUps(customers, jobs, today).filter((f) => f.days <= 0).sort((a, b) => a.days - b.days);
   const unpaid = jobs.filter((x) => x.status === "Completed" && !x.paid);
   const unpaidTotal = unpaid.reduce((s, x) => s + (x.price ?? 0), 0);
-  const quotes = jobs
-    .filter((x) => x.status === "Quoted" && (x.price ?? 0) > 0 && x.appointment_type !== "estimate")
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const quotes = jobs.filter((x) => isActiveQuote(x, today)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const parked = jobs.filter(isLaterQuote).length + jobs.filter((x) => isOlderQuote(x, today)).length;
   const quoteValue = quotes.reduce((s, x) => s + (x.price ?? 0), 0);
   const needsTime = jobs.filter((x) => !x.scheduled_at && x.status === "Scheduled");
 
@@ -110,7 +112,7 @@ export default async function TodayPage() {
         <Tile label="New requests" value={String(requests.length + (msgCount ?? 0))} sub={(msgCount ?? 0) > 0 ? `incl. ${msgCount} ${msgCount === 1 ? "message" : "messages"}` : "waiting on you"} color="var(--clay)" href="/admin/requests" hot={requests.length + (msgCount ?? 0) > 0} />
         <Tile label="Reach out" value={String(due.length)} sub="due or overdue" color="var(--violet)" href="/admin/followups" hot={due.length > 0} />
         <Tile label="Unpaid" value={money(unpaidTotal)} sub={`${unpaid.length} ${unpaid.length === 1 ? "job" : "jobs"}`} color="var(--amber)" href="#unpaid" hot={unpaid.length > 0} />
-        <Tile label="Open quotes" value={money(quoteValue)} sub={`${quotes.length} waiting`} color="var(--success)" href="#quotes" />
+        <Tile label="Open quotes" value={money(quoteValue)} sub={`${quotes.length} in the last 2 weeks`} color="var(--success)" href="#quotes" />
       </div>
 
       {allClear && <p className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">All clear. Nothing needs you right now.</p>}
@@ -209,13 +211,13 @@ export default async function TodayPage() {
       )}
 
       {quotes.length > 0 && (
-        <Block title="Open quotes" sub="Oldest first." id="quotes" href="/admin/followups" cta="Follow-ups">
+        <Block title="Open quotes" sub="Sent in the last 2 weeks, newest first." id="quotes" href="/admin/quotes" cta={parked > 0 ? `All quotes (${parked} saved or older)` : "All quotes"}>
           <ul className="space-y-2">
             {quotes.slice(0, 5).map((x) => (
               <li key={x.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3">
                 <div className="min-w-0">
                   <Link href={`/admin/clients/${x.customer_id}`} className="font-medium hover:text-[var(--clay)]">{byId.get(x.customer_id)?.name}</Link>
-                  <p className="truncate text-sm text-[var(--muted)]">{x.material ?? "Quote"} · sent {daysBetween(x.created_at.slice(0, 10), today)}d ago</p>
+                  <p className="truncate text-sm text-[var(--muted)]">{x.material ?? "Quote"} · sent {quoteAge(x, today)}d ago</p>
                 </div>
                 <span className={MONO + " tnum shrink-0 text-sm"}>{money(x.price)}</span>
               </li>
