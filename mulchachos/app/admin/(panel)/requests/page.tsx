@@ -44,12 +44,12 @@ export default async function RequestsPage() {
     .order("created_at", { ascending: false });
 
   const all = (data ?? []) as EstimateRequest[];
-  // Open ones first, oldest waiting at the top. Closed ones sit in a fold at the bottom.
-  const rows = all.filter((r) => r.status !== "closed").sort((a, b) => a.created_at.localeCompare(b.created_at));
+  // Open ones first, newest at the top. Closed ones sit in a fold at the bottom.
+  const rows = all.filter((r) => r.status !== "closed").sort((a, b) => b.created_at.localeCompare(a.created_at));
   const closed = all.filter((r) => r.status === "closed");
   const open = rows;
 
-  const { data: msgs } = await sb.from("inquiries").select("*").eq("handled", false).order("created_at", { ascending: true });
+  const { data: msgs } = await sb.from("inquiries").select("*").eq("handled", false).order("created_at", { ascending: false });
   const messages = (msgs ?? []) as { id: string; name: string; contact: string; message: string; quote_note: string | null; handled: boolean; created_at: string }[];
 
   // Requests that already have a job in the tracker.
@@ -72,7 +72,7 @@ export default async function RequestsPage() {
     <main className="mx-auto max-w-3xl px-5 py-8">
       <h1 className="font-[family-name:var(--font-display)] text-3xl font-extrabold tracking-tight">Requests</h1>
       <p className="mt-1 text-sm text-[var(--muted)]">
-        {open.length + messages.length === 0 ? "Nothing waiting on you." : `${open.length} ${open.length === 1 ? "request" : "requests"}${messages.length ? ` and ${messages.length} ${messages.length === 1 ? "message" : "messages"}` : ""}. Oldest first.`}
+        {open.length + messages.length === 0 ? "Nothing waiting on you." : `${open.length} ${open.length === 1 ? "request" : "requests"}${messages.length ? ` and ${messages.length} ${messages.length === 1 ? "message" : "messages"}` : ""}. Newest first.`}
       </p>
 
       {messages.length > 0 && (

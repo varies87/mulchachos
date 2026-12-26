@@ -42,7 +42,7 @@ export default async function TodayPage() {
   const [{ data: c }, { data: j }, { data: req }, { data: lab }, { data: exp }, { count: msgCount }] = await Promise.all([
     sb.from("crm_customers").select("*"),
     sb.from("crm_jobs").select("*"),
-    sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit").eq("status", "new").order("created_at", { ascending: true }),
+    sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit").eq("status", "new").order("created_at", { ascending: false }),
     sb.from("crm_labor").select("*"),
     sb.from("crm_expenses").select("*"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
@@ -116,7 +116,7 @@ export default async function TodayPage() {
       {allClear && <p className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">All clear. Nothing needs you right now.</p>}
 
       {requests.length > 0 && (
-        <Block title="New requests" sub="Oldest first. Reply fast." href="/admin/requests" cta="Open requests">
+        <Block title="New requests" sub="Newest first." href="/admin/requests" cta="Open requests">
           <ul className="space-y-2">
             {requests.slice(0, 5).map((r) => (
               <li key={r.id}>
