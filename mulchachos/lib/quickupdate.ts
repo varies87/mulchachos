@@ -1,5 +1,5 @@
-/** The cheap, fast model that turns a spoken or typed update into tracker changes. */
-export const QUICK_MODEL = "anthropic/claude-haiku-5.5";
+/** The model that turns a spoken or typed update into tracker changes. */
+export const QUICK_MODEL = "anthropic/claude-sonnet-5.5";
 
 export const QUICK_SYSTEM = `You update the job tracker for Preston Hollow Mulchachos, a Dallas mulch and rock delivery business, from a short note by its owner, Harrison. The note may be spoken, so expect typos and missing punctuation.
 
