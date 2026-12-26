@@ -50,7 +50,7 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
       model: QUICK_MODEL,
       system: QUICK_SYSTEM,
       messages: [{ role: "user", content: `${context}\n\nNote from Harrison:\n${note}` }],
-      maxOutputTokens: 1500,
+      maxOutputTokens: 3000,
     });
     const json = text.match(/\{[\s\S]*\}/)?.[0];
     parsed = json ? JSON.parse(json) : {};

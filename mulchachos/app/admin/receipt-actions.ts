@@ -26,7 +26,7 @@ export async function extractReceipt(path: string): Promise<ReceiptResult> {
     const { text } = await generateText({
       model: ADVISOR_MODEL,
       messages: [{ role: "user", content: [{ type: "text", text: PROMPT }, { type: "image", image: new URL(signed.signedUrl) }] }],
-      maxOutputTokens: 400,
+      maxOutputTokens: 1500,
     });
     const json = text.match(/\{[\s\S]*\}/)?.[0];
     parsed = json ? JSON.parse(json) : {};

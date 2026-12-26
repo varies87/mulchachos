@@ -70,7 +70,7 @@ export async function reviewRequest(requestId: string): Promise<AdvisorResult> {
           ],
         },
       ],
-      maxOutputTokens: 700,
+      maxOutputTokens: 2000,
     });
     return { text: text.trim() };
   } catch (e) {

@@ -47,15 +47,24 @@ export async function draftQuote(jobId: string, notes: string): Promise<QuoteDra
   ].join("\n");
 
   try {
-    const { text } = await generateText({
+    const { text, finishReason } = await generateText({
       model: QUOTE_MODEL,
       system: QUOTE_SYSTEM,
       messages: [{ role: "user", content: `Write the quote.\n\n${facts}` }],
-      maxOutputTokens: 900,
+      maxOutputTokens: 3000,
     });
     const m = text.match(/\{[\s\S]*\}/);
-    if (!m) return { ok: false, error: "Claude's reply wasn't readable. Try again." };
-    const j = JSON.parse(m[0]);
+    if (!m) {
+      console.error("quote draft unreadable:", finishReason, JSON.stringify(text).slice(0, 600));
+      return { ok: false, error: "Claude's reply wasn't readable. Try again." };
+    }
+    let j;
+    try {
+      j = JSON.parse(m[0]);
+    } catch {
+      console.error("quote draft bad JSON:", finishReason, m[0].slice(0, 600));
+      return { ok: false, error: "Claude's reply wasn't readable. Try again." };
+    }
     if (typeof j.subject !== "string" || typeof j.body !== "string") return { ok: false, error: "Claude's reply was incomplete. Try again." };
     const items: QuoteItem[] = Array.isArray(j.items)
       ? j.items
