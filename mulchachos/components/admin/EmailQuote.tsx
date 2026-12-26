@@ -32,6 +32,7 @@ export default function EmailQuote({
   const [intro, setIntro] = useState("");
   const [pdfNotes, setPdfNotes] = useState("");
   const [items, setItems] = useState<Item[]>([{ description: initialItem, amount: jobPrice != null ? String(jobPrice) : "" }]);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [check, setCheck] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [writing, startWrite] = useTransition();
@@ -104,13 +105,20 @@ export default function EmailQuote({
               const r = await previewQuotePdf({ customerId, intro, items: parsed, notes: pdfNotes });
               if (!r.ok || !r.base64) { setMsg({ ok: false, text: r.error ?? "Couldn't build the PDF." }); return; }
               const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
-              window.open(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), "_blank");
+              if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+              setPdfUrl(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })));
+              setMsg(null);
             })
           }
           className="rounded-lg border border-[var(--line)] px-4 py-2.5 text-sm font-medium disabled:opacity-50"
         >
           Preview PDF
         </button>
+        {pdfUrl && (
+          <a href={pdfUrl} target="_blank" rel="noopener" download="Quote-preview.pdf" className="rounded-lg bg-[var(--paper-warm)] px-4 py-3 text-center text-sm font-medium text-[var(--clay)]">
+            Tap to open the PDF
+          </a>
+        )}
 
         <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">The email</p>
         <input value={to} onChange={(e) => setTo(e.target.value)} type="email" placeholder="Customer email" className={field} />
