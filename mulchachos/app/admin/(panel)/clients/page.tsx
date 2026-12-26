@@ -92,7 +92,7 @@ function Chip({ children, tone }: { children: React.ReactNode; tone?: "clay" | "
     tone === "clay"
       ? "bg-[var(--paper-deep)] text-[var(--clay-deep)]"
       : tone === "green"
-        ? "bg-[#E8F0E5] text-[var(--success)]"
+        ? "bg-[var(--success-bg)] text-[var(--success)]"
         : "border border-[var(--line)] text-[var(--ink-soft)]";
   return <span className={"rounded-full px-2.5 py-1 " + cls}>{children}</span>;
 }

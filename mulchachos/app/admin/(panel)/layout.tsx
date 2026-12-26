@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { signOut } from "../actions";
+import AdminNav, { type NavCounts } from "@/components/admin/AdminNav";
+import { buildFollowUps, type Customer, type Job } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -37,70 +39,23 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     );
   }
 
+  // Counts for the badges, so what needs you is visible from any page.
+  const [{ count: requests }, { data: cu }, { data: jb }] = await Promise.all([
+    sb.from("estimate_requests").select("id", { count: "exact", head: true }).eq("status", "new"),
+    sb.from("crm_customers").select("*"),
+    sb.from("crm_jobs").select("*"),
+  ]);
+  const jobs = (jb ?? []) as Job[];
+  const counts: NavCounts = {
+    requests: requests ?? 0,
+    followups: buildFollowUps((cu ?? []) as Customer[], jobs).filter((f) => f.days <= 0).length,
+    unpaid: jobs.filter((x) => x.status === "Completed" && !x.paid).length,
+  };
+
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-[var(--line)]">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-4">
-          <div className="flex items-baseline gap-3">
-            <span className="font-[family-name:var(--font-display)] font-extrabold">
-              Mulchachos
-            </span>
-            <span className="font-[family-name:var(--font-mono)] text-xs uppercase tracking-widest text-[var(--muted)]">
-              Admin
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            <a href="/admin/today" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
-              Today
-            </a>
-            <a href="/admin/followups" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
-              Follow-ups
-            </a>
-            <a href="/admin/schedule" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
-              Schedule
-            </a>
-            <a href="/admin/money" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
-              Money
-            </a>
-            <a href="/admin/tools" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
-              Tools
-            </a>
-            <a href="/admin/password" className="text-[var(--muted)] hover:text-[var(--ink)]">
-              Password
-            </a>
-            <a href="/admin/clients" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
-              Clients
-            </a>
-            <a href="/admin" className="text-[var(--muted)] hover:text-[var(--ink)]">
-              Materials
-            </a>
-            <a href="/admin/requests" className="text-[var(--muted)] hover:text-[var(--ink)]">
-              Requests
-            </a>
-            <a href="/admin/customers" className="text-[var(--muted)] hover:text-[var(--ink)]">
-              Customers
-            </a>
-            <a href="/admin/inquiries" className="text-[var(--muted)] hover:text-[var(--ink)]">
-              Inquiries
-            </a>
-            <a href="/admin/testimonials" className="text-[var(--muted)] hover:text-[var(--ink)]">
-              Reviews
-            </a>
-            <a href="/admin/photos" className="text-[var(--muted)] hover:text-[var(--ink)]">
-              Photos
-            </a>
-            <a href="/" className="text-[var(--muted)] hover:text-[var(--ink)]">
-              View site
-            </a>
-            <form action={signOut}>
-              <button className="text-[var(--muted)] hover:text-[var(--ink)]">
-                Sign out
-              </button>
-            </form>
-          </div>
-        </div>
-      </header>
-      {children}
+    <div className="admin-shell min-h-screen">
+      <AdminNav counts={counts} signOut={signOut} />
+      <div className="pb-24 md:pb-10 md:pl-60">{children}</div>
     </div>
   );
 }
