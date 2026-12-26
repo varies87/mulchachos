@@ -1,0 +1,131 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { supabaseServer } from "@/lib/supabase-server";
+import { saveCustomer, saveJob } from "../../../tracker-actions";
+import { money, type Customer, type Job } from "@/lib/tracker";
+
+export const dynamic = "force-dynamic";
+
+const MONO = "font-[family-name:var(--font-mono)]";
+const DISPLAY = "font-[family-name:var(--font-display)]";
+const input =
+  "w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 text-sm focus:border-[var(--clay)] focus:outline-none";
+const label = "mb-1 block text-xs uppercase tracking-wider text-[var(--muted)]";
+const STATUSES = ["Quoted", "Scheduled", "Completed", "Cancelled"];
+const METHODS = ["", "Venmo", "Zelle", "Check", "Cash", "Card", "Other"];
+
+export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const sb = await supabaseServer();
+  const { data: c } = await sb.from("crm_customers").select("*").eq("id", id).maybeSingle();
+  if (!c) notFound();
+  const cu = c as Customer;
+  const { data: j } = await sb.from("crm_jobs").select("*").eq("customer_id", id).order("job_date", { ascending: false, nullsFirst: true });
+  const jobs = (j ?? []) as Job[];
+  const spent = jobs.filter((x) => x.status === "Completed").reduce((s, x) => s + (x.price ?? 0), 0);
+
+  return (
+    <main className="mx-auto max-w-2xl px-5 py-8">
+      <Link href="/admin/clients" className="text-sm text-[var(--muted)] hover:text-[var(--ink)]">
+        ← Clients
+      </Link>
+      <h1 className={DISPLAY + " mt-3 text-3xl font-extrabold tracking-tight"}>{cu.name}</h1>
+      <p className={MONO + " mt-1 text-sm"}>
+        {cu.phone && (
+          <a href={`tel:${cu.phone}`} className="text-[var(--clay)]">
+            {cu.phone}
+          </a>
+        )}
+        {cu.phone && cu.email && <span className="text-[var(--muted)]"> · </span>}
+        {cu.email && (
+          <a href={`mailto:${cu.email}`} className="text-[var(--clay)]">
+            {cu.email}
+          </a>
+        )}
+      </p>
+      {cu.address && <p className="mt-1 text-sm text-[var(--ink-soft)]">{cu.address}</p>}
+      {spent > 0 && <p className="mt-2 text-sm text-[var(--muted)]">{money(spent)} spent with you so far.</p>}
+
+      <h2 className={DISPLAY + " mt-8 text-lg font-extrabold"}>Jobs</h2>
+      <ul className="mt-3 space-y-3">
+        {jobs.map((x) => (
+          <li key={x.id} className="rounded-xl border border-[var(--line)] p-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="font-semibold">{x.material ?? "Job"}{x.job_date ? ` · ${new Date(x.job_date + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : ""}</p>
+              <p className={MONO + " tnum font-semibold"}>{money(x.price)}</p>
+            </div>
+            <p className="mt-1 text-sm text-[var(--ink-soft)]">{x.detail}</p>
+            <p className="mt-2 text-xs">
+              <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[var(--clay-deep)]">{x.status}</span>
+              {x.status === "Completed" && (
+                <span className={"ml-2 " + (x.paid ? "text-[var(--success)]" : "text-[var(--danger)]")}>
+                  {x.paid ? "Paid" : "Not paid yet"}
+                </span>
+              )}
+            </p>
+            {x.notes && <p className="mt-2 text-sm text-[var(--muted)]">{x.notes}</p>}
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm text-[var(--clay)]">Edit</summary>
+              <JobForm customerId={cu.id} job={x} />
+            </details>
+          </li>
+        ))}
+      </ul>
+
+      <details className="mt-4 rounded-xl border border-dashed border-[var(--line-strong)] p-4">
+        <summary className="cursor-pointer text-sm text-[var(--muted)]">Add a job or quote</summary>
+        <JobForm customerId={cu.id} />
+      </details>
+
+      <h2 className={DISPLAY + " mt-10 text-lg font-extrabold"}>About {cu.name.split(" ")[0]}</h2>
+      <form action={saveCustomer} className="mt-3 grid gap-3">
+        <input type="hidden" name="id" value={cu.id} />
+        <div><label className={label}>Name</label><input name="name" required defaultValue={cu.name} className={input} /></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div><label className={label}>Phone</label><input name="phone" type="tel" defaultValue={cu.phone ?? ""} className={input} /></div>
+          <div><label className={label}>Email</label><input name="email" type="email" defaultValue={cu.email ?? ""} className={input} /></div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="sm:col-span-2"><label className={label}>Address</label><input name="address" defaultValue={cu.address ?? ""} className={input} /></div>
+          <div><label className={label}>ZIP</label><input name="zip" defaultValue={cu.zip ?? ""} className={input} /></div>
+        </div>
+        <div><label className={label}>Where they found you</label><input name="lead_source" defaultValue={cu.lead_source ?? ""} className={input} /></div>
+        <div><label className={label}>Property and preferences</label><textarea name="preferences" rows={2} defaultValue={cu.preferences ?? ""} className={input} placeholder="Colors, materials, gate code, dogs, anything to remember" /></div>
+        <div><label className={label}>Future projects they mentioned</label><textarea name="future_projects" rows={2} defaultValue={cu.future_projects ?? ""} className={input} /></div>
+        <div><label className={label}>Notes</label><textarea name="notes" rows={4} defaultValue={cu.notes ?? ""} className={input} /></div>
+        <div className="grid items-end gap-3 sm:grid-cols-2">
+          <div><label className={label}>Last annual check-in</label><input name="last_annual_checkin" type="date" defaultValue={cu.last_annual_checkin ?? ""} className={input} /></div>
+          <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="left_review" defaultChecked={cu.left_review} /> Left a review</label>
+        </div>
+        <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">Save</button>
+      </form>
+    </main>
+  );
+}
+
+function JobForm({ customerId, job }: { customerId: string; job?: Job }) {
+  return (
+    <form action={saveJob} className="mt-3 grid gap-3">
+      <input type="hidden" name="customer_id" value={customerId} />
+      {job && <input type="hidden" name="id" value={job.id} />}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><label className={label}>Status</label>
+          <select name="status" defaultValue={job?.status ?? "Quoted"} className={input}>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div><label className={label}>Job date</label><input name="job_date" type="date" defaultValue={job?.job_date ?? ""} className={input} /></div>
+        <div><label className={label}>Price ($)</label><input name="price" type="number" step="0.01" min="0" defaultValue={job?.price ?? ""} className={input} /></div>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><label className={label}>Material</label><input name="material" defaultValue={job?.material ?? ""} className={input} placeholder="Mulch, Rock, Other" /></div>
+        <div className="sm:col-span-2"><label className={label}>What was done</label><input name="detail" defaultValue={job?.detail ?? ""} className={input} placeholder="3 yd salt and pepper river rock + fabric" /></div>
+      </div>
+      <div className="grid items-end gap-3 sm:grid-cols-3">
+        <div><label className={label}>Qty</label><input name="qty" type="number" step="0.01" min="0" defaultValue={job?.qty ?? ""} className={input} /></div>
+        <div><label className={label}>Paid with</label>
+          <select name="payment_method" defaultValue={job?.payment_method ?? ""} className={input}>{METHODS.map((m) => <option key={m} value={m}>{m || "—"}</option>)}</select></div>
+        <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="paid" defaultChecked={job?.paid ?? false} /> Paid</label>
+      </div>
+      <div><label className={label}>Notes</label><textarea name="notes" rows={3} defaultValue={job?.notes ?? ""} className={input} /></div>
+      <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">{job ? "Save job" : "Add job"}</button>
+    </form>
+  );
+}

@@ -40,7 +40,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="min-h-screen">
       <header className="border-b border-[var(--line)]">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 py-4">
           <div className="flex items-baseline gap-3">
             <span className="font-[family-name:var(--font-display)] font-extrabold">
               Mulchachos
@@ -49,7 +49,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               Admin
             </span>
           </div>
-          <div className="flex items-center gap-5 text-sm">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            <a href="/admin/followups" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
+              Follow-ups
+            </a>
+            <a href="/admin/clients" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
+              Clients
+            </a>
             <a href="/admin" className="text-[var(--muted)] hover:text-[var(--ink)]">
               Materials
             </a>

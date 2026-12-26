@@ -1,0 +1,156 @@
+// Customer tracker: types, follow-up schedule, and the text drafts.
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  zip: string | null;
+  lead_source: string | null;
+  notes: string | null;
+  preferences: string | null;
+  future_projects: string | null;
+  left_review: boolean;
+  last_annual_checkin: string | null;
+}
+
+export interface Job {
+  id: string;
+  customer_id: string;
+  job_date: string | null;
+  material: string | null;
+  detail: string | null;
+  qty: number | null;
+  price: number | null;
+  status: "Quoted" | "Scheduled" | "Completed" | "Cancelled";
+  paid: boolean;
+  payment_method: string | null;
+  notes: string | null;
+  checkin_48h: "done" | "skip" | null;
+  checkin_6mo: "done" | "skip" | null;
+}
+
+export type FollowUpKind = "48h" | "6mo" | "annual";
+
+export interface FollowUp {
+  key: string;
+  kind: FollowUpKind;
+  due: string; // yyyy-mm-dd
+  days: number; // negative = overdue
+  customer: Customer;
+  job: Job | null; // the job it is about
+}
+
+export const KIND_LABEL: Record<FollowUpKind, string> = {
+  "48h": "48-hour check-in",
+  "6mo": "6-month check-in",
+  annual: "Annual check-in",
+};
+
+const DAY = 86_400_000;
+
+/** Today in Dallas as yyyy-mm-dd, so "due today" doesn't flip at 7pm. */
+export function todayDallas(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+}
+
+const toUtc = (d: string) => Date.parse(d + "T00:00:00Z");
+const fmt = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+export function addDays(d: string, n: number) {
+  return fmt(toUtc(d) + n * DAY);
+}
+
+export function addMonths(d: string, n: number) {
+  const t = new Date(toUtc(d));
+  const day = t.getUTCDate();
+  t.setUTCDate(1);
+  t.setUTCMonth(t.getUTCMonth() + n);
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(day, last));
+  return t.toISOString().slice(0, 10);
+}
+
+export function daysBetween(from: string, to: string) {
+  return Math.round((toUtc(to) - toUtc(from)) / DAY);
+}
+
+/** Everything that still needs a call or text, soonest first. */
+export function buildFollowUps(customers: Customer[], jobs: Job[], today = todayDallas()): FollowUp[] {
+  const byId = new Map(customers.map((c) => [c.id, c]));
+  const out: FollowUp[] = [];
+
+  for (const j of jobs) {
+    if (j.status !== "Completed" || !j.job_date) continue;
+    const c = byId.get(j.customer_id);
+    if (!c) continue;
+    if (!j.checkin_48h) {
+      const due = addDays(j.job_date, 2);
+      out.push({ key: `${j.id}:48h`, kind: "48h", due, days: daysBetween(today, due), customer: c, job: j });
+    }
+    if (!j.checkin_6mo) {
+      const due = addMonths(j.job_date, 6);
+      out.push({ key: `${j.id}:6mo`, kind: "6mo", due, days: daysBetween(today, due), customer: c, job: j });
+    }
+  }
+
+  // Annual: every past customer, every year, whether or not they bought again.
+  for (const c of customers) {
+    const done = jobs.filter((j) => j.customer_id === c.id && j.status === "Completed" && j.job_date);
+    if (done.length === 0) continue;
+    const first = done.map((j) => j.job_date as string).sort()[0];
+    const last = done.map((j) => j.job_date as string).sort().at(-1) as string;
+    const anchor = c.last_annual_checkin && c.last_annual_checkin > first ? c.last_annual_checkin : first;
+    const due = addMonths(anchor, 12);
+    const latest = done.find((j) => j.job_date === last) ?? done[0];
+    out.push({ key: `${c.id}:annual`, kind: "annual", due, days: daysBetween(today, due), customer: c, job: latest });
+  }
+
+  return out.sort((a, b) => a.due.localeCompare(b.due));
+}
+
+export const firstName = (name: string) =>
+  name.replace(/\(.*?\)/g, "").trim().split(/\s+/)[0] || name;
+
+/** What we did for them, in a few words a customer would recognize. */
+function whatWeDid(job: Job | null): string {
+  if (!job) return "your project";
+  const text = (job.detail || job.material || "").replace(/\s*\(.*?\)/g, "").split(",")[0].trim();
+  return text ? text.charAt(0).toLowerCase() + text.slice(1) : "your project";
+}
+
+export function draftMessage(f: FollowUp): string {
+  const name = firstName(f.customer.name);
+  const did = whatWeDid(f.job);
+  const hello = `Hi ${name}, this is Harrison with Preston Hollow Mulchachos.`;
+  if (f.kind === "48h") {
+    return `${hello} Just checking in on the ${did} we put in. Does everything look good to you? If anything's off, tell me and I'll make it right. If you're happy with it, a quick review would mean a lot to a small local business.`;
+  }
+  if (f.kind === "6mo") {
+    return `${hello} It's been about six months since we did your ${did}. How's it holding up? If it needs a top-off or a refresh, I'm happy to stop by and take a look.`;
+  }
+  const proj = f.customer.future_projects ? ` Last time you mentioned ${f.customer.future_projects.replace(/\.$/, "").toLowerCase()}, so I wanted to see how that's going.` : "";
+  return `${hello} It's been about a year since we did your ${did}.${proj} If the beds could use a refresh this season, I'd be glad to take a look.`;
+}
+
+export function smsHref(phone: string | null, body: string) {
+  if (!phone) return null;
+  const digits = phone.replace(/[^\d+]/g, "");
+  return `sms:${digits}&body=${encodeURIComponent(body)}`;
+}
+
+export const money = (n: number | null | undefined) =>
+  n == null
+    ? "—"
+    : n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+export function when(days: number) {
+  if (days < -1) return `${-days} days overdue`;
+  if (days === -1) return "1 day overdue";
+  if (days === 0) return "Due today";
+  if (days === 1) return "Due tomorrow";
+  if (days <= 7) return `Due in ${days} days`;
+  if (days <= 60) return `In ${Math.round(days / 7)} weeks`;
+  return `In ${Math.round(days / 30)} months`;
+}
