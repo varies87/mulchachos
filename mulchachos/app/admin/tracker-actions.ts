@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { todayDallas } from "@/lib/tracker";
 import { sendFromHarrison } from "@/lib/notify";
+import { buildQuotePdf, type QuoteItem } from "@/lib/quote-pdf";
 
 async function requireAdmin() {
   const sb = await supabaseServer();
@@ -291,19 +292,41 @@ export async function emailQuote(input: {
   to: string;
   subject: string;
   body: string;
+  intro: string;
+  items: QuoteItem[];
+  notes: string;
 }): Promise<{ ok: boolean; error?: string }> {
   const sb = await requireAdmin();
   const to = input.to.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: "That email address doesn't look right." };
   if (!input.subject.trim() || !input.body.trim()) return { ok: false, error: "Subject and message can't be empty." };
-  const r = await sendFromHarrison({ to, subject: input.subject.trim(), text: input.body.trim() });
+  const items = (input.items ?? []).filter((i) => i.description.trim() && Number.isFinite(i.amount));
+  if (!items.length) return { ok: false, error: "Add at least one line item for the PDF." };
+  const { data: cust } = await sb.from("crm_customers").select("name,address,zip").eq("id", input.customerId).maybeSingle();
+  if (!cust) return { ok: false, error: "Customer not found." };
+  const bytes = await buildQuotePdf({
+    customerName: cust.name,
+    address: cust.address ? `${cust.address}${cust.zip ? " " + cust.zip : ""}` : null,
+    dateLabel: new Date(todayDallas() + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }),
+    intro: input.intro,
+    items,
+    notes: input.notes,
+  });
+  const safe = cust.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "Customer";
+  const r = await sendFromHarrison({
+    to,
+    subject: input.subject.trim(),
+    text: input.body.trim(),
+    attachments: [{ filename: `Mulchachos-Quote-${safe}.pdf`, content: Buffer.from(bytes).toString("base64") }],
+  });
   if (!r.ok) return r;
   // Save the address on the customer if they had none, and note the send on the job.
   const { data: cu } = await sb.from("crm_customers").select("email").eq("id", input.customerId).maybeSingle();
   if (cu && !cu.email) await sb.from("crm_customers").update({ email: to }).eq("id", input.customerId);
   const { data: job } = await sb.from("crm_jobs").select("notes").eq("id", input.jobId).maybeSingle();
   if (job) {
-    const line = `Quote emailed ${todayDallas()}`;
+    const total = items.reduce((t, i) => t + i.amount, 0);
+    const line = `Quote PDF emailed ${todayDallas()} ($${total})`;
     await sb.from("crm_jobs").update({ notes: job.notes ? `${job.notes}\n${line}` : line }).eq("id", input.jobId);
   }
   revalidatePath(`/admin/clients/${input.customerId}`);

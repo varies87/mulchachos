@@ -144,6 +144,7 @@ export async function sendFromHarrison(opts: {
   to: string;
   subject: string;
   text: string;
+  attachments?: { filename: string; content: string }[]; // content is base64
 }): Promise<{ ok: boolean; error?: string }> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { ok: false, error: "RESEND_API_KEY is not set in Vercel." };
@@ -167,6 +168,7 @@ export async function sendFromHarrison(opts: {
         subject: opts.subject,
         html,
         text: opts.text,
+        ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
         ...(replyTo ? { reply_to: replyTo } : {}),
         ...(bcc ? { bcc: [bcc] } : {}),
       }),

@@ -4,6 +4,8 @@ import { generateText } from "ai";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
 import { QUOTE_MODEL, QUOTE_SYSTEM } from "@/lib/quote";
+import { buildQuotePdf, type QuoteItem } from "@/lib/quote-pdf";
+import { todayDallas } from "@/lib/tracker";
 
 export interface QuoteDraft {
   ok: boolean;
@@ -12,6 +14,9 @@ export interface QuoteDraft {
   body?: string;
   price?: number | null;
   check?: string;
+  intro?: string;
+  items?: QuoteItem[];
+  notes?: string;
 }
 
 /** Save the notes, then have Claude write the quote email for this job. */
@@ -52,11 +57,19 @@ export async function draftQuote(jobId: string, notes: string): Promise<QuoteDra
     if (!m) return { ok: false, error: "Claude's reply wasn't readable. Try again." };
     const j = JSON.parse(m[0]);
     if (typeof j.subject !== "string" || typeof j.body !== "string") return { ok: false, error: "Claude's reply was incomplete. Try again." };
+    const items: QuoteItem[] = Array.isArray(j.items)
+      ? j.items
+          .filter((i: { description?: unknown; amount?: unknown }) => typeof i?.description === "string" && Number.isFinite(Number(i?.amount)))
+          .map((i: { description: string; amount: unknown }) => ({ description: i.description, amount: Number(i.amount) }))
+      : [];
     return {
       ok: true,
       subject: j.subject,
       body: j.body,
-      price: typeof j.price === "number" ? j.price : null,
+      items,
+      intro: typeof j.intro === "string" ? j.intro : "",
+      notes: typeof j.notes === "string" ? j.notes : "",
+      price: items.length ? items.reduce((s, i) => s + i.amount, 0) : null,
       check: typeof j.check === "string" ? j.check : undefined,
     };
   } catch (e) {
@@ -72,4 +85,33 @@ export async function setJobPrice(jobId: string, customerId: string, price: numb
   if (!auth.user || !Number.isFinite(price)) return;
   await sb.from("crm_jobs").update({ price }).eq("id", jobId);
   revalidatePath(`/admin/clients/${customerId}`);
+}
+
+
+const dateLabel = () =>
+  new Date(todayDallas() + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** Build the PDF the customer will get, so Harrison can look at it first. Returns base64. */
+export async function previewQuotePdf(input: {
+  customerId: string;
+  intro: string;
+  items: QuoteItem[];
+  notes: string;
+}): Promise<{ ok: boolean; error?: string; base64?: string }> {
+  const sb = await supabaseServer();
+  const { data: auth } = await sb.auth.getUser();
+  if (!auth.user) return { ok: false, error: "Sign in again." };
+  const { data: cu } = await sb.from("crm_customers").select("name,address,zip").eq("id", input.customerId).maybeSingle();
+  if (!cu) return { ok: false, error: "Customer not found." };
+  const items = input.items.filter((i) => i.description.trim());
+  if (!items.length) return { ok: false, error: "Add at least one line item first." };
+  const bytes = await buildQuotePdf({
+    customerName: cu.name,
+    address: cu.address ? `${cu.address}${cu.zip ? " " + cu.zip : ""}` : null,
+    dateLabel: dateLabel(),
+    intro: input.intro,
+    items,
+    notes: input.notes,
+  });
+  return { ok: true, base64: Buffer.from(bytes).toString("base64") };
 }

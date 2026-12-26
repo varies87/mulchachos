@@ -2,7 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { emailQuote } from "@/app/admin/tracker-actions";
-import { draftQuote, setJobPrice } from "@/app/admin/quote-actions";
+import { draftQuote, previewQuotePdf, setJobPrice } from "@/app/admin/quote-actions";
+
+interface Item { description: string; amount: string }
 
 export default function EmailQuote({
   customerId,
@@ -12,6 +14,7 @@ export default function EmailQuote({
   defaultBody,
   initialNotes,
   jobPrice,
+  initialItem,
 }: {
   customerId: string;
   jobId: string;
@@ -20,21 +23,30 @@ export default function EmailQuote({
   defaultBody: string;
   initialNotes: string;
   jobPrice: number | null;
+  initialItem: string;
 }) {
   const [to, setTo] = useState(email);
   const [subject, setSubject] = useState(defaultSubject);
   const [body, setBody] = useState(defaultBody);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [notes, setNotes] = useState(initialNotes);
+  const [intro, setIntro] = useState("");
+  const [pdfNotes, setPdfNotes] = useState("");
+  const [items, setItems] = useState<Item[]>([{ description: initialItem, amount: jobPrice != null ? String(jobPrice) : "" }]);
   const [check, setCheck] = useState<string | null>(null);
-  const [price, setPrice] = useState<number | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [writing, startWrite] = useTransition();
   const [pending, start] = useTransition();
   const field = "w-full rounded-lg border border-[var(--line)] bg-transparent px-3 py-2 text-sm";
 
+  const parsed = items
+    .map((i) => ({ description: i.description.trim(), amount: Number(i.amount) }))
+    .filter((i) => i.description && Number.isFinite(i.amount) && i.amount > 0);
+  const total = parsed.reduce((s, i) => s + i.amount, 0);
+  const setItem = (n: number, patch: Partial<Item>) => setItems((a) => a.map((x, i) => (i === n ? { ...x, ...patch } : x)));
+
   return (
     <details className="mt-3">
-      <summary className="cursor-pointer text-sm text-[var(--clay)]">Email quote</summary>
+      <summary className="cursor-pointer text-sm text-[var(--clay)]">Email quote (PDF)</summary>
       <div className="mt-2 grid gap-2">
         <label className="text-xs text-[var(--muted)]">Notes for Claude (size, material, depth, what they said, price you have in mind)</label>
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="e.g. front beds, about 400 sq ft, 3 inches of hardwood mulch, dog in back yard, wants it before the 10th" className={field} />
@@ -47,8 +59,10 @@ export default function EmailQuote({
               if (!r.ok) { setMsg({ ok: false, text: r.error ?? "Couldn't write it." }); return; }
               setSubject(r.subject ?? subject);
               setBody(r.body ?? body);
+              setIntro(r.intro ?? "");
+              setPdfNotes(r.notes ?? "");
+              if (r.items?.length) setItems(r.items.map((i) => ({ description: i.description, amount: String(i.amount) })));
               setCheck(r.check ?? null);
-              setPrice(r.price ?? null);
             })
           }
           className="rounded-lg border border-[var(--clay)] px-4 py-2.5 text-sm font-medium text-[var(--clay)] disabled:opacity-50"
@@ -56,29 +70,64 @@ export default function EmailQuote({
           {writing ? "Claude is writing…" : "Write it with Claude"}
         </button>
         {check && <p className="rounded-lg bg-[var(--paper-warm)] p-3 text-xs text-[var(--ink-soft)]">Check: {check}</p>}
-        {price != null && price !== jobPrice && (
+
+        <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">In the PDF</p>
+        <textarea value={intro} onChange={(e) => setIntro(e.target.value)} rows={2} placeholder="Short intro line (optional)" className={field} />
+        {items.map((it, n) => (
+          <div key={n} className="flex gap-2">
+            <textarea value={it.description} onChange={(e) => setItem(n, { description: e.target.value })} rows={2} placeholder="What it is, quantity, area" className={field + " flex-1"} />
+            <div className="flex w-24 flex-col gap-1">
+              <input value={it.amount} onChange={(e) => setItem(n, { amount: e.target.value })} inputMode="decimal" placeholder="$" className={field} />
+              {items.length > 1 && (
+                <button onClick={() => setItems((a) => a.filter((_, i) => i !== n))} className="text-xs text-[var(--muted)]">Remove</button>
+              )}
+            </div>
+          </div>
+        ))}
+        <div className="flex items-center justify-between">
+          <button onClick={() => setItems((a) => [...a, { description: "", amount: "" }])} className="text-sm text-[var(--clay)]">+ Add a line</button>
+          <p className="text-sm font-semibold">Total ${total.toLocaleString("en-US")}</p>
+        </div>
+        <textarea value={pdfNotes} onChange={(e) => setPdfNotes(e.target.value)} rows={2} placeholder="PDF notes (optional)" className={field} />
+        {total > 0 && total !== jobPrice && (
           <button
-            onClick={() => start(async () => { await setJobPrice(jobId, customerId, price); setMsg({ ok: true, text: `Job price set to $${price}.` }); })}
+            onClick={() => start(async () => { await setJobPrice(jobId, customerId, total); setMsg({ ok: true, text: `Job price set to $${total}.` }); })}
             className="text-left text-sm text-[var(--clay)] underline"
           >
-            Use ${price} as the job price
+            Use ${total} as the job price
           </button>
         )}
-        <input value={to} onChange={(e) => setTo(e.target.value)} type="email" placeholder="Customer email" className={field} />
-        <input value={subject} onChange={(e) => setSubject(e.target.value)} className={field} />
-        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} className={field} />
-        <p className="text-xs text-[var(--muted)]">Sends from harrison@prestonhollowmulchachos.com. You get a copy.</p>
         <button
           disabled={pending}
           onClick={() =>
             start(async () => {
-              const r = await emailQuote({ customerId, jobId, to, subject, body });
-              setMsg({ ok: r.ok, text: r.ok ? `Sent to ${to}.` : r.error ?? "Didn't send." });
+              const r = await previewQuotePdf({ customerId, intro, items: parsed, notes: pdfNotes });
+              if (!r.ok || !r.base64) { setMsg({ ok: false, text: r.error ?? "Couldn't build the PDF." }); return; }
+              const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
+              window.open(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })), "_blank");
+            })
+          }
+          className="rounded-lg border border-[var(--line)] px-4 py-2.5 text-sm font-medium disabled:opacity-50"
+        >
+          Preview PDF
+        </button>
+
+        <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">The email</p>
+        <input value={to} onChange={(e) => setTo(e.target.value)} type="email" placeholder="Customer email" className={field} />
+        <input value={subject} onChange={(e) => setSubject(e.target.value)} className={field} />
+        <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={7} className={field} />
+        <p className="text-xs text-[var(--muted)]">Sends from harrison@prestonhollowmulchachos.com with the PDF attached. You get a copy.</p>
+        <button
+          disabled={pending}
+          onClick={() =>
+            start(async () => {
+              const r = await emailQuote({ customerId, jobId, to, subject, body, intro, items: parsed, notes: pdfNotes });
+              setMsg({ ok: r.ok, text: r.ok ? `Sent to ${to} with the PDF.` : r.error ?? "Didn't send." });
             })
           }
           className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          {pending ? "Sending…" : "Send quote"}
+          {pending ? "Working…" : "Send quote"}
         </button>
         {msg && <p className={"text-sm " + (msg.ok ? "text-[var(--success)]" : "text-[var(--danger)]")}>{msg.text}</p>}
       </div>

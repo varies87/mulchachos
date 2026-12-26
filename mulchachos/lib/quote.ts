@@ -40,5 +40,8 @@ Rules for the writing:
 - Never use em dashes. Do not write lists of three things; two is fine. No markdown symbols. Plain text.
 - Sign off as "Harrison" then "Preston Hollow Mulchachos".
 
+The quote itself goes in an attached PDF that is built from "items", "intro" and "notes". The email "body" is a short cover note (3 to 5 lines) that says the quote is attached, gives the total, and the next step. Do not repeat every line item in the email body.
+
 Reply with JSON only, no other words:
-{"subject":"...","body":"...","price":number or null,"check":"one or two sentences for Harrison only: anything to double check, assumptions you made, or missing info. Say 'Looks good' if nothing."}`;
+{"subject":"...","body":"short cover email","intro":"one friendly sentence for the top of the PDF","items":[{"description":"what it is with quantity, depth or area, and that it is delivered and spread when that is true","amount":number}],"notes":"optional short PDF notes such as timing or access, or empty string","check":"one or two sentences for Harrison only: anything to double check, assumptions you made, or missing info. Say 'Looks good' if nothing."}
+Each item amount is that line's total in dollars, and the quote total is the sum of the amounts. If you cannot price a line, leave "items" empty and say what is missing in "check" and ask for it in the email body.`

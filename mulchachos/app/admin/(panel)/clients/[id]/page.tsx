@@ -118,6 +118,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 defaultBody={quoteBody(cu, x)}
                 initialNotes={x.quote_notes ?? ""}
                 jobPrice={x.price}
+                initialItem={(x.detail || x.material || "").replace(/\s*\(.*?\)/g, "").trim()}
               />
             )}
             <details className="mt-3">
@@ -238,22 +239,15 @@ function Crew({ job, customerId, lines, workers }: { job: Job; customerId: strin
 
 
 function quoteBody(cu: Customer, j: Job): string {
-  const what = (j.detail || j.material || "your project").replace(/\s*\(.*?\)/g, "").trim();
-  const lines = [
+  return [
     `Hi ${firstName(cu.name)},`,
     "",
-    `Thanks for reaching out to Preston Hollow Mulchachos. Here's your quote:`,
-    "",
-    `${what}${cu.address ? ` at ${cu.address}` : ""}`,
-    j.price != null ? `Total: ${money(j.price)}` : "Total: ",
+    `Thanks for reaching out to Preston Hollow Mulchachos. Your quote is attached${j.price != null ? ` (total ${money(j.price)})` : ""}.`,
     "",
     `If you'd like to move forward, just reply to this email or text me and I'll get you on the schedule.`,
     "",
-    `Questions or changes? I'm happy to adjust anything.`,
-    "",
     `Harrison`,
     `Preston Hollow Mulchachos`,
-    `prestonhollowmulchachos.com`,
-  ];
-  return lines.filter((l, i) => l !== "" || lines[i - 1] !== "").join("\n");
+    `214-708-7503`,
+  ].join("\n");
 }
