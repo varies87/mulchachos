@@ -9,6 +9,9 @@ export default function AdminLogin() {
   const [message, setMessage] = useState("");
   const [code, setCode] = useState("");
   const [verifying, setVerifying] = useState(false);
+  const [mode, setMode] = useState<"password" | "code">("password");
+  const [password, setPassword] = useState("");
+  const [signing, setSigning] = useState(false);
 
   // The sign-in link sends you back here with ?error= if it didn't work.
   useEffect(() => {
@@ -38,6 +41,23 @@ export default function AdminLogin() {
     }
   }
 
+  async function signInWithPassword() {
+    if (!email.includes("@") || password === "") {
+      setState("error");
+      setMessage("Enter your email and password.");
+      return;
+    }
+    setSigning(true);
+    const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
+    setSigning(false);
+    if (error) {
+      setState("error");
+      setMessage("That email or password didn't work. Use the email code if you haven't set a password yet.");
+    } else {
+      window.location.href = "/admin/today";
+    }
+  }
+
   // Typing the emailed code keeps the sign-in inside this window. A link from
   // an email opens in Safari, which doesn't share a login with a Home Screen app.
   async function verify() {
@@ -64,7 +84,19 @@ export default function AdminLogin() {
         Admin sign in
       </h1>
 
-      {state === "sent" || (state === "error" && code !== "") ? (
+      {mode === "password" && state !== "sent" ? (
+        <>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" autoComplete="username" className="mt-6 w-full rounded-sm border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 font-[family-name:var(--font-mono)] text-sm focus:border-[var(--clay)] focus:outline-none" />
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && signInWithPassword()} placeholder="Password" autoComplete="current-password" className="mt-3 w-full rounded-sm border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 font-[family-name:var(--font-mono)] text-sm focus:border-[var(--clay)] focus:outline-none" />
+          <button onClick={signInWithPassword} disabled={signing} className="mt-3 rounded-sm bg-[var(--clay)] px-5 py-3 font-medium text-white disabled:opacity-50">
+            {signing ? "Signing in…" : "Sign in"}
+          </button>
+          {state === "error" && <p className="mt-3 text-sm text-[var(--danger)]">{message}</p>}
+          <button onClick={() => { setMode("code"); setState("idle"); setMessage(""); }} className="mt-5 text-left text-sm text-[var(--muted)] underline underline-offset-4">
+            No password yet? Use an email code
+          </button>
+        </>
+      ) : state === "sent" || (state === "error" && code !== "") ? (
         <>
           <p className="mt-5 leading-relaxed text-[var(--muted)]">
             Check {email} for a sign-in code and type it below. It expires in an hour.
@@ -85,6 +117,9 @@ export default function AdminLogin() {
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()} placeholder="you@prestonhollowmulchachos.com" autoComplete="email" className="mt-6 w-full rounded-sm border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 font-[family-name:var(--font-mono)] text-sm focus:border-[var(--clay)] focus:outline-none" />
           <button onClick={send} disabled={state === "sending"} className="mt-3 rounded-sm bg-[var(--clay)] px-5 py-3 font-medium text-white disabled:opacity-50">
             {state === "sending" ? "Sending…" : "Email me a code"}
+          </button>
+          <button onClick={() => { setMode("password"); setState("idle"); setMessage(""); }} className="mt-5 text-left text-sm text-[var(--muted)] underline underline-offset-4">
+            Use a password instead
           </button>
           {state === "error" && (
             <p className="mt-3 text-sm text-[var(--danger)]">{message}</p>

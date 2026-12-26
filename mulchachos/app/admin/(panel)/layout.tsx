@@ -65,6 +65,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <a href="/admin/tools" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
               Tools
             </a>
+            <a href="/admin/password" className="text-[var(--muted)] hover:text-[var(--ink)]">
+              Password
+            </a>
             <a href="/admin/clients" className="font-medium text-[var(--clay)] hover:text-[var(--clay-deep)]">
               Clients
             </a>
