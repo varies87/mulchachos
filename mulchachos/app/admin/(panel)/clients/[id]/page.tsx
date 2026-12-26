@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
-import { saveCustomer, saveJob } from "../../../tracker-actions";
-import { money, profit, type Customer, type Job } from "@/lib/tracker";
+import { saveCustomer, saveJob, addLabor, saveLabor, deleteLabor } from "../../../tracker-actions";
+import { money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +22,13 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const cu = c as Customer;
   const { data: j } = await sb.from("crm_jobs").select("*").eq("customer_id", id).order("job_date", { ascending: false, nullsFirst: true });
   const jobs = (j ?? []) as Job[];
+  const jobIds = jobs.map((x) => x.id);
+  const { data: lab } = jobIds.length ? await sb.from("crm_labor").select("*").in("job_id", jobIds).order("created_at") : { data: [] };
+  const { data: exp } = jobIds.length ? await sb.from("crm_expenses").select("*").in("job_id", jobIds) : { data: [] };
+  const labor = (lab ?? []) as Labor[];
+  const expenses = (exp ?? []) as Expense[];
+  const { data: allWorkers } = await sb.from("crm_labor").select("worker");
+  const workerNames = [...new Set((allWorkers ?? []).map((w) => String(w.worker).trim()).filter(Boolean))];
   const spent = jobs.filter((x) => x.status === "Completed").reduce((s, x) => s + (x.price ?? 0), 0);
 
   return (
@@ -64,7 +71,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               )}
             </p>
             {(() => {
-              const pr = profit(x);
+              const pr = profit(x, labor.filter((q) => q.job_id === x.id), expenses.filter((q) => q.job_id === x.id));
               return pr ? (
                 <p className={MONO + " tnum mt-2 text-xs text-[var(--muted)]"}>
                   Profit {money(pr.amount)} ({Math.round(pr.margin * 100)}%)
@@ -72,6 +79,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               ) : null;
             })()}
             {x.notes && <p className="mt-2 text-sm text-[var(--muted)]">{x.notes}</p>}
+            <Crew job={x} customerId={cu.id} lines={labor.filter((q) => q.job_id === x.id)} workers={workerNames} />
             <details className="mt-3">
               <summary className="cursor-pointer text-sm text-[var(--clay)]">Edit</summary>
               <JobForm customerId={cu.id} job={x} />
@@ -145,5 +153,45 @@ function JobForm({ customerId, job }: { customerId: string; job?: Job }) {
       <div><label className={label}>Notes</label><textarea name="notes" rows={3} defaultValue={job?.notes ?? ""} className={input} /></div>
       <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">{job ? "Save job" : "Add job"}</button>
     </form>
+  );
+}
+
+function Crew({ job, customerId, lines, workers }: { job: Job; customerId: string; lines: Labor[]; workers: string[] }) {
+  const total = lines.reduce((t, l) => t + Number(l.hours) * Number(l.rate), 0);
+  const listId = `workers-${job.id}`;
+  return (
+    <details className="mt-3" open={lines.some((l) => !l.worker.trim())}>
+      <summary className="cursor-pointer text-sm text-[var(--clay)]">
+        Crew{lines.length > 0 ? ` · ${money(total)}` : ""}
+      </summary>
+      <datalist id={listId}>{workers.map((w) => <option key={w} value={w} />)}</datalist>
+      <ul className="mt-3 space-y-2">
+        {lines.map((l) => (
+          <li key={l.id} className="flex items-center gap-2">
+            <form action={saveLabor} className="flex flex-1 items-center gap-2">
+              <input type="hidden" name="id" value={l.id} />
+              <input type="hidden" name="customer_id" value={customerId} />
+              <input name="worker" list={listId} defaultValue={l.worker} placeholder="Name" className={input} />
+              <input name="hours" type="number" step="0.25" min="0" defaultValue={l.hours} aria-label="Hours" className={input + " !w-20"} />
+              <input name="rate" type="number" step="0.5" min="0" defaultValue={l.rate} aria-label="Rate per hour" className={input + " !w-20"} />
+              <button className="shrink-0 rounded-lg border border-[var(--ink)] px-3 py-2 text-sm">Save</button>
+            </form>
+            <form action={deleteLabor}>
+              <input type="hidden" name="id" value={l.id} />
+              <input type="hidden" name="customer_id" value={customerId} />
+              <button aria-label="Remove" className="px-2 py-2 text-sm text-[var(--muted)]">✕</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+      {lines.length > 0 && <p className="mt-1 text-xs text-[var(--muted)]">Name, hours, then $ per hour.</p>}
+      <form action={addLabor} className="mt-3">
+        <input type="hidden" name="job_id" value={job.id} />
+        <input type="hidden" name="customer_id" value={customerId} />
+        <input type="hidden" name="rate" value="20" />
+        <input type="hidden" name="hours" value="0" />
+        <button className="rounded-lg border border-dashed border-[var(--line-strong)] px-4 py-2 text-sm text-[var(--muted)]">+ Add a crew line</button>
+      </form>
+    </details>
   );
 }

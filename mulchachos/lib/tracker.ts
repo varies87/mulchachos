@@ -39,10 +39,24 @@ export interface Job {
 
 export const LABOR_RATE = 20; // dollars per labor hour
 
-/** Profit on a finished job, or null until costs are filled in. */
-export function profit(j: Job): { amount: number; margin: number } | null {
-  if (j.price == null || (j.material_cost == null && j.labor_hours == null && j.other_cost == null)) return null;
-  const cost = (j.material_cost ?? 0) + (j.labor_hours ?? 0) * LABOR_RATE + (j.other_cost ?? 0);
+export interface Labor { id: string; job_id: string; worker: string; hours: number; rate: number }
+export interface Expense {
+  id: string; expense_date: string | null; vendor: string | null; amount: number;
+  category: string | null; job_id: string | null; notes: string | null; receipt_path: string | null;
+}
+export const EXPENSE_CATEGORIES = ["Rock and mulch", "Soil and sand", "Fuel", "Equipment", "Supplies", "Dump fees", "Other"];
+
+/** Crew pay on a job: the named lines if there are any, else the old single hours field. */
+export function laborCost(j: Job, lines: Labor[] = []): number {
+  if (lines.length > 0) return lines.reduce((s, l) => s + Number(l.hours) * Number(l.rate), 0);
+  return (j.labor_hours ?? 0) * LABOR_RATE;
+}
+
+/** Profit on a finished job, or null until any cost is filled in. */
+export function profit(j: Job, lines: Labor[] = [], expenses: Expense[] = []): { amount: number; margin: number } | null {
+  const spent = expenses.reduce((s, e) => s + Number(e.amount), 0);
+  if (j.price == null || (j.material_cost == null && j.labor_hours == null && j.other_cost == null && lines.length === 0 && expenses.length === 0)) return null;
+  const cost = (j.material_cost ?? 0) + (j.other_cost ?? 0) + spent + laborCost(j, lines);
   return { amount: j.price - cost, margin: j.price > 0 ? (j.price - cost) / j.price : 0 };
 }
 

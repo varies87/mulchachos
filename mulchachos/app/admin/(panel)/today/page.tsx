@@ -13,7 +13,9 @@ import {
   wallParts,
   when,
   type Customer,
+  type Expense,
   type Job,
+  type Labor,
 } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +25,15 @@ const DISPLAY = "font-[family-name:var(--font-display)]";
 
 export default async function TodayPage() {
   const sb = await supabaseServer();
-  const [{ data: c }, { data: j }, { data: req }] = await Promise.all([
+  const [{ data: c }, { data: j }, { data: req }, { data: lab }, { data: exp }] = await Promise.all([
     sb.from("crm_customers").select("*"),
     sb.from("crm_jobs").select("*"),
     sb.from("estimate_requests").select("id,status").eq("status", "new"),
+    sb.from("crm_labor").select("*"),
+    sb.from("crm_expenses").select("*"),
   ]);
+  const labor = (lab ?? []) as Labor[];
+  const expenses = (exp ?? []) as Expense[];
   const customers = (c ?? []) as Customer[];
   const jobs = (j ?? []) as Job[];
   const byId = new Map(customers.map((x) => [x.id, x]));
@@ -49,7 +55,7 @@ export default async function TodayPage() {
   const month = today.slice(0, 7);
   const monthDone = jobs.filter((x) => x.status === "Completed" && x.job_date?.startsWith(month));
   const monthRevenue = monthDone.reduce((s, x) => s + (x.price ?? 0), 0);
-  const profits = monthDone.map(profit).filter((p): p is NonNullable<ReturnType<typeof profit>> => !!p);
+  const profits = monthDone.map((x) => profit(x, labor.filter((q) => q.job_id === x.id), expenses.filter((q) => q.job_id === x.id))).filter((p): p is NonNullable<ReturnType<typeof profit>> => !!p);
   const monthProfit = profits.reduce((s, p) => s + p.amount, 0);
 
   const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Chicago" }));

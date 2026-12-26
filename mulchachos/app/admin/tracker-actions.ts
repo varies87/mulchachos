@@ -140,3 +140,62 @@ export async function markPaid(formData: FormData) {
   revalidatePath("/admin/today");
   refresh(String(formData.get("customer_id") ?? ""));
 }
+
+function refreshMoney(customerId?: string) {
+  revalidatePath("/admin/money");
+  revalidatePath("/admin/today");
+  if (customerId) revalidatePath(`/admin/clients/${customerId}`);
+}
+
+/** Add a crew line to a job. The name can stay blank and be filled in later. */
+export async function addLabor(formData: FormData) {
+  const sb = await requireAdmin();
+  await sb.from("crm_labor").insert({
+    job_id: String(formData.get("job_id")),
+    worker: text(formData.get("worker")) ?? "",
+    hours: numOrNull(formData.get("hours")) ?? 0,
+    rate: numOrNull(formData.get("rate")) ?? 20,
+  });
+  refreshMoney(String(formData.get("customer_id") ?? ""));
+}
+
+export async function saveLabor(formData: FormData) {
+  const sb = await requireAdmin();
+  await sb.from("crm_labor").update({
+    worker: text(formData.get("worker")) ?? "",
+    hours: numOrNull(formData.get("hours")) ?? 0,
+    rate: numOrNull(formData.get("rate")) ?? 20,
+  }).eq("id", String(formData.get("id")));
+  refreshMoney(String(formData.get("customer_id") ?? ""));
+}
+
+export async function deleteLabor(formData: FormData) {
+  const sb = await requireAdmin();
+  await sb.from("crm_labor").delete().eq("id", String(formData.get("id")));
+  refreshMoney(String(formData.get("customer_id") ?? ""));
+}
+
+export async function saveExpense(formData: FormData) {
+  const sb = await requireAdmin();
+  const row = {
+    vendor: text(formData.get("vendor")),
+    expense_date: text(formData.get("expense_date")),
+    amount: numOrNull(formData.get("amount")) ?? 0,
+    category: text(formData.get("category")),
+    job_id: text(formData.get("job_id")),
+    notes: text(formData.get("notes")),
+  };
+  const id = String(formData.get("id") ?? "");
+  if (id) await sb.from("crm_expenses").update(row).eq("id", id);
+  else await sb.from("crm_expenses").insert(row);
+  refreshMoney();
+}
+
+export async function deleteExpense(formData: FormData) {
+  const sb = await requireAdmin();
+  const id = String(formData.get("id"));
+  const path = text(formData.get("receipt_path"));
+  if (path) await sb.storage.from("receipts").remove([path]);
+  await sb.from("crm_expenses").delete().eq("id", id);
+  refreshMoney();
+}
