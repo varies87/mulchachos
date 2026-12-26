@@ -51,3 +51,14 @@ create policy job_photos_admin_delete on storage.objects for delete using (bucke
 
 -- Quotes that people want later (for example, spring mulch).
 alter table crm_jobs add column if not exists remind_on date, add column if not exists quote_anchor date;
+
+-- Log of quick updates applied by voice or text.
+create table if not exists crm_update_log (
+  id uuid primary key default gen_random_uuid(),
+  input text not null,
+  actions jsonb,
+  results jsonb,
+  created_at timestamptz not null default now()
+);
+alter table crm_update_log enable row level security;
+create policy crm_update_log_admin on crm_update_log for all using (is_admin()) with check (is_admin());
