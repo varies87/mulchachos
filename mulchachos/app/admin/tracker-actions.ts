@@ -361,6 +361,18 @@ export async function deleteJob(jobId: string, customerId: string): Promise<{ ok
   return { ok: true };
 }
 
+/** Delete one quote from the quote log, and its PDF. The job and customer stay. */
+export async function deleteQuoteLog(quoteId: string, customerId: string): Promise<{ ok: boolean; error?: string }> {
+  const sb = await requireAdmin();
+  const { data: q } = await sb.from("crm_quotes").select("pdf_path").eq("id", quoteId).maybeSingle();
+  const { error } = await sb.from("crm_quotes").delete().eq("id", quoteId);
+  if (error) return { ok: false, error: error.message };
+  if (q?.pdf_path) await sb.storage.from("quotes").remove([q.pdf_path as string]);
+  revalidatePath("/admin/quotes");
+  revalidatePath(`/admin/clients/${customerId}`);
+  return { ok: true };
+}
+
 /** Delete a client and all of their jobs, crew lines and photos. Receipts stay, unlinked. */
 export async function deleteClient(customerId: string): Promise<{ ok: boolean; error?: string }> {
   const sb = await requireAdmin();

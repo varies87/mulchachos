@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { money } from "@/lib/tracker";
+import { deleteQuoteLog } from "@/app/admin/tracker-actions";
+import ConfirmDelete from "@/components/admin/ConfirmDelete";
 
 export interface QuoteLogRow {
   id: string;
@@ -24,7 +26,8 @@ export default function QuoteLog({ rows, showName }: { rows: QuoteLogRow[]; show
       <h2 className="text-lg font-extrabold" style={{ fontFamily: "var(--font-display)" }}>Quote log</h2>
       <div className="mt-3 space-y-2">
         {rows.map((r) => (
-          <div key={r.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] p-3">
+          <div key={r.id} className="rounded-xl border border-[var(--line)] p-3">
+           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">
                 {showName ? <Link href={`/admin/clients/${r.customerId}`} className="hover:text-[var(--clay)]">{r.name}</Link> : money(r.total)}
@@ -39,6 +42,12 @@ export default function QuoteLog({ rows, showName }: { rows: QuoteLogRow[]; show
                 PDF
               </a>
             )}
+           </div>
+           <ConfirmDelete
+             label="Delete"
+             warning="Delete this quote and its PDF? This can't be undone. The job and customer stay."
+             onDelete={deleteQuoteLog.bind(null, r.id, r.customerId)}
+           />
           </div>
         ))}
       </div>
