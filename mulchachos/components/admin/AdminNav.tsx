@@ -43,6 +43,14 @@ export default function AdminNav({ counts, signOut }: { counts: NavCounts; signO
 
   // Tap the circle for the menu. Hold it to talk. Hold 2.5 seconds, then let go, to type.
   const [quick, setQuick] = useState({ open: false, text: "", heard: false });
+  // Command K (or Control K) opens it from any page.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen(false); setQuick((q) => (q.open ? q : { open: true, text: "", heard: false })); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [phase, setPhase] = useState<"idle" | "listening" | "type">("idle");
   const [live, setLive] = useState("");
   const phaseRef = useRef<"idle" | "listening" | "type">("idle");
@@ -147,9 +155,12 @@ export default function AdminNav({ counts, signOut }: { counts: NavCounts; signO
         <div className="px-3 pb-5 pt-2">
           <p className="font-[family-name:var(--font-display)] text-xl font-extrabold tracking-tight">Mulchachos</p>
                   </div>
+        <button onClick={() => setQuick({ open: true, text: "", heard: false })} className="mb-4 flex items-center justify-between rounded-lg bg-[var(--clay)] px-4 py-3 text-left font-semibold text-[var(--on-clay)]">
+          Ask Jarvis
+          <kbd className="font-sans text-xs font-normal opacity-60">⌘K</kbd>
+        </button>
         <nav className="flex flex-col gap-1">{MAIN.map(link)}</nav>
         <div className="mt-auto flex flex-col gap-1 border-t border-[var(--line)] pt-3 text-sm text-[var(--muted)]">
-          <button onClick={() => setQuick({ open: true, text: "", heard: false })} className="rounded-lg bg-[var(--paper-warm)] px-3 py-2 text-left font-medium text-[var(--clay)]">Ask or update</button>
           <a href="/" className="rounded-lg px-3 py-2 hover:text-[var(--ink)]">View site</a>
           <form action={signOut}><button className="w-full rounded-lg px-3 py-2 text-left hover:text-[var(--ink)]">Sign out</button></form>
         </div>

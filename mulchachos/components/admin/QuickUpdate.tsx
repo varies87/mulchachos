@@ -26,6 +26,13 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
     return () => clearTimeout(t);
   }, [open, initial]);
 
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   async function apply() {
@@ -46,7 +53,7 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
       <button aria-label="Close" onClick={onClose} className="fixed inset-0 z-[60] bg-black/70" />
       <div className="fixed inset-x-0 bottom-0 z-[70] mx-auto max-h-[85vh] max-w-xl overflow-y-auto rounded-t-2xl border border-[var(--line)] bg-[var(--bar)] p-5 shadow-2xl md:bottom-6 md:rounded-2xl">
         <div className="flex items-center justify-between">
-          <h2 className="font-[family-name:var(--font-display)] text-lg font-extrabold">Ask or update</h2>
+          <h2 className="font-[family-name:var(--font-display)] text-lg font-extrabold">Jarvis</h2>
           <button onClick={onClose} className="text-sm text-[var(--muted)]">Close</button>
         </div>
 
@@ -88,13 +95,14 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
         ) : (
           <>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              {heard ? "Here's what I heard. Fix anything, then tap Go." : "Type it, or tap the mic on your keyboard to talk."}
+              {heard ? "Here's what I heard. Fix anything, then tap Go." : "Ask a question, or tell me what happened."}
             </p>
             <textarea
               ref={box}
               value={text}
               onChange={(e) => setText(e.target.value)}
               rows={5}
+              onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); apply(); } }}
               placeholder={"Ask: who should I text today?\nOr tell me: Jackie paid the $960 by Venmo."}
               className="mt-3 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-3 text-base focus:border-[var(--clay)] focus:outline-none"
             />
