@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { setRequestStatus } from "@/app/admin/actions";
 
-const STATUSES = ["new", "scheduled", "quoted", "closed"];
+const STATUSES = [["new", "New"], ["contacted", "Texted"], ["scheduled", "Visit set"], ["quoted", "Quoted"], ["closed", "Closed"]];
 
 export default function RequestStatus({
   id,
@@ -26,8 +26,8 @@ export default function RequestStatus({
         }}
         className="rounded-md border border-[var(--line)] px-2 py-1 disabled:opacity-50"
       >
-        {STATUSES.map((s) => (
-          <option key={s} value={s}>{s}</option>
+        {STATUSES.map(([value, name]) => (
+          <option key={value} value={value}>{name}</option>
         ))}
       </select>
     </label>

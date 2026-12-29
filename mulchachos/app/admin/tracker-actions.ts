@@ -7,6 +7,7 @@ import { todayDallas } from "@/lib/tracker";
 import { sendFromHarrison } from "@/lib/notify";
 import { buildQuotePdf, quoteFileName, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
 import { archiveQuote } from "@/lib/quote-store";
+import { findCustomer } from "@/lib/people";
 
 async function requireAdmin() {
   const sb = await supabaseServer();
@@ -404,18 +405,15 @@ export async function addRequestToTracker(requestId: string) {
   const { data: linked } = await sb.from("crm_jobs").select("customer_id").eq("request_id", requestId).limit(1);
   if (linked?.[0]) redirect(`/admin/clients/${linked[0].customer_id}`);
 
-  // Reuse a client with the same email, otherwise make one.
-  let customerId: string | null = null;
+  // Reuse a client with the same phone or email, otherwise make one.
   const email = text(r.email);
-  if (email) {
-    const { data: ex } = await sb.from("crm_customers").select("id").ilike("email", email).limit(1);
-    customerId = ex?.[0]?.id ?? null;
-  }
+  const { data: people } = await sb.from("crm_customers").select("id,phone,email");
+  let customerId: string | null = findCustomer(people ?? [], text(r.phone), email)?.id ?? null;
   if (!customerId) {
     const { data: created } = await sb
       .from("crm_customers")
       .insert({
-        name: r.name || "New customer",
+        name: r.name && r.name !== "No name given" ? r.name : `New customer (…${String(r.phone ?? "").replace(/\D/g, "").slice(-4)})`,
         phone: text(r.phone),
         email,
         address: text(r.address),
@@ -464,4 +462,36 @@ export async function markSpringDone(formData: FormData) {
   await sb.from("crm_customers").update({ last_annual_checkin: todayDallas() }).eq("id", id);
   revalidatePath("/admin/spring");
   revalidatePath("/admin/followups");
+}
+
+function refreshJob(customerId: string) {
+  refresh(customerId);
+  for (const p of ["/admin/today", "/admin/quotes", "/admin/money"]) revalidatePath(p);
+}
+
+/** The customer accepted. The job moves to Schedule under "Needs a time". */
+export async function acceptQuote(formData: FormData) {
+  const sb = await requireAdmin();
+  await sb.from("crm_jobs").update({ status: "Scheduled", remind_on: null }).eq("id", String(formData.get("job_id"))).eq("status", "Quoted");
+  refreshJob(String(formData.get("customer_id")));
+}
+
+/** Finished, with the final price and how they paid (or not yet). */
+export async function finishJob(formData: FormData) {
+  const sb = await requireAdmin();
+  const id = String(formData.get("job_id"));
+  const { data: cur } = await sb.from("crm_jobs").select("job_date").eq("id", id).maybeSingle();
+  if (!cur) return;
+  const today = todayDallas();
+  const method = text(formData.get("payment_method"));
+  const price = numOrNull(formData.get("price"));
+  await sb.from("crm_jobs").update({
+    status: "Completed",
+    // Keep the date it was booked for, unless that is still ahead of us.
+    job_date: cur.job_date && cur.job_date <= today ? cur.job_date : today,
+    paid: !!method,
+    ...(method ? { payment_method: method } : {}),
+    ...(price != null ? { price } : {}),
+  }).eq("id", id);
+  refreshJob(String(formData.get("customer_id")));
 }

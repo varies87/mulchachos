@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { getCustomers, getJobs } from "@/lib/admin-data";
+import JobActions from "@/components/admin/JobActions";
+import CustomerPicker from "@/components/admin/CustomerPicker";
 import { createAppointment, setAppointment } from "../../tracker-actions";
 import {
   addDays,
   dayLabel,
   isActiveQuote,
+  greeting,
   mapsHref,
+  smsHref,
   money,
   timeLabel,
   todayDallas,
@@ -150,6 +154,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                     <summary className="cursor-pointer text-sm text-[var(--clay)]">Schedule it</summary>
                     <Slot job={x} />
                   </details>
+                  <JobActions job={x} />
                 </li>
               );
             })}
@@ -179,7 +184,10 @@ function Appt({ x, cu }: { x: Job; cu?: Customer }) {
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
         {map && <a href={map} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">{cu?.address}</a>}
         {cu?.phone && <a href={`tel:${cu.phone}`} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Call</a>}
+        {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with Preston Hollow Mulchachos. Just confirming ${isEst ? "our estimate visit" : "your job"} for ${dayLabel(wallParts(x.scheduled_at as string).date)} at ${timeLabel(x.scheduled_at as string)}. Does that still work?`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Confirm by text</a>}
+        {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. We're on our way!`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">On our way</a>}
       </div>
+      {!isEst && <JobActions job={x} />}
       <details className="mt-3">
         <summary className="cursor-pointer text-sm text-[var(--clay)]">Reschedule or add the estimate price</summary>
         <Slot job={x} />
@@ -198,15 +206,11 @@ function AddForm({ customers, date }: { customers: Customer[]; date: string }) {
         </select>
         <input name="scheduled_at" type="datetime-local" required defaultValue={date + "T09:00"} className={input} />
       </div>
-      <select name="customer_id" defaultValue="" className={input}>
-        <option value="">New person (fill in below)</option>
-        {customers.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-      </select>
+      <CustomerPicker people={customers.map((x) => ({ id: x.id, name: x.name, phone: x.phone, address: x.address }))} className={input} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <input name="name" placeholder="Name (new person)" className={input} />
-        <input name="phone" type="tel" placeholder="Phone" className={input} />
+        <input name="phone" type="tel" placeholder="Phone (new person)" className={input} />
+        <input name="address" placeholder="Address (new person)" className={input} />
       </div>
-      <input name="address" placeholder="Address" className={input} />
       <input name="material" placeholder="What for (mulch, rock, soil…)" className={input} />
       <div className="grid gap-3 sm:grid-cols-2">
         <input name="detail" placeholder="Notes" className={input} />

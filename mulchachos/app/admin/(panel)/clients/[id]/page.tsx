@@ -4,10 +4,12 @@ import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import JobPhotoUploader from "@/components/admin/JobPhotoUploader";
 import EmailQuote from "@/components/admin/EmailQuote";
 import ConfirmDelete from "@/components/admin/ConfirmDelete";
+import JobActions from "@/components/admin/JobActions";
+import { tidyNotes } from "@/lib/people";
 import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
 import { signedQuoteUrls } from "@/lib/quote-store";
 import { deleteJob, deleteClient, saveCustomer, saveJob, addLabor, saveLabor, deleteLabor, deleteJobPhoto } from "../../../tracker-actions";
-import { firstName, money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
+import { firstName, greeting, money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -113,7 +115,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
                 </p>
               ) : null;
             })()}
-            {x.notes && <p className="mt-2 text-sm text-[var(--muted)]">{x.notes}</p>}
+            {tidyNotes(x.notes) && <p className="mt-2 text-sm text-[var(--muted)]">{tidyNotes(x.notes)}</p>}
+            <JobActions job={x} />
             <Crew job={x} customerId={cu.id} lines={labor.filter((q) => q.job_id === x.id)} workers={workerNames} />
             {photos.filter((p) => p.job_id === x.id).length > 0 && (
               <div className="mt-3 grid grid-cols-3 gap-2">
@@ -221,6 +224,9 @@ function JobForm({ customerId, job }: { customerId: string; job?: Job }) {
           <select name="payment_method" defaultValue={job?.payment_method ?? ""} className={input}>{METHODS.map((m) => <option key={m} value={m}>{m || "—"}</option>)}</select></div>
         <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="paid" defaultChecked={job?.paid ?? false} /> Paid</label>
       </div>
+      <details className="rounded-lg border border-[var(--line)] p-3" open={job?.material_cost != null || job?.other_cost != null || !!job?.scheduled_at}>
+      <summary className="cursor-pointer text-sm text-[var(--muted)]">Costs and schedule</summary>
+      <div className="mt-3 grid gap-3">
       <div className="grid gap-3 sm:grid-cols-3">
         <div><label className={label}>Material cost ($)</label><input name="material_cost" type="number" step="0.01" min="0" defaultValue={job?.material_cost ?? ""} className={input} /></div>
         <div><label className={label}>Labor hours</label><input name="labor_hours" type="number" step="0.25" min="0" defaultValue={job?.labor_hours ?? ""} className={input} placeholder="crew total" /></div>
@@ -231,6 +237,8 @@ function JobForm({ customerId, job }: { customerId: string; job?: Job }) {
         <div><label className={label}>Type</label>
           <select name="appointment_type" defaultValue={job?.appointment_type ?? "job"} className={input}><option value="estimate">Estimate visit</option><option value="job">Job</option></select></div>
       </div>
+      </div>
+      </details>
       <div><label className={label}>Notes</label><textarea name="notes" rows={3} defaultValue={job?.notes ?? ""} className={input} /></div>
       <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">{job ? "Save job" : "Add job"}</button>
     </form>
@@ -280,7 +288,7 @@ function Crew({ job, customerId, lines, workers }: { job: Job; customerId: strin
 
 function quoteBody(cu: Customer, j: Job): string {
   return [
-    `Hi ${firstName(cu.name)},`,
+    greeting(cu.name),
     "",
     `Thanks for reaching out to Preston Hollow Mulchachos. Your quote is attached${j.price != null ? ` (total ${money(j.price)})` : ""}.`,
     "",

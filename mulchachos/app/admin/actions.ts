@@ -230,7 +230,7 @@ export async function signOut() {
 
 /** Move an estimate request along: new → scheduled → quoted → closed. */
 export async function setRequestStatus(id: string, status: string) {
-  const allowed = ["new", "scheduled", "quoted", "closed"];
+  const allowed = ["new", "contacted", "scheduled", "quoted", "closed"];
   if (!allowed.includes(status)) return;
   const sb = await supabaseServer();
   const { error } = await sb
@@ -239,6 +239,7 @@ export async function setRequestStatus(id: string, status: string) {
     .eq("id", id);
   if (error) throw error;
   revalidatePath("/admin/requests");
+  revalidatePath("/admin/today");
 }
 
 /** Toggle an inquiry between waiting and dealt with. */

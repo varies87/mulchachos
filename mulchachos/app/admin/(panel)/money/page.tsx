@@ -56,9 +56,11 @@ export default async function MoneyPage() {
   return (
     <main className="mx-auto max-w-2xl px-5 py-8">
       <h1 className={DISPLAY + " text-3xl font-extrabold tracking-tight"}>Money</h1>
-      <p className="mt-1 text-sm text-[var(--muted)]">Receipts and crew pay. Crew is paid $20 an hour unless a line says otherwise.</p>
+      <p className="mt-1 text-sm text-[var(--muted)]">Revenue, crew pay and receipts. Crew is paid $20 an hour unless a line says otherwise.</p>
 
-      <h2 className={DISPLAY + " mt-8 text-lg font-extrabold"}>Crew pay</h2>
+      <Revenue jobs={jobs} today={todayDallas()} />
+
+      <h2 className={DISPLAY + " mt-10 text-lg font-extrabold"}>Crew pay</h2>
       {crew.length === 0 ? (
         <p className="mt-3 rounded-xl border border-dashed border-[var(--line-strong)] p-5 text-center text-[var(--muted)]">
           No crew hours yet. Add them from a job, under Crew.
@@ -158,5 +160,52 @@ export default async function MoneyPage() {
         )}
       </ul>
     </main>
+  );
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Finished work by year, then this year against last year month by month. */
+function Revenue({ jobs, today }: { jobs: Job[]; today: string }) {
+  const done = jobs.filter((x) => x.status === "Completed" && x.job_date);
+  const sum = (prefix: string) => done.filter((x) => x.job_date!.startsWith(prefix)).reduce((s, x) => s + (x.price ?? 0), 0);
+  const year = Number(today.slice(0, 4));
+  const years = [year, year - 1, year - 2].map((y) => ({ y, total: sum(String(y)), n: done.filter((x) => x.job_date!.startsWith(String(y))).length })).filter((q) => q.n > 0);
+  const rows = MONTHS.map((m, i) => {
+    const mm = String(i + 1).padStart(2, "0");
+    return { m, now: sum(`${year}-${mm}`), before: sum(`${year - 1}-${mm}`) };
+  });
+  const max = Math.max(1, ...rows.flatMap((r) => [r.now, r.before]));
+  const noPrice = done.filter((x) => x.price == null).length;
+
+  return (
+    <section className="mt-7">
+      <h2 className={DISPLAY + " text-lg font-extrabold"}>Revenue</h2>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {years.map((q) => (
+          <div key={q.y} className="rounded-xl border border-[var(--line)] p-3">
+            <p className="text-xs text-[var(--muted)]">{q.y}</p>
+            <p className={MONO + " tnum mt-1 text-xl font-extrabold"}>{money(q.total)}</p>
+            <p className="text-xs text-[var(--muted)]">{q.n} {q.n === 1 ? "job" : "jobs"}</p>
+          </div>
+        ))}
+      </div>
+      <details className="mt-3 rounded-xl border border-[var(--line)] p-4">
+        <summary className="cursor-pointer text-sm text-[var(--clay)]">By month, {year} against {year - 1}</summary>
+        <ul className="mt-4 space-y-3">
+          {rows.map((r) => (
+            <li key={r.m} className="grid grid-cols-[2.5rem_1fr_auto] items-center gap-3 text-xs">
+              <span className="text-[var(--muted)]">{r.m}</span>
+              <span className="space-y-1">
+                <i className="block h-2 rounded bg-[var(--clay)]" style={{ width: `${(r.now / max) * 100}%` }} />
+                <i className="block h-2 rounded bg-[var(--line-strong)]" style={{ width: `${(r.before / max) * 100}%` }} />
+              </span>
+              <span className={MONO + " tnum text-right"}>{money(r.now)}<span className="block text-[var(--muted)]">{money(r.before)}</span></span>
+            </li>
+          ))}
+        </ul>
+      </details>
+      {noPrice > 0 && <p className="mt-2 text-xs text-[var(--muted)]">{noPrice} finished jobs have no price on file, so the real totals are higher.</p>}
+    </section>
   );
 }
