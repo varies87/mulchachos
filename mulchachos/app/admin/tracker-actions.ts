@@ -53,7 +53,7 @@ export async function completeFollowUp(formData: FormData) {
     const { data: q } = await sb.from("crm_jobs").select("remind_on").eq("id", jobId).maybeSingle();
     // A saved reminder that comes due makes the quote live again for another two weeks.
     const revive = q?.remind_on ? { remind_on: null, quote_anchor: todayDallas() } : {};
-    await sb.from("crm_jobs").update({ quote_followup_at: todayDallas(), ...revive }).eq("id", jobId);
+    await sb.from("crm_jobs").update({ quote_followup_at: todayDallas(), text_draft: null, ...revive }).eq("id", jobId);
   } else if (kind === "annual") {
     await sb.from("crm_customers").update({ last_annual_checkin: todayDallas() }).eq("id", customerId);
   } else if (jobId && (kind === "48h" || kind === "6mo")) {

@@ -39,6 +39,7 @@ export interface Job {
   remind_on: string | null; // "ask me again on this date"
   quote_anchor: string | null; // when the quote last became live again
   quote_notes: string | null; // Harrison's notes for writing this job's quote
+  text_draft?: string | null; // a text written for this person, used once
   quote_draft: unknown; // the quote being worked on, saved as he types
   created_at: string;
 }
@@ -75,7 +76,8 @@ export const ASSUMED_MARGIN = 0.4;
 /** Quotes count as "open" for this many days. After that they are older, unless snoozed. */
 export const QUOTE_WINDOW_DAYS = 14;
 
-const isQuote = (j: Job) => j.status === "Quoted" && (j.price ?? 0) > 0 && j.appointment_type !== "estimate";
+// No price yet still counts once he has chosen to follow up on it.
+const isQuote = (j: Job) => j.status === "Quoted" && ((j.price ?? 0) > 0 || !!j.remind_on || !!j.quote_anchor) && j.appointment_type !== "estimate";
 export const quoteStart = (j: Job) => j.quote_anchor ?? j.created_at.slice(0, 10);
 export const quoteAge = (j: Job, today = todayDallas()) => daysBetween(quoteStart(j), today);
 /** Sent in the last two weeks and not snoozed. */
@@ -196,12 +198,13 @@ export function greeting(name: string): string {
 function whatWeDid(job: Job | null): string {
   if (!job) return "your project";
   // Imported ledger notes are bookkeeping, not something to say to a customer.
-  if (job.notes?.startsWith("[ledger import")) return job.material === "Mulch" ? "mulch" : job.material === "Rock" ? "rock" : "yard work";
+  if (/^\[\w+ import/.test(job.notes ?? "")) return job.material === "Mulch" ? "mulch" : job.material === "Rock" ? "rock" : "yard work";
   const text = (job.detail || job.material || "").replace(/\s*\(.*?\)/g, "").split(",")[0].trim();
   return text ? text.charAt(0).toLowerCase() + text.slice(1) : "your project";
 }
 
 export function draftMessage(f: FollowUp): string {
+  if (f.kind === "quote" && f.job?.text_draft) return f.job.text_draft;
   const did = whatWeDid(f.job);
   const hello = `${greeting(f.customer.name)} this is Harrison with Preston Hollow Mulchachos.`;
   if (f.kind === "quote" && f.job?.remind_on) {
