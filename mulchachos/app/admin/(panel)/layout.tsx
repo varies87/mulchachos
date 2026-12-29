@@ -1,3 +1,4 @@
+import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
 import { getAdminEmail, getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { signOut } from "../actions";
@@ -6,6 +7,14 @@ import AdminNav, { type NavCounts } from "@/components/admin/AdminNav";
 import { buildFollowUps } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
+
+// Lets the admin be installed as its own app on a computer or phone.
+export const metadata: Metadata = {
+  title: { absolute: "Mulchachos" },
+  manifest: "/admin.webmanifest",
+  appleWebApp: { capable: true, title: "Mulchachos", statusBarStyle: "black" },
+};
+export const viewport: Viewport = { themeColor: "#131516" };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const sb = await getSb();

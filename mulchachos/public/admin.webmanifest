@@ -1,0 +1,20 @@
+{
+  "id": "/admin",
+  "name": "Mulchachos",
+  "short_name": "Mulchachos",
+  "description": "Customers, jobs and money for Preston Hollow Mulchachos.",
+  "start_url": "/admin/today",
+  "scope": "/admin",
+  "display": "standalone",
+  "background_color": "#0E0F10",
+  "theme_color": "#131516",
+  "icons": [
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/apple-icon.png", "sizes": "180x180", "type": "image/png" }
+  ],
+  "shortcuts": [
+    { "name": "Requests", "url": "/admin/requests" },
+    { "name": "Schedule", "url": "/admin/schedule" },
+    { "name": "People", "url": "/admin/clients" }
+  ]
+}
