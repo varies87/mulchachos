@@ -183,17 +183,27 @@ export function buildFollowUps(customers: Customer[], jobs: Job[], today = today
 export const firstName = (name: string) =>
   name.replace(/\(.*?\)/g, "").trim().split(/\s+/)[0] || name;
 
+/** "Hi Ann," when we know a real first name, otherwise just "Hi,". */
+export function greeting(name: string): string {
+  const clean = name.replace(/\(.*?\)/g, "").trim();
+  if (/^(mr|mrs|ms|dr)\.?\s/i.test(clean)) return `Hi ${clean},`;
+  const first = clean.split(/\s+/)[0] ?? "";
+  if (/^(unnamed|unknown)$/i.test(first) || first.replace(/\W/g, "").length < 2) return "Hi,";
+  return `Hi ${first},`;
+}
+
 /** What we did for them, in a few words a customer would recognize. */
 function whatWeDid(job: Job | null): string {
   if (!job) return "your project";
+  // Imported ledger notes are bookkeeping, not something to say to a customer.
+  if (job.notes?.startsWith("[ledger import")) return job.material === "Mulch" ? "mulch" : job.material === "Rock" ? "rock" : "yard work";
   const text = (job.detail || job.material || "").replace(/\s*\(.*?\)/g, "").split(",")[0].trim();
   return text ? text.charAt(0).toLowerCase() + text.slice(1) : "your project";
 }
 
 export function draftMessage(f: FollowUp): string {
-  const name = firstName(f.customer.name);
   const did = whatWeDid(f.job);
-  const hello = `Hi ${name}, this is Harrison with Preston Hollow Mulchachos.`;
+  const hello = `${greeting(f.customer.name)} this is Harrison with Preston Hollow Mulchachos.`;
   if (f.kind === "quote" && f.job?.remind_on) {
     return `${hello} You asked me about ${did} a while back and said it'd be better later. Is now a good time? I can send a Mulchacho out this week or get you on the schedule.`;
   }

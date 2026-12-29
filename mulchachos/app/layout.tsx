@@ -28,11 +28,11 @@ const mono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://prestonhollowmulchachos.com"),
   title: {
-    default: "Preston Hollow Mulchachos — mulch and rock, delivered and spread",
+    default: "Preston Hollow Mulchachos — rock and mulch, delivered and spread",
     template: "%s | Preston Hollow Mulchachos",
   },
   description:
-    "Bulk mulch, decomposed granite, and river rock delivered and spread across Dallas and nearby cities. Get an estimate online in about a minute.",
+    "Decomposed granite, river rock, gravel, and mulch delivered and spread across Dallas and nearby cities. Get an estimate online in about a minute.",
   openGraph: {
     type: "website",
     locale: "en_US",
@@ -40,9 +40,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Preston Hollow Mulchachos: mulch and rock, delivered and spread",
+    title: "Preston Hollow Mulchachos: rock and mulch, delivered and spread",
     description:
-      "Get an estimate online. Bulk mulch and rock delivered and spread across Dallas.",
+      "Get an estimate online. Rock and mulch delivered and spread across Dallas.",
   },
 };
 

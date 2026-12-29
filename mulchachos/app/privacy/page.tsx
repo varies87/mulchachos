@@ -19,14 +19,16 @@ export default function PrivacyPage() {
 
       <section className="mx-auto max-w-2xl px-6 pb-20 pt-12 text-[var(--ink-soft)]">
         <h1 className="text-4xl font-extrabold text-[var(--ink)]">Privacy and terms</h1>
-        <p className="mt-4">Last updated November 2026.</p>
+        <p className="mt-4">Last updated December 2026.</p>
 
         <h2 className={H2}>What we collect</h2>
         <p className="mt-3">
           When you send a job request or a question, we keep what you type in the
           form: your name, phone number, email, job address, ZIP code, notes, the
           details of your estimate, and any photos you attach. We use it to call or
-          text you back, price the job, and schedule it. Nothing else.
+          text you back, price the job, and schedule it. Nothing else. If you sign up for
+          a spring reminder, we keep your email to send it, and you can reply
+          &quot;stop&quot; at any time.
         </p>
 
         <h2 className={H2}>Who handles it</h2>

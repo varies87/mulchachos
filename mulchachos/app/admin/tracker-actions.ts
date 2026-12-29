@@ -455,3 +455,13 @@ export async function addRequestToTracker(requestId: string) {
   for (const pth of ["/admin/clients", "/admin/requests", "/admin/today", "/admin/quotes"]) revalidatePath(pth);
   redirect(`/admin/clients/${customerId}`);
 }
+
+/** Texted (or skipped) for this spring. Also moves their yearly check-in out a year. */
+export async function markSpringDone(formData: FormData) {
+  const sb = await requireAdmin();
+  const id = text(formData.get("customer_id"));
+  if (!id) return;
+  await sb.from("crm_customers").update({ last_annual_checkin: todayDallas() }).eq("id", id);
+  revalidatePath("/admin/spring");
+  revalidatePath("/admin/followups");
+}

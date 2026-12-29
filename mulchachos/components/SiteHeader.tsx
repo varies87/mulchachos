@@ -1,5 +1,6 @@
 import Image from "next/image";
 import MobileMenu from "./MobileMenu";
+import TextUs from "./TextUs";
 
 export const PHONE = "214-708-7503";
 
@@ -25,8 +26,9 @@ export default function SiteHeader() {
           <a href={"tel:" + PHONE} className={CALL}>{PHONE}</a>
         </nav>
 
-        {/* Phones: a call button plus the menu. */}
+        {/* Phones: text and call buttons plus the menu. */}
         <div className="ml-auto flex items-center gap-2 sm:hidden">
+          <TextUs className="rounded-full border border-[var(--clay)] px-3.5 py-2 text-sm font-medium text-[var(--clay)]">Text</TextUs>
           <a href={"tel:" + PHONE} className={CALL} aria-label={"Call " + PHONE}>
             Call
           </a>

@@ -1,28 +1,8 @@
+import { SERVICE_CITIES } from "@/lib/content";
+
 // Tells Google this is a real local business serving specific Dallas
 // neighborhoods — the backbone of showing up in "mulch delivery near me"
 // searches. Rendered once site-wide from the root layout.
-
-const AREAS = [
-  "Dallas",
-  "University Park",
-  "Highland Park",
-  "Farmers Branch",
-  "Addison",
-  "Carrollton",
-  "Irving",
-  "Coppell",
-  "Richardson",
-  "Garland",
-  "Grand Prairie",
-  "Plano",
-  "Grapevine",
-  "Lewisville",
-  "Flower Mound",
-  "Duncanville",
-  "DeSoto",
-  "Cedar Hill",
-  "Mesquite",
-];
 
 export default function BusinessSchema() {
   const data = {
@@ -31,12 +11,12 @@ export default function BusinessSchema() {
     "@id": "https://prestonhollowmulchachos.com/#business",
     name: "Preston Hollow Mulchachos",
     description:
-      "Bulk mulch, decomposed granite, and river rock delivered and spread across Dallas and nearby cities.",
+      "Decomposed granite, river rock, gravel, and mulch delivered and spread across Dallas and nearby cities.",
     url: "https://prestonhollowmulchachos.com",
     telephone: "214-708-7503",
     priceRange: "$$",
     image: "https://prestonhollowmulchachos.com/logo.png",
-    areaServed: AREAS.map((name) => ({ "@type": "City", name })),
+    areaServed: SERVICE_CITIES.map((name) => ({ "@type": "City", name })),
     address: {
       "@type": "PostalAddress",
       addressLocality: "Dallas",

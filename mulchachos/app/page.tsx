@@ -1,4 +1,7 @@
 import Image from "next/image";
+import RequestEstimateForm from "@/components/RequestEstimateForm";
+import SpringReminder from "@/components/SpringReminder";
+import TextUs from "@/components/TextUs";
 import DumpReel from "@/components/DumpReel";
 import JobGallery from "@/components/JobGallery";
 import Testimonials from "@/components/Testimonials";
@@ -6,6 +9,8 @@ import ServiceArea from "@/components/ServiceArea";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import { getJobPhotos, getTestimonials } from "@/lib/content";
+import { getPricingSettings } from "@/lib/materials";
+import { rockRange } from "@/lib/pricing";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -17,9 +22,11 @@ export const revalidate = 300;
 
 const MONO = "font-[family-name:var(--font-mono)]";
 
-const CTA =
-  "inline-block rounded-full bg-[var(--clay)] px-7 py-4 " +
-  "text-lg font-medium text-white hover:bg-[var(--clay-deep)]";
+// The home page form starts empty: no material or measurements yet.
+const BLANK = {
+  material_slug: "", material_name: "", square_feet: 0, depth_inches: 3, weed_fabric: false,
+  limited_access: false, estimated_total: 0, quote_note: "", zip: "", beds: "",
+};
 
 const OUTLINE =
   "inline-block rounded-full border-2 border-[var(--clay)] px-7 py-[14px] " +
@@ -49,36 +56,36 @@ const STEPS = [
 ]
 
 export default async function Home() {
-  const [photos, testimonials] = await Promise.all([getJobPhotos(), getTestimonials()]);
+  const [photos, testimonials, settings] = await Promise.all([getJobPhotos(), getTestimonials(), getPricingSettings()]);
 
   return (
     <main>
       <SiteHeader />
 
-      <section className="mx-auto max-w-6xl px-6 pb-12 pt-10 sm:pt-14">
-        <p className={MONO + " text-xs uppercase tracking-widest text-[var(--clay)]"}>
-          Preston Hollow · Dallas
-        </p>
-
-        <h1 className="mt-4 max-w-3xl text-[2.6rem] font-extrabold leading-[1.02] sm:text-7xl sm:leading-[0.95]">
-          Mulch and rock,
-          <br />
-          <span className="text-[var(--clay)]">delivered and spread.</span>
-        </h1>
-
-        <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <a href="/request-estimate" className={CTA + " w-full text-center sm:w-auto"}>
-            Get a free estimate
-          </a>
-          <a href="/estimate" className={OUTLINE + " w-full text-center sm:w-auto"}>
-            Measure it yourself
-          </a>
+      <section className="mx-auto grid max-w-6xl gap-9 px-6 pb-12 pt-9 sm:pt-14 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-14">
+        <div>
+          <p className={MONO + " text-xs uppercase tracking-widest text-[var(--clay)]"}>
+            Preston Hollow · Dallas
+          </p>
+          <h1 className="mt-4 text-[2.6rem] font-extrabold leading-[1.02] sm:text-6xl sm:leading-[0.97]">
+            Rock and mulch,
+            <br />
+            <span className="text-[var(--clay)]">delivered and spread.</span>
+          </h1>
+          <p className="mt-5 max-w-md text-lg text-[var(--ink-soft)]">{rockRange(settings.minimum_job)}</p>
+          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+            <TextUs className={OUTLINE}>Text us photos</TextUs>
+            <a href="/estimate" className="font-medium text-[var(--clay)] underline underline-offset-4">
+              or measure it yourself
+            </a>
+          </div>
         </div>
-        <p className="mt-4 text-[var(--ink-soft)]">
-          <a href="tel:214-708-7503" className="font-medium text-[var(--clay)] underline underline-offset-4">
-            or call 214-708-7503
-          </a>
-        </p>
+
+        <div id="quote" className="rounded-2xl border border-[var(--line)] p-5 shadow-sm sm:p-7">
+          <h2 className="text-2xl font-extrabold">Get a free price.</h2>
+          <p className="mb-5 mt-1 text-[var(--ink-soft)]">We&apos;ll text you back. Nothing is booked.</p>
+          <RequestEstimateForm quick summary={null} record={BLANK} />
+        </div>
       </section>
 
       <DumpReel />
@@ -143,13 +150,15 @@ export default async function Home() {
 
       <ServiceArea />
 
+      <SpringReminder />
+
       <section className="bg-[var(--clay)] text-white">
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-6 py-16 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-3xl font-extrabold">Ready for fresh beds?</h2>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
-            <a href="/request-estimate" className="inline-block rounded-full bg-white px-7 py-4 text-center text-lg font-medium text-[var(--clay)] hover:bg-white/90">
+            <a href="#quote" className="inline-block rounded-full bg-white px-7 py-4 text-center text-lg font-medium text-[var(--clay)] hover:bg-white/90">
               Get a free estimate
             </a>
             <a href="/estimate" className="text-center font-medium text-white underline underline-offset-4">

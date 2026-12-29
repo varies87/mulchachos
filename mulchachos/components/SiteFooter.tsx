@@ -1,6 +1,6 @@
 import { PHONE } from "./SiteHeader";
 import { getPricingSettings } from "@/lib/materials";
-import { neighborhoodFor } from "@/lib/content";
+import { CITY_LIST, neighborhoodFor } from "@/lib/content";
 
 const MONO = "font-[family-name:var(--font-mono)]";
 
@@ -40,8 +40,7 @@ export default async function SiteFooter() {
               Service area
             </p>
             <p className="mt-3 max-w-sm text-sm text-[var(--ink-soft)]">
-              Dallas and the cities around it: Irving, Carrollton,
-              Richardson, Plano, Grand Prairie, and more.
+              {CITY_LIST}.
             </p>
           </div>
 

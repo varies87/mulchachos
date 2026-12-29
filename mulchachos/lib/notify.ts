@@ -12,6 +12,7 @@ import { BILLING } from "./pricing";
 // to the database, so a customer never sees an error because of a mail hiccup.
 
 interface Send {
+  /** One address, or several separated by commas. */
   to: string;
   subject: string;
   html: string;
@@ -37,7 +38,7 @@ async function sendResend({ to, subject, html, replyTo }: Send): Promise<void> {
       },
       body: JSON.stringify({
         from,
-        to: [to],
+        to: to.split(",").map((v) => v.trim()).filter(Boolean),
         subject,
         html,
         ...(replyTo ? { reply_to: replyTo } : {}),
@@ -57,7 +58,7 @@ interface Notice {
   replyTo?: string;
 }
 
-/** Email you (the owner) at NOTIFY_EMAIL. */
+/** Email you (the owner) at NOTIFY_EMAIL. Add a second address there, after a comma, for whoever covers while you're away. */
 export async function notifyOwner({ subject, html, replyTo }: Notice): Promise<void> {
   const to = process.env.NOTIFY_EMAIL;
   if (!to) {
@@ -108,7 +109,7 @@ export async function confirmToCustomer(opts: {
     to: opts.to,
     subject: "We got your request — Preston Hollow Mulchachos",
     html,
-    replyTo: owner || undefined,
+    replyTo: owner?.split(",")[0].trim() || undefined,
   });
 }
 
@@ -171,7 +172,7 @@ export async function sendFromHarrison(opts: {
         text: opts.text,
         ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
         ...(replyTo ? { reply_to: replyTo } : {}),
-        ...(bcc ? { bcc: [bcc] } : {}),
+        ...(bcc ? { bcc: [bcc.split(",")[0].trim()] } : {}),
       }),
     });
     if (!res.ok) return { ok: false, error: `Resend said ${res.status}: ${(await res.text()).slice(0, 200)}` };

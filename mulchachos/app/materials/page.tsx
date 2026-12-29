@@ -1,10 +1,10 @@
-import { BILLING, unitPrice } from "@/lib/pricing";
+import { BILLING, rockRange, unitPrice } from "@/lib/pricing";
 import type { Metadata } from "next";
 import Image from "next/image";
 import SiteHeader from "@/components/SiteHeader";
 import WeedFabric from "@/components/WeedFabric";
 import SiteFooter from "@/components/SiteFooter";
-import { getActiveMaterials } from "@/lib/materials";
+import { getActiveMaterials, getPricingSettings } from "@/lib/materials";
 
 // Cached and refreshed every 5 minutes; admin saves refresh it immediately.
 export const revalidate = 300;
@@ -25,7 +25,7 @@ const BTN =
   "hover:bg-[var(--clay)] hover:text-white";
 
 export default async function MaterialsPage() {
-  const materials = await getActiveMaterials();
+  const [materials, settings] = await Promise.all([getActiveMaterials(), getPricingSettings()]);
 
   const mulch = materials.filter((m) => m.category === "mulch");
   const rock = materials.filter((m) => m.category !== "mulch");
@@ -44,8 +44,8 @@ export default async function MaterialsPage() {
         </p>
       </section>
 
+      <Group title="Rock and granite" items={rock} note={rockRange(settings.minimum_job)} />
       <Group title="Mulch" items={mulch} />
-      <Group title="Rock and granite" items={rock} />
 
       <WeedFabric />
 
@@ -56,7 +56,7 @@ export default async function MaterialsPage() {
 
 type Item = Awaited<ReturnType<typeof getActiveMaterials>>[number];
 
-function Group({ title, items }: { title: string; items: Item[] }) {
+function Group({ title, items, note }: { title: string; items: Item[]; note?: string }) {
   if (items.length === 0) return null;
 
   return (
@@ -64,6 +64,7 @@ function Group({ title, items }: { title: string; items: Item[] }) {
       <h2 className={ MONO + " text-xs uppercase tracking-widest text-[var(--muted)]" }>
         {title}
       </h2>
+      {note && <p className="mt-2 font-medium">{note}</p>}
 
       <div className="mt-6 grid gap-10 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((m) => (

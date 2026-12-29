@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { DiscountTier, FabricTier, Material, PricingSettings } from "@/lib/materials";
 import WeedFabric from "./WeedFabric";
-import { BAGS_PER_YARD, FABRIC_PRICE_NOTE, ROCK_PRICE_NOTE, amountLabel, bagPrice, billingNote, buildQuote, money, showsPrice } from "@/lib/pricing";
+import { BAGS_PER_YARD, FABRIC_PRICE_NOTE, ROCK_PRICE_NOTE, rockRange, amountLabel, bagPrice, billingNote, buildQuote, money, showsPrice } from "@/lib/pricing";
 import { PHONE } from "./SiteHeader";
 import { encodeQuote } from "@/lib/quote-link";
 
@@ -215,7 +215,7 @@ export default function Estimator({
             {ready && priced ? (
               <Quote quote={quote} material={material} perYard={perYard} settings={settings} href={quoteHref} />
             ) : ready ? (
-              <QuantityOnly quote={quote} material={material} href={quoteHref} />
+              <QuantityOnly quote={quote} material={material} range={rockRange(settings.minimum_job)} href={quoteHref} />
             ) : (
               <p className="text-[var(--ink-soft)]">
                 Enter a bed size.
@@ -472,10 +472,12 @@ function Quote({
 function QuantityOnly({
   quote,
   material,
+  range,
   href,
 }: {
   quote: ReturnType<typeof buildQuote>;
   material: Material;
+  range: string;
   href: string;
 }) {
   const cap = " text-xs uppercase tracking-widest text-[var(--muted)]";
@@ -525,6 +527,7 @@ function QuantityOnly({
           {ROCK_PRICE_NOTE}
         </span>
       </div>
+      <p className="mt-3 text-sm font-medium">{range}</p>
 
       <p className={NOTE}>
         {billingNote(material.category)}

@@ -100,6 +100,9 @@ export const SERVICE_CITIES: string[] = [
   "Plano",
 ];
 
+/** "Dallas, University Park, ... and Plano", so every page names the same places. */
+export const CITY_LIST = SERVICE_CITIES.slice(0, -1).join(", ") + ", and " + SERVICE_CITIES.at(-1);
+
 /**
  * The neighborhoods behind the service ZIPs, for landing-page and footer copy.
  * A ZIP with no entry falls back to plain "North Dallas".
@@ -118,6 +121,9 @@ export const ZIP_NEIGHBORHOODS: Record<string, string> = {
   "75244": "Valley View",
   "75214": "Lakewood",
   "75218": "White Rock",
+  "75238": "Lake Highlands",
+  "75252": "Far North Dallas",
+  "75287": "Far North Dallas",
 };
 
 export function neighborhoodFor(zip: string): string {

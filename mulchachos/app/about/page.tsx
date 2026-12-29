@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import SiteHeader, { PHONE } from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
+import { CITY_LIST } from "@/lib/content";
 
 // Cached and refreshed every 5 minutes; admin saves refresh it immediately.
 export const revalidate = 300;
@@ -79,9 +80,7 @@ export default function AboutPage() {
             Where we work
           </h2>
           <p className="mt-3 text-[var(--ink-soft)]">
-            We run out of Northwest Dallas and work across Dallas and
-            the cities around it, from University Park and Highland
-            Park to Irving, Carrollton, Plano, and Grand Prairie.
+            We run out of Northwest Dallas and work in {CITY_LIST}.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-4">

@@ -37,7 +37,6 @@ export async function submitEstimateRequest(formData: FormData) {
   if (!phone) return { error: "Add a phone number so we can reach you." };
   // Email is optional; phone is how we reach people. Check it only if given.
   if (email && !looksLikeEmail(email)) return { error: "That email does not look right." };
-  if (!address) return { error: "Add the job address so we know where we are headed." };
 
   let photoPaths: string[] = [];
   try {
@@ -294,7 +293,8 @@ function ownerEmail(r: {
   rows += `<tr><td style="padding:6px 16px 6px 0;color:#8A7878;">Phone</td><td style="padding:6px 0;"><a href="tel:${esc(tel)}" style="color:#B7655D;">${esc(r.phone)}</a></td></tr>`;
   rows += row("Name", r.name);
   rows += row("Email", r.email || null);
-  rows += `<tr><td style="padding:6px 16px 6px 0;color:#8A7878;vertical-align:top;">Address</td><td style="padding:6px 0;"><a href="${esc(mapUrl)}" style="color:#B7655D;">${esc(r.address)}${r.zip ? ` ${esc(r.zip)}` : ""}</a></td></tr>`;
+  if (!r.address) rows += row("Address", "Not given. Ask when you text them.");
+  else rows += `<tr><td style="padding:6px 16px 6px 0;color:#8A7878;vertical-align:top;">Address</td><td style="padding:6px 0;"><a href="${esc(mapUrl)}" style="color:#B7655D;">${esc(r.address)}${r.zip ? ` ${esc(r.zip)}` : ""}</a></td></tr>`;
   rows += row("Timing", r.preferredTime || null);
   if (r.siteVisit) rows += row("On-site estimate", "Yes: they want someone to come measure (free). Text them to set a time.");
   rows += row("Photos", r.photoCount ? `${r.photoCount} attached (view in admin)` : "None");

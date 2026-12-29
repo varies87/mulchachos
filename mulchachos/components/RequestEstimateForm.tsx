@@ -2,17 +2,11 @@
 import { ROCK_PRICE_NOTE, amountLabel, billingNote } from "@/lib/pricing";
 
 import { useRef, useState, useTransition } from "react";
-import { supabaseBrowser } from "@/lib/supabase-browser";
 import { submitEstimateRequest } from "@/app/request-estimate/actions";
 import { money } from "@/lib/pricing";
 import { PHONE } from "./SiteHeader";
 import { track } from "@/lib/pixel";
-
-// Opens the phone's texting app to our number with a starter message.
-// "?&body=" works on both iPhone and Android.
-const SMS_LINK =
-  "sms:+12147087503?&body=" +
-  encodeURIComponent("Hi! Here are photos of my beds for an estimate. My address is ");
+import TextUs from "./TextUs";
 
 const FIELD =
   "w-full rounded-lg border border-[var(--line)] px-3 py-2.5 " +
@@ -62,11 +56,14 @@ export default function RequestEstimateForm({
   summary,
   record,
   defaultVisit = false,
+  quick = false,
 }: {
   summary: Summary | null;
   record: Record;
   /** Preselect "come measure" (arriving from a free on-site estimate link). */
   defaultVisit?: boolean;
+  /** Home page version: phone and photos first, the rest tucked away. */
+  quick?: boolean;
 }) {
   // A free on-site estimate: a Mulchacho comes out and measures instead of
   // (or to double-check) the customer's own numbers.
@@ -87,6 +84,8 @@ export default function RequestEstimateForm({
       setError(`Up to ${MAX_PHOTOS} photos. We used the first ${room}.`);
     }
 
+    // Loaded only when someone adds a photo, so the page itself stays light.
+    const { supabaseBrowser } = await import("@/lib/supabase-browser");
     for (const file of files) {
       if (!file.type.startsWith("image/") || file.size > MAX_BYTES) {
         setError("Photos only, up to 15 MB each.");
@@ -159,8 +158,70 @@ export default function RequestEstimateForm({
     );
   }
 
+  // Uploaded to storage as they are picked, previewed locally.
+  const photoPicker = (
+      <div>
+        <label className={LABEL}>Photos (optional)</label>
+
+        <div className="flex flex-wrap gap-3">
+          {shots.map((s) => (
+            <div key={s.id} className="relative h-24 w-24 overflow-hidden rounded-lg border border-[var(--line)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.preview} alt={s.name} className="h-full w-full object-cover" />
+              {s.state !== "done" && (
+                <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs text-white">
+                  {s.state === "uploading" ? "…" : "failed"}
+                </span>
+              )}
+              <button type="button" onClick={() => removeShot(s.id)} aria-label={`Remove ${s.name}`} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-xs text-white">
+                ×
+              </button>
+            </div>
+          ))}
+
+          {shots.length === 0 ? (
+            // Nothing picked yet: one big, obvious button (opens the camera or photo library on a phone).
+            <button type="button" onClick={() => fileInput.current?.click()} className="flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-[var(--clay)] bg-[var(--paper-warm)] px-4 py-6 text-[var(--clay)] hover:bg-[var(--paper-deep)]">
+              <span className="text-3xl leading-none">+</span>
+              <span className="mt-1 text-lg font-medium">Add photos</span>
+            </button>
+          ) : shots.length < MAX_PHOTOS && (
+            <button type="button" onClick={() => fileInput.current?.click()} className="flex h-24 w-24 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--line-strong)] text-sm text-[var(--muted)] hover:border-[var(--clay)] hover:text-[var(--clay)]">
+              <span className="text-xl leading-none">+</span>
+              <span className="mt-1">Add</span>
+            </button>
+          )}
+        </div>
+
+        <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
+      </div>
+  );
+
+  const extras = (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label className={LABEL} htmlFor="re-name">Name (optional)</label>
+          <input id="re-name" name="name" className={FIELD} autoComplete="name" />
+        </div>
+        <div>
+          <label className={LABEL} htmlFor="re-address">Address (helps us price it)</label>
+          <input id="re-address" name="address" className={FIELD} autoComplete="street-address" placeholder="Street, Dallas" />
+        </div>
+      </div>
+      <div>
+        <label className={LABEL} htmlFor="re-email">Email (optional)</label>
+        <input id="re-email" name="email" type="email" className={FIELD} autoComplete="email" />
+      </div>
+      <div>
+        <label className={LABEL} htmlFor="re-notes">Notes (optional)</label>
+        <textarea id="re-notes" name="notes" rows={2} className={FIELD} />
+      </div>
+    </>
+  );
+
   return (
-    <form action={submit} className="space-y-8">
+    <form action={submit} className={quick ? "space-y-5" : "space-y-8"}>
       {/* Carried-forward estimate, shown back to the customer and sent along. */}
       {summary && (
         <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-warm)] p-5">
@@ -205,94 +266,50 @@ export default function RequestEstimateForm({
       <input type="hidden" name="beds" value={record.beds} />
       <input type="hidden" name="site_visit" value={visit ? "1" : "0"} />
 
-      {!summary && (
-        <a
-          href={SMS_LINK}
-          onClick={() => track("Contact", { method: "sms" })}
-          className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--paper-warm)] px-4 py-3"
-        >
+      {!summary && !quick && (
+        <TextUs className="flex items-center justify-between gap-3 rounded-lg border border-[var(--line)] bg-[var(--paper-warm)] px-4 py-3">
           <span className="font-medium">Prefer to text?</span>
           <span className="shrink-0 rounded-full bg-[var(--clay)] px-4 py-2 text-sm font-medium text-white">
             Text us
           </span>
-        </a>
+        </TextUs>
       )}
 
 
-      {/* Photos. Uploaded to storage as they are picked, previewed locally. */}
-      <div>
-        <label className={LABEL}>Photos (optional)</label>
-
-        <div className="flex flex-wrap gap-3">
-          {shots.map((s) => (
-            <div key={s.id} className="relative h-24 w-24 overflow-hidden rounded-lg border border-[var(--line)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={s.preview} alt={s.name} className="h-full w-full object-cover" />
-              {s.state !== "done" && (
-                <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs text-white">
-                  {s.state === "uploading" ? "…" : "failed"}
-                </span>
-              )}
-              <button type="button" onClick={() => removeShot(s.id)} aria-label={`Remove ${s.name}`} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-xs text-white">
-                ×
-              </button>
-            </div>
-          ))}
-
-          {shots.length === 0 ? (
-            // Nothing picked yet: one big, obvious button (opens the camera or photo library on a phone).
-            <button type="button" onClick={() => fileInput.current?.click()} className="flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-[var(--clay)] bg-[var(--paper-warm)] px-4 py-7 text-[var(--clay)] hover:bg-[var(--paper-deep)]">
-              <span className="text-3xl leading-none">+</span>
-              <span className="mt-1 text-lg font-medium">Add photos</span>
-            </button>
-          ) : shots.length < MAX_PHOTOS && (
-            <button type="button" onClick={() => fileInput.current?.click()} className="flex h-24 w-24 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--line-strong)] text-sm text-[var(--muted)] hover:border-[var(--clay)] hover:text-[var(--clay)]">
-              <span className="text-xl leading-none">+</span>
-              <span className="mt-1">Add</span>
-            </button>
-          )}
-        </div>
-
-        <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
-      </div>
+      {!quick && photoPicker}
 
       <input type="hidden" name="zip" value={record.zip} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className={LABEL} htmlFor="re-phone">Phone</label>
-          <input id="re-phone" name="phone" type="tel" required className={FIELD} autoComplete="tel" placeholder="214-555-0100" />
-        </div>
-        <div>
-          <label className={LABEL} htmlFor="re-address">Address</label>
-          <input id="re-address" name="address" required className={FIELD} autoComplete="street-address" placeholder="Street, Dallas" />
-        </div>
-      </div>
+      {quick ? (
+        <>
+          <div>
+            <label className={LABEL} htmlFor="re-phone">Phone</label>
+            <input id="re-phone" name="phone" type="tel" required className={FIELD} autoComplete="tel" placeholder="214-555-0100" />
+          </div>
+          {photoPicker}
+          <details>
+            <summary className="cursor-pointer text-sm font-medium text-[var(--clay)]">Add your name, address, or notes (optional)</summary>
+            <div className="mt-4 space-y-4">{extras}</div>
+          </details>
+        </>
+      ) : (
+        <>
+          <div>
+            <label className={LABEL} htmlFor="re-phone">Phone</label>
+            <input id="re-phone" name="phone" type="tel" required className={FIELD} autoComplete="tel" placeholder="214-555-0100" />
+          </div>
+          {extras}
+        </>
+      )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className={LABEL} htmlFor="re-name">Name (optional)</label>
-          <input id="re-name" name="name" className={FIELD} autoComplete="name" />
-        </div>
-        <div>
-          <label className={LABEL} htmlFor="re-email">Email (optional)</label>
-          <input id="re-email" name="email" type="email" className={FIELD} autoComplete="email" />
-        </div>
-      </div>
-
-      <div>
-        <label className={LABEL} htmlFor="re-notes">Notes (optional)</label>
-        <textarea id="re-notes" name="notes" rows={2} className={FIELD} />
-      </div>
-
-      <label className="flex items-center gap-3">
+      {!quick && <label className="flex items-center gap-3">
         <input type="checkbox" checked={visit} onChange={(e) => setVisit(e.target.checked)} className="h-5 w-5 accent-[var(--clay)]" />
         <span>Have a Mulchacho out for an estimate</span>
-      </label>
+      </label>}
 
       <div className="flex flex-wrap items-center gap-4">
         <button disabled={pending || uploading} className={BTN}>
-          {pending ? "Sending…" : uploading ? "Photos uploading…" : "Send my request"}
+          {pending ? "Sending…" : uploading ? "Photos uploading…" : quick ? "Get my price" : "Send my request"}
         </button>
         <a href={"tel:" + PHONE} className="text-sm font-medium text-[var(--clay)]">
           or call {PHONE}

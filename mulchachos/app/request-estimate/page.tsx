@@ -102,7 +102,7 @@ export default async function RequestEstimatePage({
           <ol className="mt-6 grid grid-cols-3 gap-3 text-sm sm:text-base">
             {[
               ["1", "Add photos"],
-              ["2", "Your address"],
+              ["2", "Your phone number"],
               ["3", "We call or text a price"],
             ].map(([n, t]) => (
               <li key={n} className="flex items-start gap-2">
