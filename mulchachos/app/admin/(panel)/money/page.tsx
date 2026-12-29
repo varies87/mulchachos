@@ -9,7 +9,7 @@ const MONO = "font-[family-name:var(--font-mono)]";
 const DISPLAY = "font-[family-name:var(--font-display)]";
 const input =
   "w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 text-sm focus:border-[var(--clay)] focus:outline-none";
-const label = "mb-1 block text-xs uppercase tracking-wider text-[var(--muted)]";
+const label = "mb-1 block text-xs font-medium text-[var(--ink-soft)]";
 
 export default async function MoneyPage() {
   const sb = await getSb();

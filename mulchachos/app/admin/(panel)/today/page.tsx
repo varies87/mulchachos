@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
+import Icon from "@/components/admin/icons";
 import { markPaid } from "../../tracker-actions";
 import {
   addDays,
@@ -98,44 +99,20 @@ export default async function TodayPage() {
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
-      <p className={MONO + " text-xs uppercase tracking-widest text-[var(--muted)]"}>
+      <p className="text-sm text-[var(--muted)]">
         {new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
       </p>
-      <h1 className={DISPLAY + " mt-1 text-3xl font-extrabold tracking-tight"}>{greeting}, Harrison</h1>
+      <h1 className={DISPLAY + " text-[2rem] font-extrabold leading-tight tracking-tight"}>{greeting}, Harrison</h1>
 
       {/* What needs you, most pressing first */}
-      <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Tile label="New requests" value={String(requests.length + (msgCount ?? 0))} sub={(msgCount ?? 0) > 0 ? `incl. ${msgCount} ${msgCount === 1 ? "message" : "messages"}` : "waiting on you"} color="var(--clay)" href="/admin/requests" hot={requests.length + (msgCount ?? 0) > 0} />
-        <Tile label="Reach out" value={String(due.length)} sub="due or overdue" color="var(--violet)" href="/admin/followups" hot={due.length > 0} />
-        <Tile label="Unpaid" value={money(unpaidTotal)} sub={`${unpaid.length} ${unpaid.length === 1 ? "job" : "jobs"}`} color="var(--amber)" href="#unpaid" hot={unpaid.length > 0} />
-        <Tile label="Open quotes" value={money(quoteValue)} sub={`${quotes.length} in the last 2 weeks`} color="var(--success)" href="#quotes" />
+      <div className="mt-5 divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)]">
+        <Need icon="requests" label="Requests to answer" value={String(requests.length + (msgCount ?? 0))} href="/admin/requests" on={requests.length + (msgCount ?? 0) > 0} />
+        <Need icon="followups" label="People to check in with" value={String(due.length)} href="/admin/followups" on={due.length > 0} />
+        <Need icon="money" label={unpaid.length ? `Unpaid, ${unpaid.length} ${unpaid.length === 1 ? "job" : "jobs"}` : "Unpaid jobs"} value={unpaid.length ? money(unpaidTotal) : "0"} href="#unpaid" on={unpaid.length > 0} />
+        <Need icon="quotes" label={quotes.length ? `Quotes out, ${quotes.length} in 2 weeks` : "Quotes out"} value={quotes.length ? money(quoteValue) : "0"} href="/admin/quotes" on={quotes.length > 0} />
       </div>
 
       {allClear && <p className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">All clear. Nothing needs you right now.</p>}
-
-      {requests.length > 0 && (
-        <Block title="New requests" sub="Newest first." href="/admin/requests" cta="Open requests">
-          <ul className="space-y-2">
-            {requests.slice(0, 5).map((r) => (
-              <li key={r.id}>
-                <Link href="/admin/requests" className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3 hover:border-[var(--clay)]">
-                  <div className="min-w-0">
-                    <p className="font-medium">{r.name}</p>
-                    <p className="truncate text-sm text-[var(--muted)]">
-                      {[r.material_name, r.site_visit ? "wants an on-site estimate" : null, r.address].filter(Boolean).join(" · ") || "No details"}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    {r.estimated_total ? <p className={MONO + " tnum text-sm"}>{money(r.estimated_total)}</p> : null}
-                    <p className="text-xs text-[var(--muted)]">{ago(r.created_at)}</p>
-                  </div>
-                </Link>
-              </li>
-            ))}
-            {requests.length > 5 && <li className="text-sm text-[var(--muted)]">and {requests.length - 5} more</li>}
-          </ul>
-        </Block>
-      )}
 
       <Block title="Today and tomorrow" href="/admin/schedule" cta="Full schedule">
         {agenda.length === 0 ? (
@@ -164,6 +141,30 @@ export default async function TodayPage() {
           </p>
         )}
       </Block>
+
+      {requests.length > 0 && (
+        <Block title="New requests" sub="Newest first." href="/admin/requests" cta="Open requests">
+          <ul className="space-y-2">
+            {requests.slice(0, 5).map((r) => (
+              <li key={r.id}>
+                <Link href="/admin/requests" className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3 hover:border-[var(--clay)]">
+                  <div className="min-w-0">
+                    <p className="font-medium">{r.name}</p>
+                    <p className="truncate text-sm text-[var(--muted)]">
+                      {[r.material_name, r.site_visit ? "wants an on-site estimate" : null, r.address].filter(Boolean).join(" · ") || "No details"}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    {r.estimated_total ? <p className={MONO + " tnum text-sm"}>{money(r.estimated_total)}</p> : null}
+                    <p className="text-xs text-[var(--muted)]">{ago(r.created_at)}</p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+            {requests.length > 5 && <li className="text-sm text-[var(--muted)]">and {requests.length - 5} more</li>}
+          </ul>
+        </Block>
+      )}
 
       {due.length > 0 && (
         <Block title="Reach out" sub="Most overdue first." href="/admin/followups" cta="All follow-ups">
@@ -198,7 +199,7 @@ export default async function TodayPage() {
                     <option value="">How?</option>
                     {["Venmo", "Zelle", "Check", "Cash", "Card", "Other"].map((m) => <option key={m}>{m}</option>)}
                   </select>
-                  <button className="rounded-lg bg-[var(--success)] px-3 py-2 text-sm font-semibold text-[#0b1a14]">Paid</button>
+                  <button className="rounded-lg bg-[var(--success)] px-3 py-2 text-sm font-semibold text-[var(--on-success)]">Paid</button>
                 </form>
               </li>
             ))}
@@ -232,7 +233,7 @@ export default async function TodayPage() {
           <Stat label="Tax set-aside" value={money(setAside)} sub={`${Math.round(TAX_SET_ASIDE * 100)}% of profit${guessed.length ? `, ${Math.round(ASSUMED_MARGIN * 100)}% margin assumed on ${guessed.length}` : ""}`} />
         </div>
         <div className="mt-3 rounded-xl border border-[var(--line)] p-4">
-          <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">Revenue by week</p>
+          <p className="text-xs text-[var(--muted)]">Revenue by week</p>
           <svg viewBox="0 0 320 90" className="mt-3 w-full" role="img" aria-label="Revenue for each of the last 8 weeks">
             {weeks.map((w, i) => {
               const h = Math.max(2, (w.total / maxWeek) * 62);
@@ -252,12 +253,12 @@ export default async function TodayPage() {
   );
 }
 
-function Tile({ label, value, sub, color, href, hot }: { label: string; value: string; sub: string; color: string; href: string; hot?: boolean }) {
+function Need({ icon, label, value, href, on }: { icon: string; label: string; value: string; href: string; on: boolean }) {
   return (
-    <Link href={href} className="block rounded-xl border border-[var(--line)] bg-[var(--paper-warm)] p-4 transition-colors hover:border-[var(--line-strong)]" style={{ borderTop: `3px solid ${hot ? color : "var(--line)"}` }}>
-      <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">{label}</p>
-      <p className={"tnum mt-1 text-2xl font-extrabold " + MONO} style={hot ? { color } : undefined}>{value}</p>
-      <p className="mt-0.5 text-xs text-[var(--muted)]">{sub}</p>
+    <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-[var(--paper-deep)]">
+      <span className={on ? "text-[var(--clay)]" : "text-[var(--muted)]"}><Icon name={icon} /></span>
+      <span className={"flex-1 " + (on ? "font-medium" : "text-[var(--muted)]")}>{label}</span>
+      <span className={"tnum text-lg " + (on ? "font-bold" : "text-[var(--muted)]")}>{value}</span>
     </Link>
   );
 }
@@ -265,7 +266,7 @@ function Tile({ label, value, sub, color, href, hot }: { label: string; value: s
 function Stat({ label, value, sub, href }: { label: string; value: string; sub?: string; href?: string }) {
   const inner = (
     <div className="h-full rounded-xl border border-[var(--line)] p-4">
-      <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">{label}</p>
+      <p className="text-xs text-[var(--muted)]">{label}</p>
       <p className={"tnum mt-1 text-xl font-extrabold " + MONO}>{value}</p>
       {sub && <p className="mt-0.5 text-xs text-[var(--muted)]">{sub}</p>}
     </div>

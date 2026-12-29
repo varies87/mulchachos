@@ -52,7 +52,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="admin-shell min-h-screen">
       <AdminNav counts={counts} signOut={signOut} />
-      <div className="pb-24 md:pb-10 md:pl-60">{children}</div>
+      <div className="pb-32 pt-[env(safe-area-inset-top)] md:pb-10 md:pl-60">{children}</div>
     </div>
   );
 }

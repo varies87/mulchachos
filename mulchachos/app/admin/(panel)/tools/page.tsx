@@ -4,7 +4,7 @@ import { useState } from "react";
 
 const input =
   "w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 text-sm focus:border-[var(--clay)] focus:outline-none";
-const label = "mb-1 block text-xs uppercase tracking-wider text-[var(--muted)]";
+const label = "mb-1 block text-xs font-medium text-[var(--ink-soft)]";
 const MONO = "font-[family-name:var(--font-mono)]";
 
 export default function ToolsPage() {

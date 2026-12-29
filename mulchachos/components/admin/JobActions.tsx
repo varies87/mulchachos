@@ -16,7 +16,7 @@ export default function JobActions({ job }: { job: Job }) {
   return (
     <div className="mt-3 flex flex-wrap items-start gap-2">
       {job.status === "Quoted" && (
-        <form action={acceptQuote}>{ids}<button className={BTN + "bg-[var(--success)] text-[#0b1a14]"}>They said yes</button></form>
+        <form action={acceptQuote}>{ids}<button className={BTN + "bg-[var(--success)] text-[var(--on-success)]"}>They said yes</button></form>
       )}
       <details>
         <summary className={BTN + "cursor-pointer list-none border border-[var(--line-strong)]"}>Job&apos;s done</summary>

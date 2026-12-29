@@ -18,31 +18,66 @@
   --success-bg: #E8F0E5;
 }
 
-/* Admin only: a dark dashboard skin. Every admin page reads these variables. */
+/* Admin only. Two looks share one set of names, so pages never mention a color:
+   "light" matches the website, "dark" is the same palette after sundown. */
 .admin-shell {
-  --paper: #121626;
-  --paper-warm: #1a1f33;
-  --paper-deep: #242a44;
-  --ink: #eceffa;
-  --ink-soft: #bcc3dc;
-  --muted: #8a92b2;
-  --clay: #5b8cff;
-  --clay-deep: #8fb0ff;
-  --rose: #3a4268;
-  --line: #2a3150;
-  --line-strong: #3a4268;
-  --success: #3ddc97;
-  --success-bg: #153a2f;
-  --danger: #ff6b7a;
-  --amber: #ffc24b;
-  --violet: #a78bfa;
+  --paper: #F8F4F1;
+  --paper-warm: #FFFFFF;
+  --paper-deep: #F2E8E4;
+  --ink: #2E2425;
+  --ink-soft: #5C4C4D;
+  --muted: #756364;
+  --clay: #A4524A;
+  --clay-deep: #87403A;
+  --on-clay: #FFFFFF;
+  --rose: #D9BFBA;
+  --line: #EADFDA;
+  --line-strong: #D6C5BF;
+  --success: #37713F;
+  --on-success: #FFFFFF;
+  --success-bg: #E6F0E4;
+  --danger: #B0352C;
+  --amber: #8F5B00;
+  --amber-bg: #FBEFD6;
+  --violet: #A4524A;
+  --bar: #FFFFFF;
+  --lift: 0 1px 2px rgb(69 55 56 / 0.05), 0 6px 18px rgb(69 55 56 / 0.05);
+  --font-mono: var(--font-body); /* one typeface; digits still line up */
+  font-variant-numeric: tabular-nums;
   background: var(--paper);
   color: var(--ink);
+  color-scheme: light;
+}
+.admin-shell[data-look="dark"] {
+  --paper: #191516;
+  --paper-warm: #241E1F;
+  --paper-deep: #362C2D;
+  --ink: #F5EDEA;
+  --ink-soft: #D3C6C3;
+  --muted: #A89896;
+  --clay: #E39A8F;
+  --clay-deep: #F0B8AF;
+  --on-clay: #2A1512;
+  --rose: #5A4644;
+  --line: #372E2F;
+  --line-strong: #524546;
+  --success: #8CCB92;
+  --on-success: #12240F;
+  --success-bg: #22351F;
+  --danger: #FF8E82;
+  --amber: #F0BE68;
+  --amber-bg: #3C2F18;
+  --violet: #E39A8F;
+  --bar: #201A1B;
+  --lift: none;
   color-scheme: dark;
 }
-.admin-shell .rounded-xl.border:not(.border-dashed) { background: var(--paper-warm); }
+.admin-shell .rounded-xl.border:not(.border-dashed, [class~="bg-[var(--clay)]"]) { background: var(--paper-warm); box-shadow: var(--lift); }
+.admin-shell .text-white:is(button, a, summary),
+.admin-shell .text-white[class~="bg-[var(--clay)]"] { color: var(--on-clay); }
 .admin-shell input, .admin-shell select, .admin-shell textarea { color: var(--ink); }
 .admin-shell input::placeholder, .admin-shell textarea::placeholder { color: var(--muted); }
+.admin-shell :is(button, summary, a) { touch-action: manipulation; }
 
 html {
   scroll-behavior: smooth;

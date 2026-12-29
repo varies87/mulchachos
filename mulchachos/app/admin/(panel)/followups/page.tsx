@@ -78,7 +78,7 @@ export default async function FollowUpsPage() {
 function Tile({ label, value, sub, hot }: { label: string; value: string; sub?: string; hot?: boolean }) {
   return (
     <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-warm)] p-3">
-      <p className="text-[10px] uppercase tracking-wider text-[var(--muted)]">{label}</p>
+      <p className="text-xs text-[var(--muted)]">{label}</p>
       <p className={"tnum mt-1 text-2xl font-extrabold " + MONO + (hot ? " text-[var(--clay)]" : "")}>{value}</p>
       {sub && <p className={MONO + " text-xs text-[var(--muted)]"}>{sub}</p>}
     </div>

@@ -38,7 +38,7 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
   return (
     <>
       <button aria-label="Close" onClick={onClose} className="fixed inset-0 z-[60] bg-black/70" />
-      <div className="fixed inset-x-0 bottom-0 z-[70] mx-auto max-h-[85vh] max-w-xl overflow-y-auto rounded-t-2xl border border-[var(--line)] bg-[#0e1120] p-5 shadow-2xl md:bottom-6 md:rounded-2xl">
+      <div className="fixed inset-x-0 bottom-0 z-[70] mx-auto max-h-[85vh] max-w-xl overflow-y-auto rounded-t-2xl border border-[var(--line)] bg-[var(--bar)] p-5 shadow-2xl md:bottom-6 md:rounded-2xl">
         <div className="flex items-center justify-between">
           <h2 className="font-[family-name:var(--font-display)] text-lg font-extrabold">Quick update</h2>
           <button onClick={onClose} className="text-sm text-[var(--muted)]">Close</button>

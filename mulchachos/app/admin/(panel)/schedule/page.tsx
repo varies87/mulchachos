@@ -85,7 +85,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
               <span className={MONO + " mt-0.5 text-lg font-semibold"}>{dayNum(d)}</span>
               <span className="mt-1 flex h-2 items-center gap-1">
                 {est > 0 && <i className="inline-block h-2 w-2 rounded-full bg-[var(--amber)]" />}
-                {job > 0 && <i className={"inline-block h-2 w-2 rounded-full " + (on ? "bg-white" : "bg-[var(--clay)]")} />}
+                {job > 0 && <i className={"inline-block h-2 w-2 rounded-full " + (on ? "bg-[var(--on-clay)]" : "bg-[var(--clay)]")} />}
               </span>
             </Link>
           );
@@ -93,7 +93,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       </div>
 
       <details className="mt-5 rounded-xl border border-[var(--line)] p-4">
-        <summary className="cursor-pointer font-medium text-[var(--clay)]">+ Add to the schedule</summary>
+        <summary className="cursor-pointer list-none font-medium text-[var(--clay)] [&::-webkit-details-marker]:hidden">+ Add to the schedule</summary>
         <AddForm customers={customerList} date={selected} />
       </details>
 
@@ -172,7 +172,7 @@ function Appt({ x, cu }: { x: Job; cu?: Customer }) {
     <li className={"rounded-xl border border-l-4 p-4 " + (isEst ? "border-[var(--line)] border-l-[var(--amber)]" : "border-[var(--line)] border-l-[var(--clay)]")}>
       <div className="flex items-baseline justify-between gap-3">
         <p className={MONO + " text-lg font-semibold"}>{timeLabel(x.scheduled_at as string)}</p>
-        <span className={"rounded-full px-2.5 py-1 text-xs " + (isEst ? "bg-[#3d3216] text-[var(--amber)]" : "bg-[var(--paper-deep)] text-[var(--clay-deep)]")}>
+        <span className={"rounded-full px-2.5 py-1 text-xs " + (isEst ? "bg-[var(--amber-bg)] text-[var(--amber)]" : "bg-[var(--paper-deep)] text-[var(--clay-deep)]")}>
           {isEst ? "Estimate" : "Job"}
         </span>
       </div>
