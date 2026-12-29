@@ -35,7 +35,7 @@ function active(path: string, href: string) {
 function Badge({ n, hot }: { n: number; hot?: boolean }) {
   if (n <= 0) return null;
   return (
-    <span className={"ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold " + (hot ? "bg-[var(--clay)] text-[var(--on-clay)]" : "bg-[var(--paper-deep)] text-[var(--ink-soft)]")}>
+    <span className={"ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold " + (hot ? "bg-[var(--amber)] text-[var(--on-clay)]" : "bg-[var(--paper-deep)] text-[var(--ink-soft)]")}>
       {n}
     </span>
   );
@@ -141,7 +141,7 @@ export default function AdminNav({ counts, signOut }: { counts: NavCounts; signO
       <Link href={href} aria-current={on ? "page" : undefined} className={"relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] " + (on ? "font-semibold text-[var(--clay)]" : "text-[var(--muted)]")}>
         <Icon name={it.icon} className="h-6 w-6" />
         {it.label}
-        {n > 0 && <span className="absolute left-1/2 top-1.5 ml-1.5 min-w-4 rounded-full bg-[var(--clay)] px-1 text-center text-[10px] font-semibold leading-4 text-[var(--on-clay)]">{n}</span>}
+        {n > 0 && <span className="absolute left-1/2 top-1.5 ml-1.5 min-w-4 rounded-full bg-[var(--amber)] px-1 text-center text-[10px] font-semibold leading-4 text-[var(--on-clay)]">{n}</span>}
       </Link>
     );
   };
@@ -216,7 +216,7 @@ export default function AdminNav({ counts, signOut }: { counts: NavCounts; signO
           {phase !== "idle" ? <circle cx="12" cy="12" r="5" fill="currentColor" stroke="none" /> : open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
         </svg>
         {phase === "idle" && !open && attention > 0 && (
-          <span className="absolute -right-1 -top-1 rounded-full border-2 border-[var(--bar)] bg-[var(--ink)] px-1.5 text-[11px] font-semibold text-[var(--paper)]">{attention}</span>
+          <span className="absolute -right-1 -top-1 rounded-full border-2 border-[var(--bar)] bg-[var(--amber)] px-1.5 text-[11px] font-semibold text-[var(--on-clay)]">{attention}</span>
         )}
       </button>
       <QuickUpdate open={quick.open} initial={quick.text} heard={quick.heard} onClose={() => setQuick((q) => ({ ...q, open: false }))} />

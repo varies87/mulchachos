@@ -111,7 +111,7 @@ function Card({ f }: { f: FollowUp }) {
     <li
       className={
         "rounded-xl border bg-[var(--paper)] p-4 shadow-[0_1px_0_var(--line)] " +
-        (overdue ? "border-l-4 border-[var(--line)] border-l-[var(--clay)]" : "border-[var(--line)] border-l-4 border-l-[var(--rose)]")
+        (overdue ? "border-l-4 border-[var(--line)] border-l-[var(--danger)]" : "border-[var(--line)] border-l-4 border-l-[var(--rose)]")
       }
     >
       <div className="flex items-start justify-between gap-3">
@@ -124,7 +124,7 @@ function Card({ f }: { f: FollowUp }) {
         <span
           className={
             "shrink-0 rounded-full px-2.5 py-1 text-xs " +
-            (overdue ? "bg-[var(--clay)] text-white" : "bg-[var(--paper-deep)] text-[var(--clay-deep)]")
+            (overdue ? "bg-[var(--danger)] font-medium text-[var(--on-clay)]" : "bg-[var(--paper-deep)] text-[var(--clay-deep)]")
           }
         >
           {when(f.days)}

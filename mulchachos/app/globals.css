@@ -18,61 +18,42 @@
   --success-bg: #E8F0E5;
 }
 
-/* Admin only. Two looks share one set of names, so pages never mention a color:
-   "light" matches the website, "dark" is the same palette after sundown. */
+/* Admin only: a neutral control panel. The interface itself has no color.
+   Red means late, amber means waiting on you, green means paid or done. */
 .admin-shell {
-  --paper: #F8F4F1;
-  --paper-warm: #FFFFFF;
-  --paper-deep: #F2E8E4;
-  --ink: #2E2425;
-  --ink-soft: #5C4C4D;
-  --muted: #756364;
-  --clay: #A4524A;
-  --clay-deep: #87403A;
-  --on-clay: #FFFFFF;
-  --rose: #D9BFBA;
-  --line: #EADFDA;
-  --line-strong: #D6C5BF;
-  --success: #37713F;
-  --on-success: #FFFFFF;
-  --success-bg: #E6F0E4;
-  --danger: #B0352C;
-  --amber: #8F5B00;
-  --amber-bg: #FBEFD6;
-  --violet: #A4524A;
-  --bar: #FFFFFF;
-  --lift: 0 1px 2px rgb(69 55 56 / 0.05), 0 6px 18px rgb(69 55 56 / 0.05);
-  --font-mono: var(--font-body); /* one typeface; digits still line up */
+  --paper: #0E0F10;
+  --paper-warm: #17191B;
+  --paper-deep: #24272A;
+  --ink: #F3F4F4;
+  --ink-soft: #C5C9CB;
+  --muted: #92989C;
+  --clay: #F3F4F4; /* primary action: white on black */
+  --clay-deep: #F3F4F4;
+  --on-clay: #0E0F10;
+  --rose: #3C4145;
+  --line: #282B2E;
+  --line-strong: #41464A;
+  --success: #4CC38A;
+  --on-success: #06170E;
+  --success-bg: #12291F;
+  --danger: #FF6B61;
+  --amber: #F2B33D;
+  --amber-bg: #30260F;
+  --violet: #F2B33D;
+  --bar: #131516;
+  --font-mono: var(--font-body);
+  --font-display: var(--font-body);
   font-variant-numeric: tabular-nums;
   background: var(--paper);
   color: var(--ink);
-  color-scheme: light;
-}
-.admin-shell[data-look="dark"] {
-  --paper: #191516;
-  --paper-warm: #241E1F;
-  --paper-deep: #362C2D;
-  --ink: #F5EDEA;
-  --ink-soft: #D3C6C3;
-  --muted: #A89896;
-  --clay: #E39A8F;
-  --clay-deep: #F0B8AF;
-  --on-clay: #2A1512;
-  --rose: #5A4644;
-  --line: #372E2F;
-  --line-strong: #524546;
-  --success: #8CCB92;
-  --on-success: #12240F;
-  --success-bg: #22351F;
-  --danger: #FF8E82;
-  --amber: #F0BE68;
-  --amber-bg: #3C2F18;
-  --violet: #E39A8F;
-  --bar: #201A1B;
-  --lift: none;
   color-scheme: dark;
 }
-.admin-shell .rounded-xl.border:not(.border-dashed, [class~="bg-[var(--clay)]"]) { background: var(--paper-warm); box-shadow: var(--lift); }
+.admin-shell h1 { font-size: 1.5rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
+.admin-shell h2 { font-weight: 700; letter-spacing: 0; }
+.admin-shell section > h2, .admin-shell main > h2 { font-size: 1rem; }
+.admin-shell .rounded-xl { border-radius: 8px; }
+.admin-shell .rounded-lg { border-radius: 6px; }
+.admin-shell .rounded-xl.border:not(.border-dashed, [class~="bg-[var(--clay)]"]) { background: var(--paper-warm); }
 .admin-shell .text-white:is(button, a, summary),
 .admin-shell .text-white[class~="bg-[var(--clay)]"] { color: var(--on-clay); }
 .admin-shell input, .admin-shell select, .admin-shell textarea { color: var(--ink); }

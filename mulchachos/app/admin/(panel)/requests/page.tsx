@@ -74,7 +74,7 @@ export default async function RequestsPage() {
   }
 
   const card = (r: EstimateRequest) => (
-          <article key={r.id} className={"rounded-xl border p-5 " + (r.status === "closed" ? "border-[var(--line)] opacity-60" : "border-[var(--clay)]")}>
+          <article key={r.id} className={"rounded-xl border p-5 " + (r.status === "closed" ? "border-[var(--line)] opacity-60" : r.status === "new" ? "border-[var(--line)] border-l-4 border-l-[var(--amber)]" : "border-[var(--line)]")}>
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="text-lg font-semibold">
                 {r.name}
@@ -187,7 +187,7 @@ export default async function RequestsPage() {
           <h2 className="font-[family-name:var(--font-display)] text-lg font-extrabold">Messages</h2>
           <div className="mt-3 space-y-3">
             {messages.map((m) => (
-              <article key={m.id} className="rounded-xl border border-[var(--clay)] p-5">
+              <article key={m.id} className="rounded-xl border border-l-4 border-[var(--line)] border-l-[var(--amber)] p-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <h3 className="font-semibold">{m.name}</h3>
                   <span className={MONO + " text-xs text-[var(--muted)]"}>{dallasTime(m.created_at)}</span>
@@ -204,7 +204,7 @@ export default async function RequestsPage() {
 
       <div className="mt-6 space-y-4">
         {rows.length === 0 && (
-          <p className="rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">No open requests.</p>
+          <p className="rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">No open requests</p>
         )}
 
         {rows.map(card)}

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
-import Icon from "@/components/admin/icons";
 import { markPaid } from "../../tracker-actions";
 import {
   addDays,
@@ -93,26 +92,29 @@ export default async function TodayPage() {
   });
   const maxWeek = Math.max(1, ...weeks.map((w) => w.total));
 
-  const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Chicago" }));
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const monthName = new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
+  const yearDone = jobs.filter((x) => x.status === "Completed" && x.job_date?.startsWith(today.slice(0, 4)));
+  const yearRevenue = yearDone.reduce((s, x) => s + (x.price ?? 0), 0);
   const allClear = requests.length + (msgCount ?? 0) + due.length + unpaid.length + agenda.length === 0;
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
-      <p className="text-sm text-[var(--muted)]">
-        {new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}
-      </p>
-      <h1 className={DISPLAY + " text-[2rem] font-extrabold leading-tight tracking-tight"}>{greeting}, Harrison</h1>
+      <h1>{new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</h1>
 
-      {/* What needs you, most pressing first */}
-      <div className="mt-5 divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)]">
-        <Need icon="requests" label="Requests to answer" value={String(requests.length + (msgCount ?? 0))} href="/admin/requests" on={requests.length + (msgCount ?? 0) > 0} />
-        <Need icon="followups" label="People to check in with" value={String(due.length)} href="/admin/followups" on={due.length > 0} />
-        <Need icon="money" label={unpaid.length ? `Unpaid, ${unpaid.length} ${unpaid.length === 1 ? "job" : "jobs"}` : "Unpaid jobs"} value={unpaid.length ? money(unpaidTotal) : "0"} href="#unpaid" on={unpaid.length > 0} />
-        <Need icon="quotes" label={quotes.length ? `Quotes out, ${quotes.length} in 2 weeks` : "Quotes out"} value={quotes.length ? money(quoteValue) : "0"} href="/admin/quotes" on={quotes.length > 0} />
+      <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] !bg-[var(--line)]">
+        <Figure label={monthName} value={money(monthRevenue)} sub={`${monthDone.length} ${monthDone.length === 1 ? "job" : "jobs"}`} />
+        <Figure label={today.slice(0, 4)} value={money(yearRevenue)} sub={`${yearDone.length} jobs`} />
+      </dl>
+
+      {/* Lights: red is late or unanswered, amber is waiting, green is clear. */}
+      <div className="mt-3 divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)]">
+        <Need label="Requests to answer" value={String(requests.length + (msgCount ?? 0))} href="/admin/requests" on={requests.length + (msgCount ?? 0) > 0} light="var(--danger)" />
+        <Need label="Check-ins due" value={String(due.length)} href="/admin/followups" on={due.length > 0} light="var(--amber)" />
+        <Need label={unpaid.length ? `Unpaid (${unpaid.length})` : "Unpaid"} value={money(unpaidTotal)} href="#unpaid" on={unpaid.length > 0} light="var(--amber)" />
+        <Need label={quotes.length ? `Quotes out (${quotes.length})` : "Quotes out"} value={money(quoteValue)} href="/admin/quotes" on={quotes.length > 0} light="var(--ink-soft)" />
       </div>
 
-      {allClear && <p className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">All clear. Nothing needs you right now.</p>}
+      {allClear && <p className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">Nothing needs you.</p>}
 
       <Block title="Today and tomorrow" href="/admin/schedule" cta="Full schedule">
         {agenda.length === 0 ? (
@@ -143,7 +145,7 @@ export default async function TodayPage() {
       </Block>
 
       {requests.length > 0 && (
-        <Block title="New requests" sub="Newest first." href="/admin/requests" cta="Open requests">
+        <Block title="New requests" href="/admin/requests" cta="Open requests">
           <ul className="space-y-2">
             {requests.slice(0, 5).map((r) => (
               <li key={r.id}>
@@ -167,7 +169,7 @@ export default async function TodayPage() {
       )}
 
       {due.length > 0 && (
-        <Block title="Reach out" sub="Most overdue first." href="/admin/followups" cta="All follow-ups">
+        <Block title="Check-ins due" href="/admin/followups" cta="All follow-ups">
           <ul className="space-y-2">
             {due.slice(0, 5).map((f) => (
               <li key={f.key} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3">
@@ -208,7 +210,7 @@ export default async function TodayPage() {
       )}
 
       {quotes.length > 0 && (
-        <Block title="Open quotes" sub="Sent in the last 2 weeks, newest first." id="quotes" href="/admin/quotes" cta={parked > 0 ? `All quotes (${parked} saved or older)` : "All quotes"}>
+        <Block title="Open quotes" id="quotes" href="/admin/quotes" cta={parked > 0 ? `All quotes (${parked} saved or older)` : "All quotes"}>
           <ul className="space-y-2">
             {quotes.slice(0, 5).map((x) => (
               <li key={x.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3">
@@ -253,12 +255,22 @@ export default async function TodayPage() {
   );
 }
 
-function Need({ icon, label, value, href, on }: { icon: string; label: string; value: string; href: string; on: boolean }) {
+function Figure({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-[var(--paper-deep)]">
-      <span className={on ? "text-[var(--clay)]" : "text-[var(--muted)]"}><Icon name={icon} /></span>
-      <span className={"flex-1 " + (on ? "font-medium" : "text-[var(--muted)]")}>{label}</span>
-      <span className={"tnum text-lg " + (on ? "font-bold" : "text-[var(--muted)]")}>{value}</span>
+    <div className="bg-[var(--paper-warm)] px-4 py-3">
+      <dt className="text-xs text-[var(--muted)]">{label}</dt>
+      <dd className="mt-0.5 text-2xl font-bold">{value}</dd>
+      <dd className="text-xs text-[var(--muted)]">{sub}</dd>
+    </div>
+  );
+}
+
+function Need({ label, value, href, on, light }: { label: string; value: string; href: string; on: boolean; light: string }) {
+  return (
+    <Link href={href} className="flex min-h-12 items-center gap-3 px-4 py-2.5 hover:bg-[var(--paper-deep)]">
+      <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: on ? light : "var(--success)" }} />
+      <span className={"flex-1 " + (on ? "" : "text-[var(--muted)]")}>{label}</span>
+      <span className={on ? "font-bold" : "text-[var(--muted)]"}>{value}</span>
     </Link>
   );
 }
