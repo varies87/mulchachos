@@ -80,12 +80,6 @@ export function showsPrice(category: string): boolean {
 
 export const ROCK_PRICE_NOTE = "We'll text you a price.";
 
-/** What rock usually costs, so nobody leaves without a number. The floor is the job minimum set in the admin. */
-export function rockRange(minimumJob: number): string {
-  const top = "Most come in under $2,500, delivered and spread.";
-  return minimumJob > 0 ? `Rock jobs start at $${minimumJob.toLocaleString("en-US")}. ${top}` : top.replace("Most", "Most rock jobs");
-}
-
 // Weed fabric is never priced on the site, so its cost can be set per job.
 export const FABRIC_PRICE_NOTE = "Priced with your job. We'll text you that part.";
 

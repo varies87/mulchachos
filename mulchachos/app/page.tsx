@@ -9,8 +9,6 @@ import ServiceArea from "@/components/ServiceArea";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import { getJobPhotos, getTestimonials } from "@/lib/content";
-import { getPricingSettings } from "@/lib/materials";
-import { rockRange } from "@/lib/pricing";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -56,7 +54,7 @@ const STEPS = [
 ]
 
 export default async function Home() {
-  const [photos, testimonials, settings] = await Promise.all([getJobPhotos(), getTestimonials(), getPricingSettings()]);
+  const [photos, testimonials] = await Promise.all([getJobPhotos(), getTestimonials()]);
 
   return (
     <main>
@@ -72,7 +70,7 @@ export default async function Home() {
             <br />
             <span className="text-[var(--clay)]">delivered and spread.</span>
           </h1>
-          <p className="mt-5 max-w-md text-lg text-[var(--ink-soft)]">{rockRange(settings.minimum_job)}</p>
+          <p className="mt-5 max-w-md text-lg text-[var(--ink-soft)]">Send a few photos and we&apos;ll take it from there.</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
             <TextUs className={OUTLINE}>Text us photos</TextUs>
             <a href="/estimate" className="font-medium text-[var(--clay)] underline underline-offset-4">

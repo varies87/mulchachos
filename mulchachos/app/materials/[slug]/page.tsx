@@ -10,7 +10,7 @@ import {
   getMaterialBySlug,
   getPricingSettings,
 } from "@/lib/materials";
-import { amountLabel, rockRange, unitPrice } from "@/lib/pricing";
+import { amountLabel, unitPrice } from "@/lib/pricing";
 
 // Cached and refreshed every 5 minutes; admin saves refresh it immediately.
 export const revalidate = 300;
@@ -126,7 +126,6 @@ export default async function MaterialPage({
                   Delivered and spread. Measure your beds online and we&apos;ll
                   text you a price.
                 </span>
-                <span className="mt-3 block font-medium text-[var(--ink)]">{rockRange(settings.minimum_job)}</span>
               </p>
             )}
 
