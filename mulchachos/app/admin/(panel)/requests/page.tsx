@@ -225,5 +225,5 @@ function replyDraft(r: EstimateRequest): string {
   const about = r.material_name ? ` about ${r.material_name.toLowerCase()}` : "";
   const need = [r.photo_paths?.length ? "" : "a few photos of the area", r.address ? "" : "your address"].filter(Boolean).join(" and ");
   const ask = need ? `Could you send me ${need}? Then I can get you a price.` : "I'm looking at your photos now and will get you a price shortly.";
-  return `${greeting(r.name === "No name given" ? "Unknown" : r.name)} this is Harrison with Preston Hollow Mulchachos. Thanks for reaching out${about}. ${ask}`;
+  return `${greeting(r.name === "No name given" ? "Unknown" : r.name)} this is Harrison with the Mulchachos. Thanks for reaching out${about}. ${ask}`;
 }

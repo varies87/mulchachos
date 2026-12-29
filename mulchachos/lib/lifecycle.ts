@@ -53,7 +53,7 @@ export function relationships(customers: Customer[], jobs: Job[], today = todayD
     } else if (done.length) stage = "quiet";
     else stage = all.length ? "lost" : "new";
 
-    const hello = `${greeting(c.name)} this is Harrison with Preston Hollow Mulchachos.`;
+    const hello = `${greeting(c.name)} this is Harrison with the Mulchachos.`;
     const f = touches.get(c.id);
     let next: Relationship["next"] = null;
     if (stage === "booked" && booked) {

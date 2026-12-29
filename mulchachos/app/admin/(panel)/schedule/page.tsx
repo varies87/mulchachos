@@ -184,7 +184,7 @@ function Appt({ x, cu }: { x: Job; cu?: Customer }) {
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
         {map && <a href={map} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">{cu?.address}</a>}
         {cu?.phone && <a href={`tel:${cu.phone}`} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Call</a>}
-        {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with Preston Hollow Mulchachos. Just confirming ${isEst ? "our estimate visit" : "your job"} for ${dayLabel(wallParts(x.scheduled_at as string).date)} at ${timeLabel(x.scheduled_at as string)}. Does that still work?`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Confirm by text</a>}
+        {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. Just confirming ${isEst ? "our estimate visit" : "your job"} for ${dayLabel(wallParts(x.scheduled_at as string).date)} at ${timeLabel(x.scheduled_at as string)}. Does that still work?`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Confirm by text</a>}
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. We're on our way!`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">On our way</a>}
       </div>
       {!isEst && <JobActions job={x} />}

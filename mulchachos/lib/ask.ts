@@ -97,7 +97,7 @@ export function askPeople(refs: unknown, customers: Customer[], jobs: Job[], tod
   return picked.map((c) => {
     const f = due.find((x) => x.customer.id === c.id);
     const p = [...re.winter, ...re.people].find((x) => x.customer.id === c.id);
-    const body = f ? draftMessage(f) : p ? reorderText(p, null) : `${greeting(c.name)} this is Harrison with Preston Hollow Mulchachos. `;
+    const body = f ? draftMessage(f) : p ? reorderText(p, null) : `${greeting(c.name)} this is Harrison with the Mulchachos. `;
     return { id: c.id, name: c.name, phone: c.phone, sms: smsHref(c.phone, body) };
   });
 }

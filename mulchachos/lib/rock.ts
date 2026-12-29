@@ -40,7 +40,7 @@ export function rockList(customers: Customer[], jobs: Job[], today: string): { a
     const when = daysBetween(last, today) <= 390 ? `last ${new Date(last + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })}` : `back in ${last.slice(0, 4)}`;
     const p: RockPerson = {
       customer: c, score, why, spent, last,
-      text: `${greeting(c.name)} this is Harrison with Preston Hollow Mulchachos. We did your mulch ${when}. Do you have any spots where the mulch washes out or grass won't grow? Rock works well there and stays put. ${near ? "We've done some close to you, and I'd" : "I'd"} be glad to come take a look and give you a free estimate.`,
+      text: `${greeting(c.name)} this is Harrison with the Mulchachos. We did your mulch ${when}. Do you have any spots where the mulch washes out or grass won't grow? Rock works well there and stays put. ${near ? "We've done some close to you, and I'd" : "I'd"} be glad to come take a look and give you a free estimate.`,
     };
     if (c.rock_asked_on && c.rock_asked_on > addDays(today, -365)) { asked.push(p); continue; }
     // Not right after a job, not while something is open or owed, and never past the texting limit.

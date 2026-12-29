@@ -56,7 +56,7 @@ function opener(c: Customer, j: Job, mulch: boolean, bags: number | null, today:
   const month = new Date(last + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
   // Older imported jobs only have a season, so stay vague about anything over a year or so ago.
   const at = daysBetween(last, today) <= 390 ? `last ${month}` : `back in ${last.slice(0, 4)}`;
-  const hello = `${greeting(c.name)} this is Harrison with Preston Hollow Mulchachos.`;
+  const hello = `${greeting(c.name)} this is Harrison with the Mulchachos.`;
   if (!mulch) return `${hello} We did your rock ${at}. How is it holding up? If you need more rock or fresh mulch, ${askNow ? "winter is a good time because we can get to you fast." : `we're booking ${season} now.`}`;
   const did = bags ? `We spread ${bags} bags of mulch for you ${at}.` : `We did your mulch ${at}.`;
   const same = bags ? "the same again" : "a fresh layer";

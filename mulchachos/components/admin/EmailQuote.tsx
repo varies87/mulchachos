@@ -201,7 +201,7 @@ export default function EmailQuote({
               <button
                 onClick={async () => {
                   try {
-                    await navigator.share({ files: [saved.file as File], text: `Hi ${firstName}, here is your quote from Preston Hollow Mulchachos.` });
+                    await navigator.share({ files: [saved.file as File], text: `Hi ${firstName}, this is Harrison with the Mulchachos. Here is your quote.` });
                     if (saved.logId) await markQuoteTexted(saved.logId, customerId);
                   } catch { /* cancelled */ }
                 }}
@@ -211,7 +211,7 @@ export default function EmailQuote({
               </button>
             )}
             <a
-              href={`sms:${phone}${/iPhone|iPad|iPod/.test(typeof navigator !== "undefined" ? navigator.userAgent : "") ? "&" : "?"}body=${encodeURIComponent(`Hi ${firstName}, here is your quote from Preston Hollow Mulchachos: ${saved.url}`)}`}
+              href={`sms:${phone}${/iPhone|iPad|iPod/.test(typeof navigator !== "undefined" ? navigator.userAgent : "") ? "&" : "?"}body=${encodeURIComponent(`Hi ${firstName}, this is Harrison with the Mulchachos. Here is your quote: ${saved.url}`)}`}
               onClick={() => { if (saved.logId) void markQuoteTexted(saved.logId, customerId); }}
               className="rounded-lg border border-[var(--clay)] px-4 py-2.5 text-center text-sm font-medium text-[var(--clay)]"
             >

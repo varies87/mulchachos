@@ -233,7 +233,7 @@ function whatWeDid(job: Job | null): string {
 export function draftMessage(f: FollowUp): string {
   if (f.kind === "quote" && f.job?.text_draft) return f.job.text_draft;
   const did = whatWeDid(f.job);
-  const hello = `${greeting(f.customer.name)} this is Harrison with Preston Hollow Mulchachos.`;
+  const hello = `${greeting(f.customer.name)} this is Harrison with the Mulchachos.`;
   if (f.kind === "quote" && f.job?.remind_on) {
     return `${hello} You asked me about ${did} a while back and said it'd be better later. Is now a good time? I can send a Mulchacho out this week or get you on the schedule.`;
   }
