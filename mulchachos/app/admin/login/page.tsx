@@ -12,6 +12,7 @@ export default function AdminLogin() {
   const [mode, setMode] = useState<"password" | "code">("password");
   const [password, setPassword] = useState("");
   const [signing, setSigning] = useState(false);
+  const [linkOnly, setLinkOnly] = useState(false);
 
   // The sign-in link sends you back here with ?error= if it didn't work.
   useEffect(() => {
@@ -29,6 +30,24 @@ export default function AdminLogin() {
       return;
     }
     setState("sending");
+    // Our own sender emails a code you can type here. If it can't, fall back to
+    // Supabase's built-in email, which only has a link.
+    let sent = false;
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/send-admin-code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+      sent = res.ok;
+    } catch {
+      sent = false;
+    }
+    setLinkOnly(!sent);
+    if (sent) {
+      setState("sent");
+      return;
+    }
     const { error } = await supabaseBrowser().auth.signInWithOtp({
       email,
       options: { emailRedirectTo: `${window.location.origin}/admin/auth/callback` },
@@ -68,7 +87,7 @@ export default function AdminLogin() {
       return;
     }
     setVerifying(true);
-    const { error } = await supabaseBrowser().auth.verifyOtp({ email, token, type: "email" });
+    const { error } = await supabaseBrowser().auth.verifyOtp({ email: email.trim().toLowerCase(), token, type: "email" });
     setVerifying(false);
     if (error) {
       setState("error");
@@ -99,11 +118,16 @@ export default function AdminLogin() {
       ) : state === "sent" || (state === "error" && code !== "") ? (
         <>
           <p className="mt-5 leading-relaxed text-[var(--muted)]">
-            Check {email} for a sign-in code and type it below. It expires in an hour.
+            {linkOnly
+              ? `We couldn't send a code, so ${email} got a sign-in link instead. It opens in your browser. To sign in here, use your password.`
+              : `If ${email} is an admin, a code is on its way. Type it below. You can ask for a new one after a minute.`}
           </p>
           <input type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => e.key === "Enter" && verify()} placeholder="Code from the email" className="mt-6 w-full rounded-sm border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 font-[family-name:var(--font-mono)] text-sm tracking-widest focus:border-[var(--clay)] focus:outline-none" />
           <button onClick={verify} disabled={verifying} className="mt-3 rounded-sm bg-[var(--clay)] px-5 py-3 font-medium text-white disabled:opacity-50">
             {verifying ? "Checking…" : "Sign in"}
+          </button>
+          <button onClick={() => { setMode("password"); setCode(""); setState("idle"); setMessage(""); }} className="mt-5 text-left text-sm text-[var(--muted)] underline underline-offset-4">
+            Use a password instead
           </button>
           {state === "error" && (
             <p className="mt-3 text-sm text-[var(--danger)]">{message}</p>
