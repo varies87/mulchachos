@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 const input =
   "w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 text-sm focus:border-[var(--clay)] focus:outline-none";
 
-export default async function ClientsPage() {
+export default async function ClientsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const { view } = await searchParams;
   const [customers, jobs] = await Promise.all([getCustomers(), getJobs()]);
   const byCustomer = new Map<string, typeof jobs>();
   for (const x of jobs) byCustomer.set(x.customer_id, [...(byCustomer.get(x.customer_id) ?? []), x]);
@@ -42,7 +43,7 @@ export default async function ClientsPage() {
         {customers.length} people. {repeat} of {buyers} buyers came back ({Math.round((repeat / Math.max(1, buyers)) * 100)}%).
       </p>
 
-      <ClientList rows={rows} />
+      <ClientList key={view ?? "all"} rows={rows} startDue={view === "due"} />
 
       <details className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-4">
         <summary className="cursor-pointer text-sm text-[var(--muted)]">Add someone</summary>

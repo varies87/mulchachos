@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { completeFollowUp } from "@/app/admin/tracker-actions";
 import { useDeferredValue, useState } from "react";
 import { STAGES, type Relationship, type StageId } from "@/lib/lifecycle";
 import { money, when } from "@/lib/tracker";
@@ -15,23 +16,29 @@ export interface ClientRow {
 const PAGE = 40;
 const digits = (s: string) => s.replace(/\D/g, "");
 
-export default function ClientList({ rows }: { rows: ClientRow[] }) {
+export default function ClientList({ rows, startDue = false }: { rows: ClientRow[]; startDue?: boolean }) {
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(PAGE);
-  const [stage, setStage] = useState<StageId | null>(null);
+  const [stage, setStage] = useState<StageId | "due" | null>(startDue ? "due" : null);
+  const dueRows = rows.filter((r) => r.next?.mark && (r.next.days ?? 1) <= 0);
   const term = useDeferredValue(q.trim().toLowerCase());
   const num = digits(term);
   const hits = term
     ? rows.filter((r) =>
         [r.name, r.address, r.email].some((v) => v?.toLowerCase().includes(term)) ||
         (num.length >= 3 && digits(r.phone ?? "").includes(num)))
-    : stage ? rows.filter((r) => r.stage === stage) : rows;
+    : stage === "due" ? dueRows : stage ? rows.filter((r) => r.stage === stage) : rows;
   const picked = STAGES.find((x) => x.id === stage);
 
   return (
     <>
+      <button type="button" aria-pressed={stage === "due"} onClick={() => { setStage(stage === "due" ? null : "due"); setQ(""); setShown(PAGE); }} className={"mt-5 flex min-h-14 w-full items-center justify-between rounded-xl px-4 text-left " + (stage === "due" ? "bg-[var(--ink)] text-[var(--paper)]" : "border border-[var(--line)]")}>
+        <span className="flex items-center gap-3"><i className="h-2 w-2 rounded-full" style={{ background: dueRows.length ? "var(--amber)" : "var(--success)" }} />Check-ins due</span>
+        <span className="text-xl font-bold">{dueRows.length}</span>
+      </button>
+
       {/* The lifecycle, in order. A light means someone in that stage is due. */}
-      <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] !bg-[var(--line)] sm:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] !bg-[var(--line)] sm:grid-cols-4">
         {STAGES.map((x) => {
           const list = rows.filter((r) => r.stage === x.id);
           const due = list.some((r) => (r.next?.days ?? 1) <= 0);
@@ -57,7 +64,7 @@ export default function ClientList({ rows }: { rows: ClientRow[] }) {
         className="mt-5 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-3 text-base focus:border-[var(--clay)] focus:outline-none"
       />
       <p className="mt-3 text-sm text-[var(--muted)]">
-        {term ? `${hits.length} found` : picked ? `${picked.name}: ${picked.about.charAt(0).toLowerCase()}${picked.about.slice(1)}` : "Everyone, soonest to reach out to first"}
+        {term ? `${hits.length} found` : stage === "due" ? (dueRows.length ? "Due now. Text them, then tap Done." : "Nobody is due. You're caught up.") : picked ? `${picked.name}: ${picked.about.charAt(0).toLowerCase()}${picked.about.slice(1)}` : "Everyone, soonest to reach out to first"}
       </p>
       <ul className="mt-4 space-y-3">
         {hits.slice(0, shown).map((r) => (
@@ -90,6 +97,15 @@ export default function ClientList({ rows }: { rows: ClientRow[] }) {
                 </p>
                 {r.next.sms && <a href={r.next.sms} className="shrink-0 rounded-lg border border-[var(--line-strong)] px-4 py-2 text-sm">Text</a>}
               </div>
+            )}
+            {r.next?.mark && (r.next.days ?? 1) <= 0 && (
+              <form action={completeFollowUp} className="mt-3 flex gap-2">
+                <input type="hidden" name="customer_id" value={r.id} />
+                <input type="hidden" name="job_id" value={r.next.mark.jobId} />
+                <input type="hidden" name="kind" value={r.next.mark.kind} />
+                <button name="result" value="done" className="rounded-lg bg-[var(--clay)] px-5 py-2.5 text-sm font-medium text-white">Done</button>
+                <button name="result" value="skip" className="px-4 py-2.5 text-sm text-[var(--muted)]">Skip</button>
+              </form>
             )}
           </li>
         ))}

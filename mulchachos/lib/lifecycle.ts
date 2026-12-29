@@ -1,4 +1,4 @@
-import { addDays, addMonths, buildFollowUps, daysBetween, draftMessage, greeting, KIND_LABEL, smsHref, todayDallas, type Customer, type Job } from "@/lib/tracker";
+import { addDays, addMonths, buildFollowUps, daysBetween, draftMessage, greeting, KIND_LABEL, smsHref, todayDallas, type Customer, type FollowUpKind, type Job } from "@/lib/tracker";
 
 // Where each person stands with the company, and what comes next with them.
 // Everyone is in exactly one stage. Work in motion wins over history, so a past
@@ -23,7 +23,7 @@ export interface Relationship {
   first: string | null;
   last: string | null;
   /** The next thing to do with them. days < 0 is overdue, null means no date. */
-  next: { label: string; due: string | null; days: number | null; sms: string | null } | null;
+  next: { label: string; due: string | null; days: number | null; sms: string | null; mark?: { kind: FollowUpKind; jobId: string } } | null;
 }
 
 const isMulch = (j: Job) => /mulch/i.test(j.material ?? "");
@@ -65,7 +65,7 @@ export function relationships(customers: Customer[], jobs: Job[], today = todayD
         ? { label: "Ask again", due: reminder, days: daysBetween(today, reminder), sms: smsHref(c.phone, `${hello} You reached out a while back. Is now a good time to get your project going?`) }
         : { label: "Send a price", due: null, days: null, sms: smsHref(c.phone, `${hello} Thanks for reaching out. Is now a good time to talk about your project?`) };
     } else if (f) {
-      next = { label: KIND_LABEL[f.kind], due: f.due, days: f.days, sms: smsHref(c.phone, draftMessage(f)) };
+      next = { label: KIND_LABEL[f.kind], due: f.due, days: f.days, sms: smsHref(c.phone, draftMessage(f)), mark: { kind: f.kind, jobId: f.job?.id ?? "" } };
     } else if (stage === "quoted") {
       next = { label: "Quote went cold", due: null, days: null, sms: smsHref(c.phone, `${hello} Are you still thinking about the project we quoted? Happy to adjust anything.`) };
     }

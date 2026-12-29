@@ -134,7 +134,7 @@ export default async function TodayPage() {
       {/* Lights: red is late or unanswered, amber is waiting, green is clear. */}
       <div className="mt-3 divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)]">
         <Need label="Requests to answer" value={String(requests.length + (msgCount ?? 0))} href="/admin/requests" on={requests.length + (msgCount ?? 0) > 0} light="var(--danger)" />
-        <Need label="Check-ins due" value={String(due.length)} href="/admin/followups" on={due.length > 0} light="var(--amber)" />
+        <Need label="Check-ins due" value={String(due.length)} href="/admin/clients?view=due" on={due.length > 0} light="var(--amber)" />
         <Need label={unpaid.length ? `Unpaid (${unpaid.length})` : "Unpaid"} value={money(unpaidTotal)} href="#unpaid" on={unpaid.length > 0} light="var(--amber)" />
         <Need label={quotes.length ? `Quotes out (${quotes.length})` : "Quotes out"} value={money(quoteValue)} href="/admin/quotes" on={quotes.length > 0} light="var(--ink-soft)" />
       </div>
@@ -194,7 +194,7 @@ export default async function TodayPage() {
       )}
 
       {due.length > 0 && (
-        <Block title="Check-ins due" href="/admin/followups" cta="All follow-ups">
+        <Block title="Check-ins due" href="/admin/clients?view=due" cta="See all">
           <ul className="space-y-2">
             {due.slice(0, 5).map((f) => (
               <li key={f.key} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3">
