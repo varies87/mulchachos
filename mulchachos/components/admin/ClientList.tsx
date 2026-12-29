@@ -13,28 +13,33 @@ export interface ClientRow {
   open: { id: string; status: string; price: number | null }[];
 }
 
+export interface CheckIn {
+  key: string; customerId: string; jobId: string; kind: string; label: string; days: number;
+  name: string; phone: string | null; message: string; sms: string | null; did: string; mentioned: string | null;
+}
+
 const PAGE = 40;
 const digits = (s: string) => s.replace(/\D/g, "");
 
-export default function ClientList({ rows, startDue = false }: { rows: ClientRow[]; startDue?: boolean }) {
+export default function ClientList({ rows, checkIns, startDue = false }: { rows: ClientRow[]; checkIns: CheckIn[]; startDue?: boolean }) {
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [stage, setStage] = useState<StageId | "due" | null>(startDue ? "due" : null);
-  const dueRows = rows.filter((r) => r.next?.mark && (r.next.days ?? 1) <= 0);
+  const dueNow = checkIns.filter((x) => x.days <= 0).length; // same count as the badge on People
   const term = useDeferredValue(q.trim().toLowerCase());
   const num = digits(term);
   const hits = term
     ? rows.filter((r) =>
         [r.name, r.address, r.email].some((v) => v?.toLowerCase().includes(term)) ||
         (num.length >= 3 && digits(r.phone ?? "").includes(num)))
-    : stage === "due" ? dueRows : stage ? rows.filter((r) => r.stage === stage) : rows;
+    : stage === "due" ? [] : stage ? rows.filter((r) => r.stage === stage) : rows;
   const picked = STAGES.find((x) => x.id === stage);
 
   return (
     <>
       <button type="button" aria-pressed={stage === "due"} onClick={() => { setStage(stage === "due" ? null : "due"); setQ(""); setShown(PAGE); }} className={"mt-5 flex min-h-14 w-full items-center justify-between rounded-xl px-4 text-left " + (stage === "due" ? "bg-[var(--ink)] text-[var(--paper)]" : "border border-[var(--line)]")}>
-        <span className="flex items-center gap-3"><i className="h-2 w-2 rounded-full" style={{ background: dueRows.length ? "var(--amber)" : "var(--success)" }} />Check-ins due</span>
-        <span className="text-xl font-bold">{dueRows.length}</span>
+        <span className="flex items-center gap-3"><i className="h-2 w-2 rounded-full" style={{ background: dueNow ? "var(--amber)" : "var(--success)" }} />Check-ins due</span>
+        <span className="text-xl font-bold">{dueNow}</span>
       </button>
 
       {/* The lifecycle, in order. A light means someone in that stage is due. */}
@@ -64,8 +69,32 @@ export default function ClientList({ rows, startDue = false }: { rows: ClientRow
         className="mt-5 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-3 text-base focus:border-[var(--clay)] focus:outline-none"
       />
       <p className="mt-3 text-sm text-[var(--muted)]">
-        {term ? `${hits.length} found` : stage === "due" ? (dueRows.length ? "Due now. Text them, then tap Done." : "Nobody is due. You're caught up.") : picked ? `${picked.name}: ${picked.about.charAt(0).toLowerCase()}${picked.about.slice(1)}` : "Everyone, soonest to reach out to first"}
+        {term ? `${hits.length} found` : stage === "due" ? (dueNow ? "Text them, then tap Done." : checkIns.length ? "Nobody is due today. These come up this week." : "You're caught up. Nobody is due this week.") : picked ? `${picked.name}: ${picked.about.charAt(0).toLowerCase()}${picked.about.slice(1)}` : "Everyone, soonest to reach out to first"}
       </p>
+      {stage === "due" && !term && (
+        <ul className="mt-4 space-y-3">
+          {checkIns.map((x) => (
+            <li key={x.key} className="rounded-xl border border-[var(--line)] p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-base font-semibold"><Link href={`/admin/clients/${x.customerId}`} prefetch={false}>{x.name}</Link></h2>
+                <span className={"shrink-0 text-sm " + (x.days < 0 ? "text-[var(--danger)]" : "text-[var(--amber)]")}>{when(x.days).replace(/^Due /, "")}</span>
+              </div>
+              <p className="mt-0.5 line-clamp-2 text-sm text-[var(--muted)]">{[x.label, x.did].filter(Boolean).join(" · ")}</p>
+              {x.mentioned && <p className="mt-1 text-sm">Mentioned: {x.mentioned}</p>}
+              <p className="mt-3 rounded-lg bg-[var(--paper-deep)] p-3 text-sm leading-relaxed">{x.message}</p>
+              <form action={completeFollowUp} className="mt-3 flex flex-wrap items-center gap-2">
+                <input type="hidden" name="customer_id" value={x.customerId} />
+                <input type="hidden" name="job_id" value={x.jobId} />
+                <input type="hidden" name="kind" value={x.kind} />
+                {x.sms ? <a href={x.sms} className="rounded-lg bg-[var(--clay)] px-5 py-2.5 text-sm font-medium text-[var(--on-clay)]">Text</a> : <span className="text-sm text-[var(--muted)]">No phone on file</span>}
+                {x.phone && <a href={`tel:${x.phone}`} className="rounded-lg border border-[var(--line-strong)] px-4 py-2.5 text-sm">Call</a>}
+                <button name="result" value="done" className="rounded-lg border border-[var(--line-strong)] px-4 py-2.5 text-sm">Done</button>
+                <button name="result" value="skip" className="px-3 py-2.5 text-sm text-[var(--muted)]">Skip</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
       <ul className="mt-4 space-y-3">
         {hits.slice(0, shown).map((r) => (
           <li key={r.id} className="rounded-xl border border-[var(--line)] p-4">
@@ -97,15 +126,6 @@ export default function ClientList({ rows, startDue = false }: { rows: ClientRow
                 </p>
                 {r.next.sms && <a href={r.next.sms} className="shrink-0 rounded-lg border border-[var(--line-strong)] px-4 py-2 text-sm">Text</a>}
               </div>
-            )}
-            {r.next?.mark && (r.next.days ?? 1) <= 0 && (
-              <form action={completeFollowUp} className="mt-3 flex gap-2">
-                <input type="hidden" name="customer_id" value={r.id} />
-                <input type="hidden" name="job_id" value={r.next.mark.jobId} />
-                <input type="hidden" name="kind" value={r.next.mark.kind} />
-                <button name="result" value="done" className="rounded-lg bg-[var(--clay)] px-5 py-2.5 text-sm font-medium text-white">Done</button>
-                <button name="result" value="skip" className="px-4 py-2.5 text-sm text-[var(--muted)]">Skip</button>
-              </form>
             )}
           </li>
         ))}

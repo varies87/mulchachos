@@ -2,6 +2,7 @@ import ClientList from "@/components/admin/ClientList";
 import { getCustomers, getJobs } from "@/lib/admin-data";
 import { saveCustomer } from "../../tracker-actions";
 import { relationships, repeatRate } from "@/lib/lifecycle";
+import { buildFollowUps, draftMessage, KIND_LABEL, smsHref } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,15 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   for (const x of jobs) byCustomer.set(x.customer_id, [...(byCustomer.get(x.customer_id) ?? []), x]);
 
   const rel = relationships(customers, jobs);
+  // One card per check-in, so nobody is hidden by also being booked or having two due.
+  const checkIns = buildFollowUps(customers, jobs).filter((f) => f.days <= 7).map((f) => {
+    const message = draftMessage(f);
+    return {
+      key: f.key, customerId: f.customer.id, jobId: f.job?.id ?? "", kind: f.kind, label: KIND_LABEL[f.kind], days: f.days,
+      name: f.customer.name, phone: f.customer.phone, message, sms: smsHref(f.customer.phone, message),
+      did: [f.job?.material, f.job?.detail].filter(Boolean).join(": "), mentioned: f.customer.future_projects,
+    };
+  });
   const { buyers, repeat } = repeatRate(jobs);
 
   const rows = customers
@@ -43,7 +53,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
         {customers.length} people. {repeat} of {buyers} buyers came back ({Math.round((repeat / Math.max(1, buyers)) * 100)}%).
       </p>
 
-      <ClientList key={view ?? "all"} rows={rows} startDue={view === "due"} />
+      <ClientList key={view ?? "all"} rows={rows} checkIns={checkIns} startDue={view === "due"} />
 
       <details className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-4">
         <summary className="cursor-pointer text-sm text-[var(--muted)]">Add someone</summary>
