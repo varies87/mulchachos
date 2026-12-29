@@ -1,7 +1,7 @@
-import { supabaseServer } from "@/lib/supabase-server";
+import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import ReceiptUploader from "@/components/admin/ReceiptUploader";
 import { saveExpense, deleteExpense, saveLabor } from "../../tracker-actions";
-import { EXPENSE_CATEGORIES, money, todayDallas, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
+import { EXPENSE_CATEGORIES, money, todayDallas, type Expense, type Job, type Labor } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -12,17 +12,16 @@ const input =
 const label = "mb-1 block text-xs uppercase tracking-wider text-[var(--muted)]";
 
 export default async function MoneyPage() {
-  const sb = await supabaseServer();
-  const [{ data: e }, { data: l }, { data: j }, { data: c }] = await Promise.all([
+  const sb = await getSb();
+  const [{ data: e }, { data: l }, jobs, customers] = await Promise.all([
     sb.from("crm_expenses").select("*").order("expense_date", { ascending: false, nullsFirst: true }).order("created_at", { ascending: false }),
     sb.from("crm_labor").select("*"),
-    sb.from("crm_jobs").select("*"),
-    sb.from("crm_customers").select("id,name"),
+    getJobs(),
+    getCustomers(),
   ]);
   const expenses = (e ?? []) as Expense[];
   const labor = (l ?? []) as Labor[];
-  const jobs = (j ?? []) as Job[];
-  const names = new Map(((c ?? []) as Pick<Customer, "id" | "name">[]).map((x) => [x.id, x.name]));
+  const names = new Map(customers.map((x) => [x.id, x.name]));
   const jobById = new Map(jobs.map((x) => [x.id, x]));
   const jobLabel = (x: Job) => `${names.get(x.customer_id) ?? "?"} · ${x.material ?? "Job"}${x.job_date ? " · " + x.job_date.slice(5) : ""}`;
 

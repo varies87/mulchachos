@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getCustomers, getJobs } from "@/lib/admin-data";
 import { createAppointment, setAppointment } from "../../tracker-actions";
 import {
   addDays,
@@ -28,14 +28,8 @@ const longDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("e
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { d: dParam } = await searchParams;
-  const sb = await supabaseServer();
-  const [{ data: c }, { data: j }] = await Promise.all([
-    sb.from("crm_customers").select("*").order("name"),
-    sb.from("crm_jobs").select("*"),
-  ]);
-  const customerList = (c ?? []) as Customer[];
+  const [customerList, jobs] = await Promise.all([getCustomers(), getJobs()]);
   const customers = new Map(customerList.map((x) => [x.id, x]));
-  const jobs = (j ?? []) as Job[];
   const today = todayDallas();
   const selected = dParam && /^\d{4}-\d{2}-\d{2}$/.test(dParam) ? dParam : today;
 

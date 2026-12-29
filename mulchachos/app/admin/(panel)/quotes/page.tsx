@@ -1,7 +1,7 @@
 import Link from "next/link";
 import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
-import { signedQuoteUrl } from "@/lib/quote-store";
-import { supabaseServer } from "@/lib/supabase-server";
+import { signedQuoteUrls } from "@/lib/quote-store";
+import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { markQuoteLost, reviveQuote, snoozeQuote } from "../../tracker-actions";
 import {
   isActiveQuote,
@@ -35,13 +35,15 @@ const prettyDate = (d: string) =>
   new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 export default async function QuotesPage() {
-  const sb = await supabaseServer();
-  const [{ data: c }, { data: j }] = await Promise.all([sb.from("crm_customers").select("*"), sb.from("crm_jobs").select("*")]);
-  const customers = new Map(((c ?? []) as Customer[]).map((x) => [x.id, x]));
-  const jobs = (j ?? []) as Job[];
-  const { data: ql } = await sb.from("crm_quotes").select("*").order("created_at", { ascending: false }).limit(30);
-  const logRows: QuoteLogRow[] = await Promise.all(
-    (ql ?? []).map(async (r) => ({
+  const sb = await getSb();
+  const [list, jobs, { data: ql }] = await Promise.all([
+    getCustomers(),
+    getJobs(),
+    sb.from("crm_quotes").select("*").order("created_at", { ascending: false }).limit(30),
+  ]);
+  const customers = new Map(list.map((x) => [x.id, x]));
+  const urls = await signedQuoteUrls(sb, (ql ?? []).map((r) => r.pdf_path as string | null), 3600);
+  const logRows: QuoteLogRow[] = (ql ?? []).map((r) => ({
       id: r.id as string,
       customerId: r.customer_id as string,
       name: customers.get(r.customer_id as string)?.name ?? "Unknown",
@@ -49,9 +51,8 @@ export default async function QuotesPage() {
       via: r.via as "email" | "saved" | "text",
       sentTo: (r.sent_to as string | null) ?? null,
       createdAt: r.created_at as string,
-      url: await signedQuoteUrl(sb, r.pdf_path as string | null, 3600),
-    })),
-  );
+      url: urls.get(r.pdf_path as string) ?? null,
+  }));
   const today = todayDallas();
   const choices = reminderChoices(today);
 

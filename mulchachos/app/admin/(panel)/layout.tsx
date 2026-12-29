@@ -1,24 +1,27 @@
 import { redirect } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getAdminEmail, getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { signOut } from "../actions";
 import AdminNav, { type NavCounts } from "@/components/admin/AdminNav";
-import { buildFollowUps, type Customer, type Job } from "@/lib/tracker";
+import { buildFollowUps } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const sb = await supabaseServer();
-  const { data: auth } = await sb.auth.getUser();
+  const sb = await getSb();
+  const email = await getAdminEmail();
 
-  if (!auth.user) redirect("/admin/login");
+  if (!email) redirect("/admin/login");
 
   // Signed in is not the same as allowed. The allowlist is the real gate,
   // and RLS enforces it again at the database.
-  const { data: admin } = await sb
-    .from("admins")
-    .select("email")
-    .eq("email", auth.user.email)
-    .maybeSingle();
+  // The badge counts load alongside it; RLS returns nothing to anyone else.
+  const [{ data: admin }, { count: requests }, { count: messages }, customers, jobs] = await Promise.all([
+    sb.from("admins").select("email").eq("email", email).maybeSingle(),
+    sb.from("estimate_requests").select("id", { count: "exact", head: true }).eq("status", "new"),
+    sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
+    getCustomers(),
+    getJobs(),
+  ]);
 
   if (!admin) {
     return (
@@ -27,7 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           Not an admin account
         </h1>
         <p className="mt-3 text-[var(--muted)]">
-          {auth.user.email} is signed in but not on the allowlist. Add it to the
+          {email} is signed in but not on the allowlist. Add it to the
           admins table in Supabase.
         </p>
         <form action={signOut}>
@@ -40,16 +43,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   // Counts for the badges, so what needs you is visible from any page.
-  const [{ count: requests }, { count: messages }, { data: cu }, { data: jb }] = await Promise.all([
-    sb.from("estimate_requests").select("id", { count: "exact", head: true }).eq("status", "new"),
-    sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
-    sb.from("crm_customers").select("*"),
-    sb.from("crm_jobs").select("*"),
-  ]);
-  const jobs = (jb ?? []) as Job[];
   const counts: NavCounts = {
     requests: (requests ?? 0) + (messages ?? 0),
-    followups: buildFollowUps((cu ?? []) as Customer[], jobs).filter((f) => f.days <= 0).length,
+    followups: buildFollowUps(customers, jobs).filter((f) => f.days <= 0).length,
     unpaid: jobs.filter((x) => x.status === "Completed" && !x.paid).length,
   };
 

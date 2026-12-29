@@ -32,7 +32,9 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  await supabase.auth.getUser();
+  // Refreshes an expired session, and checks the token here rather than calling
+  // the auth server on every page and every prefetch.
+  await supabase.auth.getClaims();
   return response;
 }
 

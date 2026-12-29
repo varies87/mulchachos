@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import JobPhotoUploader from "@/components/admin/JobPhotoUploader";
 import EmailQuote from "@/components/admin/EmailQuote";
 import ConfirmDelete from "@/components/admin/ConfirmDelete";
 import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
-import { signedQuoteUrl } from "@/lib/quote-store";
+import { signedQuoteUrls } from "@/lib/quote-store";
 import { deleteJob, deleteClient, saveCustomer, saveJob, addLabor, saveLabor, deleteLabor, deleteJobPhoto } from "../../../tracker-actions";
 import { firstName, money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
 
@@ -21,39 +21,47 @@ const METHODS = ["", "Venmo", "Zelle", "Check", "Cash", "Card", "Other"];
 
 export default async function ClientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const sb = await supabaseServer();
-  const { data: c } = await sb.from("crm_customers").select("*").eq("id", id).maybeSingle();
-  if (!c) notFound();
-  const cu = c as Customer;
-  const { data: j } = await sb.from("crm_jobs").select("*").eq("customer_id", id).order("job_date", { ascending: false, nullsFirst: true });
-  const jobs = (j ?? []) as Job[];
+  const sb = await getSb();
+  // Everything at once instead of one after another.
+  const [list, allJobs, { data: lab }, { data: ql }] = await Promise.all([
+    getCustomers(),
+    getJobs(),
+    sb.from("crm_labor").select("*").order("created_at"),
+    sb.from("crm_quotes").select("*").eq("customer_id", id).order("created_at", { ascending: false }),
+  ]);
+  const cu = list.find((x) => x.id === id);
+  if (!cu) notFound();
+  // Undated jobs first, then newest.
+  const jobs = allJobs
+    .filter((x) => x.customer_id === id)
+    .sort((a, b) => (b.job_date ?? "9999").localeCompare(a.job_date ?? "9999"));
   const jobIds = jobs.map((x) => x.id);
-  const { data: lab } = jobIds.length ? await sb.from("crm_labor").select("*").in("job_id", jobIds).order("created_at") : { data: [] };
-  const { data: exp } = jobIds.length ? await sb.from("crm_expenses").select("*").in("job_id", jobIds) : { data: [] };
-  const labor = (lab ?? []) as Labor[];
+  const allLabor = (lab ?? []) as Labor[];
+  const labor = allLabor.filter((l) => jobIds.includes(l.job_id));
+  const workerNames = [...new Set(allLabor.map((w) => w.worker.trim()).filter(Boolean))];
+
+  const [{ data: exp }, { data: ph }, quoteUrls] = await Promise.all([
+    sb.from("crm_expenses").select("*").in("job_id", jobIds),
+    sb.from("crm_job_photos").select("*").in("job_id", jobIds).order("created_at"),
+    signedQuoteUrls(sb, (ql ?? []).map((r) => r.pdf_path as string | null), 3600),
+  ]);
   const expenses = (exp ?? []) as Expense[];
-  const { data: ph } = jobIds.length ? await sb.from("crm_job_photos").select("*").in("job_id", jobIds).order("created_at") : { data: [] };
   const photos = (ph ?? []) as { id: string; job_id: string; path: string; kind: "before" | "after" }[];
   const photoUrls = new Map<string, string>();
   if (photos.length) {
     const { data: urls } = await sb.storage.from("job-photos").createSignedUrls(photos.map((p) => p.path), 3600);
     for (const u of urls ?? []) if (u.path && u.signedUrl) photoUrls.set(u.path, u.signedUrl);
   }
-  const { data: ql } = await sb.from("crm_quotes").select("*").eq("customer_id", id).order("created_at", { ascending: false });
-  const quoteRows: QuoteLogRow[] = await Promise.all(
-    (ql ?? []).map(async (r) => ({
-      id: r.id as string,
-      customerId: id,
-      name: cu.name,
-      total: Number(r.total),
-      via: r.via as "email" | "saved" | "text",
-      sentTo: (r.sent_to as string | null) ?? null,
-      createdAt: r.created_at as string,
-      url: await signedQuoteUrl(sb, r.pdf_path as string | null, 3600),
-    })),
-  );
-  const { data: allWorkers } = await sb.from("crm_labor").select("worker");
-  const workerNames = [...new Set((allWorkers ?? []).map((w) => String(w.worker).trim()).filter(Boolean))];
+  const quoteRows: QuoteLogRow[] = (ql ?? []).map((r) => ({
+    id: r.id as string,
+    customerId: id,
+    name: cu.name,
+    total: Number(r.total),
+    via: r.via as "email" | "saved" | "text",
+    sentTo: (r.sent_to as string | null) ?? null,
+    createdAt: r.created_at as string,
+    url: quoteUrls.get(r.pdf_path as string) ?? null,
+  }));
   const spent = jobs.filter((x) => x.status === "Completed").reduce((s, x) => s + (x.price ?? 0), 0);
 
   return (

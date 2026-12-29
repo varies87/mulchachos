@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { markPaid } from "../../tracker-actions";
 import {
   addDays,
@@ -18,9 +18,7 @@ import {
   todayDallas,
   wallParts,
   when,
-  type Customer,
   type Expense,
-  type Job,
   type Labor,
 } from "@/lib/tracker";
 
@@ -41,17 +39,15 @@ function ago(iso: string) {
 }
 
 export default async function TodayPage() {
-  const sb = await supabaseServer();
-  const [{ data: c }, { data: j }, { data: req }, { data: lab }, { data: exp }, { count: msgCount }] = await Promise.all([
-    sb.from("crm_customers").select("*"),
-    sb.from("crm_jobs").select("*"),
+  const sb = await getSb();
+  const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }] = await Promise.all([
+    getCustomers(),
+    getJobs(),
     sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit").eq("status", "new").order("created_at", { ascending: false }),
     sb.from("crm_labor").select("*"),
     sb.from("crm_expenses").select("*"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
   ]);
-  const customers = (c ?? []) as Customer[];
-  const jobs = (j ?? []) as Job[];
   const labor = (lab ?? []) as Labor[];
   const expenses = (exp ?? []) as Expense[];
   const requests = (req ?? []) as Req[];

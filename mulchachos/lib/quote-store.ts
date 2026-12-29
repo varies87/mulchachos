@@ -47,3 +47,13 @@ export async function signedQuoteUrl(sb: Sb, path: string | null, seconds = QUOT
   const { data } = await sb.storage.from("quotes").createSignedUrl(path, seconds);
   return data?.signedUrl ?? null;
 }
+
+/** Links for many PDFs in one request, keyed by storage path. */
+export async function signedQuoteUrls(sb: Sb, paths: (string | null)[], seconds = QUOTE_LINK_SECONDS): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const list = paths.filter((p): p is string => !!p);
+  if (list.length === 0) return out;
+  const { data } = await sb.storage.from("quotes").createSignedUrls(list, seconds);
+  for (const u of data ?? []) if (u.path && u.signedUrl) out.set(u.path, u.signedUrl);
+  return out;
+}

@@ -1,4 +1,4 @@
-import { supabaseServer } from "@/lib/supabase-server";
+import { getSb } from "@/lib/admin-data";
 import RequestStatus from "@/components/admin/RequestStatus";
 import MarkHandled from "@/components/admin/MarkHandled";
 import Link from "next/link";
@@ -38,11 +38,13 @@ const money = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 
 export default async function RequestsPage() {
-  const sb = await supabaseServer();
-  const { data } = await sb
-    .from("estimate_requests")
-    .select("*")
-    .order("created_at", { ascending: false });
+  const sb = await getSb();
+  const [{ data }, { data: msgs }, { data: linked }] = await Promise.all([
+    sb.from("estimate_requests").select("*").order("created_at", { ascending: false }),
+    sb.from("inquiries").select("*").eq("handled", false).order("created_at", { ascending: false }),
+    // Requests that already have a job in the tracker.
+    sb.from("crm_jobs").select("request_id,customer_id").not("request_id", "is", null),
+  ]);
 
   const all = (data ?? []) as EstimateRequest[];
   // Open ones first, newest at the top. Closed ones sit in a fold at the bottom.
@@ -50,11 +52,8 @@ export default async function RequestsPage() {
   const closed = all.filter((r) => r.status === "closed");
   const open = rows;
 
-  const { data: msgs } = await sb.from("inquiries").select("*").eq("handled", false).order("created_at", { ascending: false });
   const messages = (msgs ?? []) as { id: string; name: string; contact: string; message: string; quote_note: string | null; handled: boolean; created_at: string }[];
 
-  // Requests that already have a job in the tracker.
-  const { data: linked } = await sb.from("crm_jobs").select("request_id,customer_id").not("request_id", "is", null);
   const inTracker = new Map((linked ?? []).map((l) => [l.request_id as string, l.customer_id as string]));
 
   // Sign photo URLs so the owner can view them without a public bucket.

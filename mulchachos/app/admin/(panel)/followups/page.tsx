@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { supabaseServer } from "@/lib/supabase-server";
+import { getCustomers, getJobs } from "@/lib/admin-data";
 import { completeFollowUp } from "../../tracker-actions";
 import {
   buildFollowUps,
@@ -10,9 +10,7 @@ import {
   smsHref,
   todayDallas,
   when,
-  type Customer,
   type FollowUp,
-  type Job,
 } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
@@ -21,13 +19,7 @@ const MONO = "font-[family-name:var(--font-mono)]";
 const DISPLAY = "font-[family-name:var(--font-display)]";
 
 export default async function FollowUpsPage() {
-  const sb = await supabaseServer();
-  const [{ data: c }, { data: j }] = await Promise.all([
-    sb.from("crm_customers").select("*"),
-    sb.from("crm_jobs").select("*"),
-  ]);
-  const customers = (c ?? []) as Customer[];
-  const jobs = (j ?? []) as Job[];
+  const [customers, jobs] = await Promise.all([getCustomers(), getJobs()]);
 
   const today = todayDallas();
   const all = buildFollowUps(customers, jobs, today);
@@ -65,7 +57,12 @@ export default async function FollowUpsPage() {
 
       <Section title="Due now" items={now} empty="Nothing due. Nice work." />
       {soon.length > 0 && <Section title="Coming up" items={soon} compact />}
-      {later.length > 0 && <Section title="Later this year and beyond" items={later} compact />}
+      {later.length > 0 && (
+        <details className="mt-9">
+          <summary className={DISPLAY + " cursor-pointer text-lg font-extrabold"}>Later on ({later.length})</summary>
+          <Section title="" items={later} compact />
+        </details>
+      )}
 
       <p className="mt-10 text-center text-sm text-[var(--muted)]">
         Every customer gets a 48-hour check-in with a review ask, a 6-month check-in after each job, and an
@@ -90,8 +87,8 @@ function Tile({ label, value, sub, hot }: { label: string; value: string; sub?: 
 
 function Section({ title, items, empty, compact }: { title: string; items: FollowUp[]; empty?: string; compact?: boolean }) {
   return (
-    <section className="mt-9">
-      <h2 className={DISPLAY + " text-lg font-extrabold"}>{title}</h2>
+    <section className={title ? "mt-9" : ""}>
+      {title && <h2 className={DISPLAY + " text-lg font-extrabold"}>{title}</h2>}
       {items.length === 0 ? (
         <p className="mt-3 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">
           {empty}
@@ -167,7 +164,7 @@ function Row({ f }: { f: FollowUp }) {
   return (
     <li className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3">
       <div className="min-w-0">
-        <Link href={`/admin/clients/${f.customer.id}`} className="font-medium hover:text-[var(--clay)]">
+        <Link href={`/admin/clients/${f.customer.id}`} prefetch={false} className="font-medium hover:text-[var(--clay)]">
           {f.customer.name}
         </Link>
         <p className="truncate text-sm text-[var(--muted)]">
