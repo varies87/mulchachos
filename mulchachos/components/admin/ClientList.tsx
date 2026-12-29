@@ -8,7 +8,7 @@ import { money, when } from "@/lib/tracker";
 
 export interface ClientRow {
   id: string; name: string; phone: string | null; address: string | null; email: string | null;
-  spent: number; done: number; unpaid: number; last: string; reviewed: boolean;
+  spent: number; done: number; unpaid: number; last: string; reviewed: boolean; winter: boolean;
   stage: StageId; next: Relationship["next"];
   open: { id: string; status: string; price: number | null }[];
 }
@@ -108,6 +108,7 @@ export default function ClientList({ rows, checkIns, startDue = false }: { rows:
                   picked && !term ? null : STAGES.find((x) => x.id === r.stage)!.name,
                   r.done > 0 ? `${r.done} ${r.done === 1 ? "job" : "jobs"}` : null,
                   r.last ? `last ${new Date(r.last + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}` : null,
+                  r.winter ? "winter buyer" : null,
                   r.reviewed ? "left a review" : null,
                 ].filter(Boolean).join(" · ") || "No jobs yet"}
               </p>

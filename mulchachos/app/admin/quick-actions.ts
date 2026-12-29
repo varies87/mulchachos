@@ -4,10 +4,11 @@ import { generateText } from "ai";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
 import { QUICK_MODEL, QUICK_SYSTEM } from "@/lib/quickupdate";
+import { answerQuestion, isQuestion, type Answer } from "@/lib/ask";
 import { addDays, todayDallas, EXPENSE_CATEGORIES } from "@/lib/tracker";
 
 export interface QuickResult { ok: boolean; text: string }
-export interface QuickResponse { results: QuickResult[]; error?: string }
+export interface QuickResponse { results: QuickResult[]; error?: string; reply?: Answer }
 
 type Json = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
@@ -24,6 +25,17 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
   if (!auth.user) return { results: [], error: "Sign in again." };
   const note = input.trim().slice(0, 2000);
   if (note.length < 3) return { results: [], error: "Say or type an update first." };
+
+  // Questions only read. They never reach the code below that saves things.
+  const ask = async (): Promise<QuickResponse> => {
+    try {
+      return { results: [], reply: await answerQuestion(sb, note) };
+    } catch (e) {
+      console.error("ask failed:", e);
+      return { results: [], error: "Claude couldn't answer that right now. Try again in a minute." };
+    }
+  };
+  if (isQuestion(note)) return ask();
 
   // What the model needs to know, with short references so it can't mistype an id.
   const today = todayDallas();
@@ -44,7 +56,7 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
     ...jobs.map((j, i) => `J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? " | at " + j.scheduled_at : ""}`),
   ].join("\n");
 
-  let parsed: { actions?: Json[]; questions?: string[] } = {};
+  let parsed: { actions?: Json[]; questions?: string[]; ask?: boolean } = {};
   try {
     const { text } = await generateText({
       model: QUICK_MODEL,
@@ -58,6 +70,8 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
     console.error("quick update failed:", e);
     return { results: [], error: "Claude couldn't read that right now. Try again in a minute." };
   }
+
+  if (parsed.ask === true && !parsed.actions?.length) return ask();
 
   const results: QuickResult[] = [];
   const made = new Map<string, string>(); // customers created in this batch, by lowercase name

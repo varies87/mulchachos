@@ -5,6 +5,7 @@ export const QUICK_SYSTEM = `You update the job tracker for Preston Hollow Mulch
 
 You are given today's date (Dallas time), the customers (C1, C2...) and the jobs (J1, J2...). Reply with JSON only, no other words:
 {"actions":[ ... ], "questions":[ ... ]}
+If the note only asks something and records nothing (like "can you tell me what Jackie paid last time"), reply {"ask":true} instead.
 
 Action types and fields (omit fields that were not said; never guess values):
 - {"type":"add_customer","name","phone","email","address","lead_source","notes"}

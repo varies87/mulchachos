@@ -149,7 +149,7 @@ export default function AdminNav({ counts, signOut }: { counts: NavCounts; signO
                   </div>
         <nav className="flex flex-col gap-1">{MAIN.map(link)}</nav>
         <div className="mt-auto flex flex-col gap-1 border-t border-[var(--line)] pt-3 text-sm text-[var(--muted)]">
-          <button onClick={() => setQuick({ open: true, text: "", heard: false })} className="rounded-lg bg-[var(--paper-warm)] px-3 py-2 text-left font-medium text-[var(--clay)]">Quick update</button>
+          <button onClick={() => setQuick({ open: true, text: "", heard: false })} className="rounded-lg bg-[var(--paper-warm)] px-3 py-2 text-left font-medium text-[var(--clay)]">Ask or update</button>
           <a href="/" className="rounded-lg px-3 py-2 hover:text-[var(--ink)]">View site</a>
           <form action={signOut}><button className="w-full rounded-lg px-3 py-2 text-left hover:text-[var(--ink)]">Sign out</button></form>
         </div>

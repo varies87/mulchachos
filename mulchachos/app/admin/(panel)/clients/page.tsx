@@ -2,6 +2,7 @@ import ClientList from "@/components/admin/ClientList";
 import { getCustomers, getJobs } from "@/lib/admin-data";
 import { saveCustomer } from "../../tracker-actions";
 import { relationships, repeatRate } from "@/lib/lifecycle";
+import { isWinterBuyer } from "@/lib/spring";
 import { buildFollowUps, draftMessage, KIND_LABEL, smsHref } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
       const open = mine.filter((x) => x.status === "Quoted" || x.status === "Scheduled");
       return {
         stage: r.stage, next: r.next,
-        id: cu.id, name: cu.name, phone: cu.phone, address: cu.address, email: cu.email, reviewed: cu.left_review,
+        id: cu.id, name: cu.name, phone: cu.phone, address: cu.address, email: cu.email, reviewed: cu.left_review, winter: isWinterBuyer(mine),
         spent: done.reduce((s, x) => s + (x.price ?? 0), 0),
         done: done.length,
         open: open.map((x) => ({ id: x.id, status: x.status, price: x.price })),

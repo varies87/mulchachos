@@ -464,6 +464,40 @@ export async function markSpringDone(formData: FormData) {
   revalidatePath("/admin/followups");
 }
 
+/** They want the same again. Goes to Schedule under "Needs a time". */
+export async function bookReorder(formData: FormData) {
+  const sb = await requireAdmin();
+  const id = text(formData.get("customer_id"));
+  if (!id) return;
+  // A double tap must not book the job twice.
+  const { data: open } = await sb.from("crm_jobs").select("id").eq("customer_id", id).eq("status", "Scheduled").limit(1);
+  if (!open || open.length === 0) {
+    const { error } = await sb.from("crm_jobs").insert({
+      customer_id: id, status: "Scheduled", material: text(formData.get("material")), detail: text(formData.get("detail")), price: numOrNull(formData.get("price")),
+    });
+    if (error) throw new Error("The job didn't save. Try again.");
+  }
+  await sb.from("crm_customers").update({ last_annual_checkin: todayDallas() }).eq("id", id);
+  revalidatePath("/admin/spring");
+  refreshJob(id);
+}
+
+/** Fill in a missing phone number. Returns what went wrong, or "" when saved. */
+export async function savePhone(_prev: string, formData: FormData): Promise<string> {
+  const sb = await requireAdmin();
+  const id = text(formData.get("customer_id"));
+  const digits = String(formData.get("phone") ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  if (!id || digits.length !== 10) return "That needs to be a 10-digit number.";
+  const { data: all } = await sb.from("crm_customers").select("id,name,phone,email");
+  const owner = findCustomer((all ?? []).filter((c) => c.id !== id), digits, null);
+  if (owner) return `${owner.name} already has that number. They may be the same person.`;
+  const { error } = await sb.from("crm_customers").update({ phone: `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` }).eq("id", id);
+  if (error) return "That didn't save. Try again.";
+  revalidatePath("/admin/spring");
+  refresh(id);
+  return "";
+}
+
 function refreshJob(customerId: string) {
   refresh(customerId);
   for (const p of ["/admin/today", "/admin/quotes", "/admin/money"]) revalidatePath(p);

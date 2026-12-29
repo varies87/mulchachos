@@ -220,6 +220,10 @@ export function draftMessage(f: FollowUp): string {
   return `${hello} It's been about a year since we did your ${did}.${proj} If the beds could use a refresh this season, I'd be glad to take a look.`;
 }
 
+/** The whole text. The price is Harrison's to change, or leave blank to say nothing about it. */
+export const reorderText = (p: { opener: string; mulch: boolean }, price: number | null) =>
+  p.opener + (p.mulch && price ? ` It would be $${price.toLocaleString("en-US")}, delivered and spread.` : "") + " I can get you on the schedule.";
+
 export function smsHref(phone: string | null, body: string) {
   if (!phone) return null;
   const digits = phone.replace(/[^\d+]/g, "");
