@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
 import { QUICK_MODEL, QUICK_SYSTEM } from "@/lib/quickupdate";
 import { answerQuestion, isQuestion, type Answer } from "@/lib/ask";
-import { addDays, todayDallas, EXPENSE_CATEGORIES } from "@/lib/tracker";
+import { pickCustomers } from "@/lib/pick";
+import { addDays, todayDallas, EXPENSE_CATEGORIES, type Customer, type Job } from "@/lib/tracker";
 
 export interface QuickResult { ok: boolean; text: string }
 export interface QuickResponse { results: QuickResult[]; error?: string; reply?: Answer }
@@ -40,7 +41,7 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
   // What the model needs to know, with short references so it can't mistype an id.
   const today = todayDallas();
   const { data: cs } = await sb.from("crm_customers").select("id,name,phone,address").order("name");
-  const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,price,paid,scheduled_at,appointment_type,created_at").neq("status", "Cancelled").gte("created_at", addDays(today, -400)).order("created_at", { ascending: false }).limit(150);
+  const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,price,paid,scheduled_at,appointment_type,created_at").neq("status", "Cancelled").order("created_at", { ascending: false });
   const customers = cs ?? [];
   const jobs = js ?? [];
   const cRef = new Map(customers.map((c, i) => [`C${i + 1}`, c]));
@@ -48,12 +49,19 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
   const cRefOf = new Map(customers.map((c, i) => [c.id, `C${i + 1}`]));
   const jRef = new Map(jobs.map((j, i) => [`J${i + 1}`, j]));
 
+  // Every name goes in, so nobody is added twice. Details only for the people in
+  // the note, and for jobs that are open or recent.
+  const about = new Set(pickCustomers(note, customers as Customer[], jobs as unknown as Job[]).slice(0, 15).map((c) => c.id));
+  const since = addDays(today, -30);
   const context = [
     `Today: ${today}`,
-    "Customers:",
-    ...customers.map((c, i) => `C${i + 1} | ${c.name} | ${c.phone ?? ""} | ${c.address ?? ""}`),
-    "Jobs:",
-    ...jobs.map((j, i) => `J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? " | at " + j.scheduled_at : ""}`),
+    "Customers (details only for likely matches):",
+    ...customers.map((c, i) => `C${i + 1} | ${c.name}${about.has(c.id) ? ` | ${c.phone ?? ""} | ${c.address ?? ""}` : ""}`),
+    "Jobs (for likely matches, plus open and recent ones):",
+    ...jobs.flatMap((j, i) =>
+      about.has(j.customer_id) || j.status !== "Completed" || (j.job_date ?? "") >= since
+        ? [`J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? " | at " + j.scheduled_at : ""}`]
+        : []),
   ].join("\n");
 
   let parsed: { actions?: Json[]; questions?: string[]; ask?: boolean } = {};
