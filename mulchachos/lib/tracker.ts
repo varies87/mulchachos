@@ -13,6 +13,28 @@ export interface Customer {
   future_projects: string | null;
   left_review: boolean;
   last_annual_checkin: string | null;
+  lat?: number | null; // pin on the map, from geo_address
+  lng?: number | null;
+  geo_address?: string | null;
+  text_ok_at?: string | null; // ticked "text me reminders" on the website
+  no_texts?: boolean; // asked us to stop
+  texts?: string[]; // days we sent them a sales text, last 12 months
+}
+
+// The texting rule: at most four sales texts a year (after the job, six months,
+// spring and fall), never two within a month, and none once someone says stop.
+export const MAX_TEXTS = 4;
+export const TEXT_GAP = 30;
+export const DAILY_TEXTS = 10;
+
+/** The first day another sales text is fine, or null when they shouldn't get one. */
+export function nextTextDay(c: Customer, today: string): string | null {
+  if (c.no_texts) return null;
+  const year = (c.texts ?? []).filter((d) => d > addDays(today, -365)).sort();
+  if (year.length === 0) return today;
+  const rested = addDays(year[year.length - 1], TEXT_GAP);
+  const room = year.length >= MAX_TEXTS ? addDays(year[year.length - MAX_TEXTS], 366) : today;
+  return [today, rested, room].sort()[2];
 }
 
 export interface Job {
@@ -133,6 +155,9 @@ export function daysBetween(from: string, to: string) {
   return Math.round((toUtc(to) - toUtc(from)) / DAY);
 }
 
+/** A check-in waits when the person has had a text too recently or too often. */
+const later = (due: string, ok: string | null, today: string) => (ok && ok > today && ok > due ? ok : due);
+
 /** Everything that still needs a call or text, soonest first. */
 export function buildFollowUps(customers: Customer[], jobs: Job[], today = todayDallas()): FollowUp[] {
   const byId = new Map(customers.map((c) => [c.id, c]));
@@ -141,13 +166,13 @@ export function buildFollowUps(customers: Customer[], jobs: Job[], today = today
   for (const j of jobs) {
     if (j.status !== "Completed" || !j.job_date) continue;
     const c = byId.get(j.customer_id);
-    if (!c) continue;
+    if (!c || c.no_texts) continue;
     if (!j.checkin_48h) {
       const due = addDays(j.job_date, 2);
       out.push({ key: `${j.id}:48h`, kind: "48h", due, days: daysBetween(today, due), customer: c, job: j });
     }
     if (!j.checkin_6mo) {
-      const due = addMonths(j.job_date, 6);
+      const due = later(addMonths(j.job_date, 6), nextTextDay(c, today), today);
       out.push({ key: `${j.id}:6mo`, kind: "6mo", due, days: daysBetween(today, due), customer: c, job: j });
     }
   }
@@ -157,7 +182,7 @@ export function buildFollowUps(customers: Customer[], jobs: Job[], today = today
   for (const j of jobs) {
     if (!isQuote(j)) continue;
     const c = byId.get(j.customer_id);
-    if (!c) continue;
+    if (!c || c.no_texts) continue;
     let due: string;
     if (j.remind_on) due = j.remind_on;
     else {
@@ -169,12 +194,13 @@ export function buildFollowUps(customers: Customer[], jobs: Job[], today = today
 
   // Annual: every past customer, every year, whether or not they bought again.
   for (const c of customers) {
+    if (c.no_texts) continue;
     const done = jobs.filter((j) => j.customer_id === c.id && j.status === "Completed" && j.job_date);
     if (done.length === 0) continue;
     const first = done.map((j) => j.job_date as string).sort()[0];
     const last = done.map((j) => j.job_date as string).sort().at(-1) as string;
     const anchor = c.last_annual_checkin && c.last_annual_checkin > first ? c.last_annual_checkin : first;
-    const due = addMonths(anchor, 12);
+    const due = later(addMonths(anchor, 12), nextTextDay(c, today), today);
     const latest = done.find((j) => j.job_date === last) ?? done[0];
     out.push({ key: `${c.id}:annual`, kind: "annual", due, days: daysBetween(today, due), customer: c, job: latest });
   }

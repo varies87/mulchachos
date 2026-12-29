@@ -28,7 +28,8 @@ export default function PrivacyPage() {
           details of your estimate, and any photos you attach. We use it to call or
           text you back, price the job, and schedule it. Nothing else. If you sign up for
           a spring reminder, we keep your email to send it, and you can reply
-          &quot;stop&quot; at any time.
+          &quot;stop&quot; at any time. If you tick the box for text reminders, we may
+          text you up to 4 times a year, and you can reply STOP to end them.
         </p>
 
         <h2 className={H2}>Who handles it</h2>

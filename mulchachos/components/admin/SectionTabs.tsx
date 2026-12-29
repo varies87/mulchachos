@@ -9,6 +9,7 @@ export const SECTIONS = {
     { href: "/admin/clients", label: "Everyone" },
     { href: "/admin/quotes", label: "Quotes" },
     { href: "/admin/spring", label: "Reorder" },
+    { href: "/admin/map", label: "Map" },
   ],
   setup: [
     { href: "/admin", label: "Prices" },

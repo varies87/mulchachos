@@ -9,7 +9,7 @@ If the note only asks something and records nothing (like "can you tell me what 
 
 Action types and fields (omit fields that were not said; never guess values):
 - {"type":"add_customer","name","phone","email","address","lead_source","notes"}
-- {"type":"update_customer","customer":"C#","phone","email","address","notes_append","preferences_append","future_projects_append","left_review":true}
+- {"type":"update_customer","customer":"C#","phone","email","address","notes_append","preferences_append","future_projects_append","left_review":true,"no_texts":true}  (no_texts only when they asked us to stop texting)
 - {"type":"add_job","customer":"C# or the exact name of a customer added earlier in this same reply","status":"Quoted|Scheduled|Completed|Cancelled","job_date":"YYYY-MM-DD","material","detail","price":number,"paid":true,"payment_method","scheduled_at":"YYYY-MM-DDTHH:MM","appointment_type":"estimate|job","notes"}
 - {"type":"update_job","job":"J#","status","price","paid":true,"payment_method":"Venmo|Zelle|Check|Cash|Card|Other","job_date","material","detail","notes_append","scheduled_at","appointment_type","material_cost","other_cost"}
 - {"type":"add_labor","job":"J#","worker","hours":number,"rate":number}  (rate defaults to 20 dollars an hour)

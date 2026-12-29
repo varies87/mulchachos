@@ -120,6 +120,7 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
         if (str(a.preferences_append)) patch.preferences = append(cur?.preferences ?? null, str(a.preferences_append));
         if (str(a.future_projects_append)) patch.future_projects = append(cur?.future_projects ?? null, str(a.future_projects_append));
         if (a.left_review === true) patch.left_review = true;
+        if (a.no_texts === true) patch.no_texts = true;
         if (Object.keys(patch).length === 0) { say(false, `Nothing to change for ${c.name}.`); continue; }
         await sb.from("crm_customers").update(patch).eq("id", c.id);
         say(true, `Updated ${c.name}: ${Object.keys(patch).join(", ")}.`);

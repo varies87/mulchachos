@@ -41,6 +41,12 @@ function refresh(customerId?: string) {
   if (customerId) revalidatePath(`/admin/clients/${customerId}`);
 }
 
+/** Remember that a sales text went out, for the four-a-year limit. */
+async function logText(sb: Awaited<ReturnType<typeof requireAdmin>>, customerId: string, kind: string) {
+  const { error } = await sb.from("crm_touches").insert({ customer_id: customerId, kind, sent_on: todayDallas() });
+  if (error) console.error("text log failed:", error.message);
+}
+
 /** Mark a follow-up done or skipped. Annual ones move the next date out a year. */
 export async function completeFollowUp(formData: FormData) {
   const sb = await requireAdmin();
@@ -59,6 +65,8 @@ export async function completeFollowUp(formData: FormData) {
   } else if (jobId && (kind === "48h" || kind === "6mo")) {
     await sb.from("crm_jobs").update({ [kind === "48h" ? "checkin_48h" : "checkin_6mo"]: result }).eq("id", jobId);
   }
+  // Quote follow-ups answer something they asked for, so they don't count toward the limit.
+  if (result === "done" && kind !== "quote") await logText(sb, customerId, kind);
   refresh(customerId);
 }
 
@@ -78,6 +86,7 @@ export async function saveCustomer(formData: FormData) {
     preferences: text(formData.get("preferences")),
     future_projects: text(formData.get("future_projects")),
     left_review: formData.get("left_review") === "on",
+    no_texts: formData.get("no_texts") === "on",
     last_annual_checkin: text(formData.get("last_annual_checkin")),
   };
   if (id) {
@@ -460,6 +469,7 @@ export async function markSpringDone(formData: FormData) {
   const id = text(formData.get("customer_id"));
   if (!id) return;
   await sb.from("crm_customers").update({ last_annual_checkin: todayDallas() }).eq("id", id);
+  if (formData.get("result") !== "skip") await logText(sb, id, "season");
   revalidatePath("/admin/spring");
   revalidatePath("/admin/followups");
 }

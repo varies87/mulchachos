@@ -42,7 +42,8 @@ export default function ReorderCard({ p, waiting = false }: { p: SpringPerson; w
         {!waiting && (
           <form action={markSpringDone}>
             <input type="hidden" name="customer_id" value={p.customer.id} />
-            <button className={BTN + "border border-[var(--line-strong)]"}>Texted or skip</button>
+            <button name="result" value="done" className={BTN + "border border-[var(--line-strong)]"}>Texted</button>
+            <button name="result" value="skip" className={BTN + "text-[var(--muted)]"}>Skip</button>
           </form>
         )}
         {yes}

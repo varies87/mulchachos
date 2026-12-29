@@ -307,6 +307,17 @@ export default function RequestEstimateForm({
         <span>Have a Mulchacho out for an estimate</span>
       </label>}
 
+      {/* Never pre-ticked. The wording is the permission, so keep the whole sentence. */}
+      <label className="flex items-start gap-3">
+        <input type="checkbox" name="text_ok" value="1" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--clay)]" />
+        <span>
+          Text me mulch reminders (optional)
+          <span className="mt-0.5 block text-xs leading-relaxed text-[var(--muted)]">
+            Preston Hollow Mulchachos may send up to 4 automated marketing texts a year to this number. You don&apos;t need to agree to buy anything. Message and data rates may apply. Reply STOP to end.
+          </span>
+        </span>
+      </label>
+
       <div className="flex flex-wrap items-center gap-4">
         <button disabled={pending || uploading} className={BTN}>
           {pending ? "Sending…" : uploading ? "Photos uploading…" : quick ? "Get my price" : "Send my request"}

@@ -105,6 +105,7 @@ export async function submitEstimateRequest(formData: FormData) {
     weed_fabric: weedFabric,
     limited_access: limitedAccess,
     site_visit: siteVisit,
+    text_ok: s("text_ok") === "1",
     // The server total is the real one (it includes weed fabric, which the
     // customer never sees). Fall back to the form only if it can't be rebuilt.
     estimated_total: detail?.quote.total ?? estimatedTotal,

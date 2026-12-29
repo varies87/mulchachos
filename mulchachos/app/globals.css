@@ -118,3 +118,9 @@ textarea {
 body {
   overflow-x: clip;
 }
+
+/* The little card that opens from a pin on the admin map. */
+.customer-pop .maplibregl-popup-content { background: #17191B; color: #F3F4F4; border: 1px solid #41464A; border-radius: 12px; padding: 12px 14px; font-family: inherit; }
+.customer-pop.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: #41464A; }
+.customer-pop.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: #41464A; }
+.customer-pop { z-index: 5; }

@@ -191,6 +191,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         <div className="grid items-end gap-3 sm:grid-cols-2">
           <div><label className={label}>Last annual check-in</label><input name="last_annual_checkin" type="date" defaultValue={cu.last_annual_checkin ?? ""} className={input} /></div>
           <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="left_review" defaultChecked={cu.left_review} /> Left a review</label>
+          <label className="flex items-center gap-2 pb-2.5 text-sm"><input type="checkbox" name="no_texts" defaultChecked={cu.no_texts ?? false} /> Don&apos;t text them (they asked us to stop)</label>
         </div>
         <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">Save</button>
       </form>
