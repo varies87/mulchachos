@@ -76,8 +76,23 @@ export async function submitEstimateRequest(formData: FormData) {
     limitedAccess,
   });
 
+  // Which ad sent them, if the visitor arrived through a tagged link
+  // (see components/UtmCapture.tsx). Plain visits stay "website".
+  let source = "website";
+  try {
+    const raw = (await cookies()).get("phm_utm")?.value;
+    if (raw) {
+      const [src, campaign, content] = decodeURIComponent(raw).split("|");
+      const label = [src, content || campaign].filter(Boolean).join(" · ");
+      if (label) source = label.slice(0, 80);
+    }
+  } catch {
+    source = "website";
+  }
+
   const sb = await supabaseServer();
   const { error } = await sb.from("estimate_requests").insert({
+    source,
     name,
     phone,
     email: email || null,

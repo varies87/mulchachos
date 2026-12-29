@@ -420,7 +420,7 @@ export async function addRequestToTracker(requestId: string) {
         email,
         address: text(r.address),
         zip: text(r.zip),
-        lead_source: "Website",
+        lead_source: r.source && r.source !== "website" ? `Meta ad (${r.source})` : "Website",
         notes: text(r.notes),
       })
       .select("id")
