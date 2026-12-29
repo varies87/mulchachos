@@ -28,7 +28,7 @@ export default async function SiteFooter() {
               {PHONE}
             </a>
             <p className="mt-2 text-sm text-[var(--ink-soft)]">
-              Preston Hollow Mulchachos LLC
+              Mulchachos LLC
             </p>
             <p className="text-sm text-[var(--ink-soft)]">
               Dallas, Texas

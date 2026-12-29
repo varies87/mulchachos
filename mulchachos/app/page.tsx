@@ -90,7 +90,10 @@ export default async function Home() {
 
       <section className="border-b border-[var(--line)] bg-[var(--paper-warm)]">
         <div className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="text-3xl font-extrabold">How it works</h2>
+          <h2 className="text-5xl font-extrabold text-[var(--clay)] sm:text-6xl">Mulchachos</h2>
+          <p className="mt-3 max-w-xl text-lg text-[var(--ink-soft)]">
+            Landscape gardening in Dallas: mulch and rock installed in your flower beds.
+          </p>
           <div className="mt-10 grid gap-10 sm:grid-cols-3">
             {STEPS.map((s) => (
               <div key={s.n}>
