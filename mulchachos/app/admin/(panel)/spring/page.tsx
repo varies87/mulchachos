@@ -1,8 +1,10 @@
 import CopyEmails from "@/components/admin/CopyEmails";
 import PhoneRow from "@/components/admin/PhoneRow";
 import ReorderCard from "@/components/admin/ReorderCard";
+import RockCard from "@/components/admin/RockCard";
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { BAGS_PER_YARD } from "@/lib/pricing";
+import { rockList } from "@/lib/rock";
 import { areaOf, springList, type SpringPerson } from "@/lib/spring";
 import { DAILY_TEXTS, MAX_TEXTS, money, todayDallas } from "@/lib/tracker";
 
@@ -24,6 +26,7 @@ export default async function ReorderPage() {
   const hardwood = (mulch ?? []).find((m) => /hardwood/i.test(m.name)) ?? mulch?.[0];
   const rate = hardwood ? Math.round((Number(hardwood.cost_per_yard) / BAGS_PER_YARD) * 100) / 100 : 8;
   const { round, open, best, inWinter, winter, people, texted, noPhone } = springList(customers, jobs, today, rate);
+  const rock = rockList(customers, jobs, today);
   const left = Math.max(0, DAILY_TEXTS - (sent ?? 0));
   const ten = best.slice(0, open ? left : DAILY_TEXTS);
   const opens = new Date(round.opens + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
@@ -59,6 +62,23 @@ export default async function ReorderPage() {
           </>
         )}
       </section>
+
+      {(rock.ask.length > 0 || rock.asked.length > 0) && (
+        <section className="mt-8">
+          <h2>Offer them rock</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">Mulch customers who have never bought rock, most likely first. It counts as one of their {MAX_TEXTS} texts a year.</p>
+          <div className="mt-3 space-y-3">
+            <Fold title="To ask" n={rock.ask.length}>
+              <ul className="mt-4 space-y-3">{rock.ask.map((p) => <RockCard key={p.customer.id} p={p} />)}</ul>
+            </Fold>
+            {rock.asked.length > 0 && (
+              <Fold title="Asked" n={rock.asked.length}>
+                <ul className="mt-4 space-y-3">{rock.asked.map((p) => <RockCard key={p.customer.id} p={p} waiting />)}</ul>
+              </Fold>
+            )}
+          </div>
+        </section>
+      )}
 
       {inWinter && !open && (
         <section className="mt-8">

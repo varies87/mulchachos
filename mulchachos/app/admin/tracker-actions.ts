@@ -474,6 +474,28 @@ export async function markSpringDone(formData: FormData) {
   revalidatePath("/admin/followups");
 }
 
+/** What came of offering rock to a mulch customer: texted, skipped, or interested. */
+export async function rockAnswer(formData: FormData) {
+  const sb = await requireAdmin();
+  const id = text(formData.get("customer_id"));
+  const result = String(formData.get("result"));
+  if (!id) return;
+  const { data: cur } = await sb.from("crm_customers").select("rock_asked_on").eq("id", id).maybeSingle();
+  if (!cur) return;
+  const already = cur.rock_asked_on === todayDallas();
+  await sb.from("crm_customers").update({ rock_asked_on: todayDallas() }).eq("id", id);
+  if (result === "done" && !already) await logText(sb, id, "rock");
+  if (result === "yes") {
+    // A double tap must not open two leads.
+    const { data: open } = await sb.from("crm_jobs").select("id").eq("customer_id", id).eq("material", "Rock").in("status", ["Quoted", "Scheduled"]).limit(1);
+    if (!open || open.length === 0) {
+      await sb.from("crm_jobs").insert({ customer_id: id, status: "Quoted", material: "Rock", detail: "Interested in rock, needs a look and a price", quote_anchor: todayDallas() });
+    }
+  }
+  revalidatePath("/admin/spring");
+  refreshJob(id);
+}
+
 /** They want the same again. Goes to Schedule under "Needs a time". */
 export async function bookReorder(formData: FormData) {
   const sb = await requireAdmin();

@@ -18,6 +18,7 @@ export interface Customer {
   geo_address?: string | null;
   text_ok_at?: string | null; // ticked "text me reminders" on the website
   no_texts?: boolean; // asked us to stop
+  rock_asked_on?: string | null; // last time we offered them rock
   texts?: string[]; // days we sent them a sales text, last 12 months
 }
 
