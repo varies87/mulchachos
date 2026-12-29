@@ -1,7 +1,8 @@
 import { finishJob, acceptQuote } from "@/app/admin/tracker-actions";
-import type { Job } from "@/lib/tracker";
+import { LABOR_RATE, type Job } from "@/lib/tracker";
 
 const METHODS = ["Zelle", "Venmo", "Check", "Cash", "Card", "Other"];
+const FIELD = "mt-1 block rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 text-sm ";
 const BTN = "rounded-lg px-4 py-2.5 text-sm font-medium ";
 
 /** The two things that happen to every job, without opening the edit form. */
@@ -33,6 +34,21 @@ export default function JobActions({ job }: { job: Job }) {
               {METHODS.map((m) => <option key={m}>{m}</option>)}
             </select>
           </label>
+          <div className="flex w-full flex-wrap items-end gap-2">
+            <label className="text-xs text-[var(--muted)]">
+              Materials cost you
+              <input name="material_cost" type="number" inputMode="decimal" step="0.01" min="0" defaultValue={job.material_cost ?? ""} placeholder="$" className={FIELD + "w-32"} />
+            </label>
+            <label className="text-xs text-[var(--muted)]">
+              Crew hours
+              <input name="hours" type="number" inputMode="decimal" step="0.25" min="0" placeholder={`at $${LABOR_RATE}/hr`} className={FIELD + "w-28"} />
+            </label>
+            <label className="text-xs text-[var(--muted)]">
+              Who
+              <input name="worker" autoComplete="off" className={FIELD + "w-28"} />
+            </label>
+          </div>
+          <p className="w-full text-xs text-[var(--muted)]">Costs are optional. With them, you see what you kept.</p>
           <button className={BTN + "bg-[var(--clay)] text-white"}>Save</button>
         </form>
       </details>

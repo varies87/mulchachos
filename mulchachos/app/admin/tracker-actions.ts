@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
-import { todayDallas } from "@/lib/tracker";
+import { LABOR_RATE, todayDallas } from "@/lib/tracker";
 import { sendFromHarrison } from "@/lib/notify";
 import { buildQuotePdf, quoteFileName, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
 import { archiveQuote } from "@/lib/quote-store";
@@ -510,22 +510,29 @@ export async function acceptQuote(formData: FormData) {
   refreshJob(String(formData.get("customer_id")));
 }
 
-/** Finished, with the final price and how they paid (or not yet). */
+/** Finished, with the final price, how they paid (or not yet), and what it cost if he has it. */
 export async function finishJob(formData: FormData) {
   const sb = await requireAdmin();
   const id = String(formData.get("job_id"));
-  const { data: cur } = await sb.from("crm_jobs").select("job_date").eq("id", id).maybeSingle();
-  if (!cur) return;
+  const { data: cur } = await sb.from("crm_jobs").select("job_date,status").eq("id", id).maybeSingle();
+  // Already finished: a second tap must not add the crew hours twice.
+  if (!cur || cur.status === "Completed") return;
   const today = todayDallas();
   const method = text(formData.get("payment_method"));
   const price = numOrNull(formData.get("price"));
-  await sb.from("crm_jobs").update({
+  const materialCost = numOrNull(formData.get("material_cost"));
+  const hours = numOrNull(formData.get("hours"));
+  const { error } = await sb.from("crm_jobs").update({
     status: "Completed",
     // Keep the date it was booked for, unless that is still ahead of us.
     job_date: cur.job_date && cur.job_date <= today ? cur.job_date : today,
     paid: !!method,
     ...(method ? { payment_method: method } : {}),
     ...(price != null ? { price } : {}),
+    ...(materialCost != null ? { material_cost: materialCost } : {}),
   }).eq("id", id);
+  if (!error && hours) {
+    await sb.from("crm_labor").insert({ job_id: id, worker: text(formData.get("worker")) ?? "", hours, rate: LABOR_RATE });
+  }
   refreshJob(String(formData.get("customer_id")));
 }

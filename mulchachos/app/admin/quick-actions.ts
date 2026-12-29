@@ -195,6 +195,14 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
       say(false, "One change didn't save.");
     }
   }
+  // A job was just finished with no costs mentioned: ask once, so profit is real.
+  const acts = (parsed.actions ?? []).slice(0, 12);
+  for (const a of acts) {
+    const j = str(a.type) === "update_job" && a.status === "Completed" ? jobOf(a) : null;
+    if (!j || num(a.material_cost) != null || acts.some((b) => ["add_labor", "add_expense"].includes(str(b.type) ?? "") && jobOf(b)?.id === j.id)) continue;
+    const who = name(j.customer_id);
+    say(false, `What did ${who}'s job cost you? Say it like "${who}: materials $180, Luke 3 hours".`);
+  }
   for (const q of (parsed.questions ?? []).slice(0, 4)) if (str(q)) say(false, String(q));
   if (results.length === 0) say(false, "I didn't find anything to record in that.");
 
