@@ -4,6 +4,8 @@ import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import JobPhotoUploader from "@/components/admin/JobPhotoUploader";
 import EmailQuote from "@/components/admin/EmailQuote";
 import ConfirmDelete from "@/components/admin/ConfirmDelete";
+import Timeline from "@/components/admin/Timeline";
+import { relationships } from "@/lib/lifecycle";
 import JobActions from "@/components/admin/JobActions";
 import { tidyNotes } from "@/lib/people";
 import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
@@ -64,12 +66,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     createdAt: r.created_at as string,
     url: quoteUrls.get(r.pdf_path as string) ?? null,
   }));
-  const spent = jobs.filter((x) => x.status === "Completed").reduce((s, x) => s + (x.price ?? 0), 0);
 
   return (
     <main className="mx-auto max-w-2xl px-5 py-8">
       <Link href="/admin/clients" className="text-sm text-[var(--muted)] hover:text-[var(--ink)]">
-        ← Clients
+        ← People
       </Link>
       <h1 className={DISPLAY + " mt-3 text-3xl font-extrabold tracking-tight"}>{cu.name}</h1>
       <p className={MONO + " mt-1 text-sm"}>
@@ -86,7 +87,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         )}
       </p>
       {cu.address && <p className="mt-1 text-sm text-[var(--ink-soft)]">{cu.address}</p>}
-      {spent > 0 && <p className="mt-2 text-sm text-[var(--muted)]">{money(spent)} spent with you so far.</p>}
+      <Timeline customer={cu} jobs={jobs} rel={relationships([cu], jobs).get(cu.id)!} />
 
       <QuoteLog rows={quoteRows} />
 

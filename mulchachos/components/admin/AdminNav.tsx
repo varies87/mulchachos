@@ -18,7 +18,7 @@ const MAIN: Item[] = [
   { href: "/admin/spring", label: "Spring list", icon: "spring" },
   { href: "/admin/quotes", label: "Quotes", icon: "quotes" },
   { href: "/admin/schedule", label: "Schedule", icon: "schedule" },
-  { href: "/admin/clients", label: "Clients", icon: "clients" },
+  { href: "/admin/clients", label: "People", icon: "clients" },
   { href: "/admin/money", label: "Money", icon: "money", badge: "unpaid" },
   { href: "/admin/tools", label: "Tools", icon: "tools" },
 ];

@@ -95,11 +95,36 @@ export default async function TodayPage() {
   const monthName = new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
   const yearDone = jobs.filter((x) => x.status === "Completed" && x.job_date?.startsWith(today.slice(0, 4)));
   const yearRevenue = yearDone.reduce((s, x) => s + (x.price ?? 0), 0);
+  const hour = Number(new Date().toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/Chicago" }));
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+
+  // One or two sentences, the way an assistant would open the day.
+  const waiting = requests.length + (msgCount ?? 0);
+  const first = agenda[0];
+  const firstAt = first ? wallParts(first.scheduled_at as string) : null;
+  const oldest = [...requests].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  const brief = [
+    waiting > 0
+      ? waiting === 1 && oldest && oldest.name !== "No name given"
+        ? `${oldest.name} is waiting to hear from you.`
+        : `${waiting} ${waiting === 1 ? "person is" : "people are"} waiting to hear from you.`
+      : due.length > 0
+        ? due.length === 1 ? `${due[0].customer.name} is due for a check-in.` : `${due.length} people are due for a check-in.`
+        : unpaid.length > 0
+          ? `You're owed ${money(unpaidTotal)}.`
+          : "Nobody is waiting on you.",
+    first && firstAt
+      ? `${firstAt.date === today ? "Today" : "Tomorrow"} starts with ${byId.get(first.customer_id)?.name ?? "a job"} at ${timeLabel(first.scheduled_at as string)}.`
+      : needsTime.length > 0
+        ? `${byId.get(needsTime[0].customer_id)?.name ?? "A job"} still needs a time.`
+        : "Nothing on the calendar through tomorrow.",
+  ].join(" ");
   const allClear = requests.length + (msgCount ?? 0) + due.length + unpaid.length + agenda.length === 0;
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
-      <h1>{new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}</h1>
+      <h1>{greeting}, Harrison.</h1>
+      <p className="mt-1.5 text-[var(--ink-soft)]">{brief}</p>
 
       <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] !bg-[var(--line)]">
         <Figure label={monthName} value={money(monthRevenue)} sub={`${monthDone.length} ${monthDone.length === 1 ? "job" : "jobs"}`} />
