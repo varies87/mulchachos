@@ -30,7 +30,7 @@ export default function SectionTabs() {
   const tabs = Object.values(SECTIONS).find((s) => s.some((t) => t.href === path));
   if (!tabs) return null;
   return (
-    <nav aria-label="Section" className="mx-auto flex max-w-3xl gap-1 overflow-x-auto px-5 pt-6">
+    <nav aria-label="Section" className="mx-auto flex max-w-3xl gap-1 overflow-x-auto pl-5 pr-16 pt-6 md:pr-5">
       {tabs.map((t) => {
         const on = t.href === path;
         return (

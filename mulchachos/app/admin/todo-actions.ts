@@ -17,7 +17,7 @@ export async function addTodo(what: string, due: string): Promise<boolean> {
   if (!text) return false;
   const { error } = await sb.from("crm_todos").insert({ what: text, due_on: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : null });
   if (error) console.error("add to-do failed:", error.message);
-  revalidatePath("/admin/today");
+  revalidatePath("/admin", "layout");
   return !error;
 }
 
@@ -26,6 +26,6 @@ export async function setTodoDone(id: string, done: boolean): Promise<boolean> {
   const sb = await requireAdmin();
   const { error } = await sb.from("crm_todos").update({ done_at: done ? new Date().toISOString() : null }).eq("id", id);
   if (error) console.error("to-do failed:", error.message);
-  revalidatePath("/admin/today");
+  revalidatePath("/admin", "layout");
   return !error;
 }

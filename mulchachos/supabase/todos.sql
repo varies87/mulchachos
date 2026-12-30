@@ -31,7 +31,7 @@ begin
       and t.created_at at time zone 'America/Chicago' < t.due_on + coalesce(t.due_time, time '08:00')
     returning t.what)
   insert into public.crm_notices (title, body, tag, path)
-  select case when count(*) = 1 then 'To do' else count(*) || ' things to do' end, left(string_agg(what, ', '), 300), 'todo-' || local::date, '/admin/today'
+  select case when count(*) = 1 then 'To do' else count(*) || ' things to do' end, left(string_agg(what, ', '), 300), 'todo-' || local::date, '/admin/today?todo=1'
   from due having count(*) > 0;
 
   with due as (

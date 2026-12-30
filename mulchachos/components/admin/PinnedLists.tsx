@@ -10,7 +10,7 @@ const X = () => (
 );
 
 /** Jarvis's lists, at the top of every page until they are X'd out. */
-export default function PinnedLists() {
+export default function PinnedLists({ bar }: { bar?: React.ReactNode }) {
   const path = usePathname();
   const raw = useSyncExternalStore(subscribePinned, readPinned, () => "");
   const lists = useMemo(() => parsePinned(raw), [raw]);
@@ -23,11 +23,12 @@ export default function PinnedLists() {
   const newest = lists[0]?.id ?? "";
   useEffect(() => { if (Date.now() - Number(newest) < 3000) setOpen(true); }, [newest]);
 
-  if (lists.length === 0) return null;
+  if (lists.length === 0) return <div className="sticky top-0 z-20 h-0">{bar}</div>;
   const left = lists.reduce((n, l) => n + l.people.length, 0);
 
   return (
-    <section aria-label="Jarvis's lists" className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--bar)]">
+    <div className="sticky top-0 z-20">
+    <section aria-label="Jarvis's lists" className="border-b border-[var(--line)] bg-[var(--bar)]">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-12 w-full items-center gap-3 px-5 text-left text-sm">
         <span className="min-w-0 flex-1 truncate font-semibold">{lists.length === 1 ? lists[0].title : `${lists.length} lists from Jarvis`}</span>
         <span className="shrink-0 text-[var(--muted)]">{left} left</span>
@@ -61,5 +62,7 @@ export default function PinnedLists() {
         </div>
       )}
     </section>
+    {!open && bar}
+    </div>
   );
 }

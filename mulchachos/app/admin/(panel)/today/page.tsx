@@ -4,7 +4,6 @@ import { markPaid } from "../../tracker-actions";
 import CrewDone, { loadCrewDone } from "@/components/admin/CrewDone";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
 import CrewStatus from "@/components/admin/CrewStatus";
-import Todos from "@/components/admin/Todos";
 import { getTodos } from "@/lib/todos";
 import NotifyCard from "@/components/crew/NotifyCard";
 import { crewState, type ClockRow, type JobCrew } from "@/lib/crew";
@@ -156,9 +155,7 @@ export default async function TodayPage() {
       <h1>{greeting}, Harrison.</h1>
       <p className="mt-1.5 text-[var(--ink-soft)]">{brief}</p>
 
-      <Todos list={todos} today={today} />
-
-      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] !bg-[var(--line)]">
+      <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] !bg-[var(--line)]">
         <Figure label={monthName} value={money(monthRevenue)} sub={`${monthDone.length} ${monthDone.length === 1 ? "job" : "jobs"}`} />
         <Figure label={today.slice(0, 4)} value={money(yearRevenue)} sub={`${yearDone.length} jobs`} />
       </dl>

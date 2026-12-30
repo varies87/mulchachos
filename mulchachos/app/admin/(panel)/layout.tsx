@@ -5,7 +5,9 @@ import { signOut } from "../actions";
 import SectionTabs from "@/components/admin/SectionTabs";
 import AdminNav, { type NavCounts } from "@/components/admin/AdminNav";
 import PinnedLists from "@/components/admin/PinnedLists";
-import { buildFollowUps } from "@/lib/tracker";
+import Todos from "@/components/admin/Todos";
+import { getTodos } from "@/lib/todos";
+import { buildFollowUps, todayDallas } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -26,12 +28,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Signed in is not the same as allowed. The allowlist is the real gate,
   // and RLS enforces it again at the database.
   // The badge counts load alongside it; RLS returns nothing to anyone else.
-  const [{ data: admin }, { count: requests }, { count: messages }, customers, jobs] = await Promise.all([
+  const [{ data: admin }, { count: requests }, { count: messages }, customers, jobs, todos] = await Promise.all([
     sb.from("admins").select("email").eq("email", email).maybeSingle(),
     sb.from("estimate_requests").select("id", { count: "exact", head: true }).eq("status", "new"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
     getCustomers(),
     getJobs(),
+    getTodos(sb),
   ]);
 
   if (!admin) {
@@ -63,7 +66,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="admin-shell min-h-screen">
       <AdminNav counts={counts} signOut={signOut} />
-      <div className="pb-32 pt-[env(safe-area-inset-top)] md:pb-10 md:pl-60"><PinnedLists /><SectionTabs />{children}</div>
+      <div className="pb-32 pt-[env(safe-area-inset-top)] md:pb-10 md:pl-60"><PinnedLists bar={<Todos list={todos} today={todayDallas()} />} /><SectionTabs />{children}</div>
     </div>
   );
 }

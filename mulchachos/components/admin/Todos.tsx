@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { addTodo, setTodoDone } from "@/app/admin/todo-actions";
 import { dayLabel, timeLabel, type Todo } from "@/lib/tracker";
 
 const SHOW = 6;
 
-/** The checklist. Tap a line to cross it off, tap it again to put it back. */
+/** A red mark in the corner of every page while anything is left. It opens the checklist: tap a line to cross it off, tap it again to put it back. */
 export default function Todos({ list, today }: { list: Todo[]; today: string }) {
   const router = useRouter();
   const [what, setWhat] = useState("");
@@ -17,6 +17,22 @@ export default function Todos({ list, today }: { list: Todo[]; today: string }) 
   const [all, setAll] = useState(false);
   const [err, setErr] = useState("");
   const [adding, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const path = usePathname();
+  const last = useRef(path);
+  useEffect(() => { if (last.current !== path) { last.current = path; setOpen(false); } }, [path]); // close after choosing a page
+  // A reminder on his phone opens straight to the list.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("todo") !== "1") return;
+    setOpen(true);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [open]);
 
   const done = (t: Todo) => flip[t.id] ?? !!t.done_at;
   // Lines keep their place when crossed off, so nothing jumps under his thumb.
@@ -43,10 +59,18 @@ export default function Todos({ list, today }: { list: Todo[]; today: string }) 
   }
 
   return (
-    <section className="mt-6">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg">To do</h2>
-        {rows.length > 0 && <span className="text-sm text-[var(--muted)]">{left === 0 ? "All done" : `${left} left`}</span>}
+    <div className="relative">
+      <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-label={left ? `To do, ${left} left` : "To do, nothing left"} className="absolute right-2.5 top-2.5 flex h-12 w-12 items-center justify-center">
+        <span aria-hidden="true" className={"flex h-9 w-9 items-center justify-center rounded-full text-xl font-extrabold leading-none " + (left ? "bg-[#D92D20] text-white shadow-lg" : "border border-[var(--line-strong)] bg-[var(--bar)] text-[var(--muted)]")}>
+          {left ? "!" : <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 13l4 4L19 7" /></svg>}
+        </span>
+      </button>
+      {open && <>
+      <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="fixed inset-0 z-[60] bg-black/70" />
+      <section role="dialog" aria-label="To do" className="fixed inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-[70] mx-auto max-h-[80vh] max-w-md overflow-y-auto rounded-2xl border border-[var(--line)] bg-[var(--bar)] p-4 shadow-2xl md:left-auto md:right-5 md:mx-0 md:w-[26rem]">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg">To do{rows.length > 0 && <span className="ml-2.5 text-sm font-normal text-[var(--muted)]">{left === 0 ? "All done" : `${left} left`}</span>}</h2>
+        <button type="button" onClick={() => setOpen(false)} className="-my-2 min-h-11 px-1 text-sm text-[var(--muted)]">Close</button>
       </div>
       <div className="mt-3 overflow-hidden rounded-xl border border-[var(--line)]">
         <ul className="divide-y divide-[var(--line)]">
@@ -79,6 +103,8 @@ export default function Todos({ list, today }: { list: Todo[]; today: string }) 
         </form>
       </div>
       {err && <p role="alert" className="mt-2 text-sm text-[var(--danger)]">{err}</p>}
-    </section>
+      </section>
+      </>}
+    </div>
   );
 }
