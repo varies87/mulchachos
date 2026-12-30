@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { markPaid } from "../../tracker-actions";
+import CrewDone, { loadCrewDone } from "@/components/admin/CrewDone";
 import {
   addDays,
   buildFollowUps,
@@ -40,13 +41,14 @@ function ago(iso: string) {
 
 export default async function TodayPage() {
   const sb = await getSb();
-  const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }] = await Promise.all([
+  const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }, crewDone] = await Promise.all([
     getCustomers(),
     getJobs(),
     sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit").eq("status", "new").order("created_at", { ascending: false }),
     sb.from("crm_labor").select("*"),
     sb.from("crm_expenses").select("*"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
+    loadCrewDone(sb),
   ]);
   const labor = (lab ?? []) as Labor[];
   const expenses = (exp ?? []) as Expense[];
@@ -103,8 +105,11 @@ export default async function TodayPage() {
   const first = agenda[0];
   const firstAt = first ? wallParts(first.scheduled_at as string) : null;
   const oldest = [...requests].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+  const crewNote = crewDone.length === 1
+    ? `${crewDone[0].reports.map((r) => r.who).join(" and ")} finished ${crewDone[0].job.crm_customers?.name ?? "a job"}. Check it below.`
+    : `The crew finished ${crewDone.length} jobs. Check them below.`;
   const brief = [
-    waiting > 0
+    crewDone.length > 0 ? crewNote : waiting > 0
       ? waiting === 1 && oldest && oldest.name !== "No name given"
         ? `${oldest.name} is waiting to hear from you.`
         : `${waiting} ${waiting === 1 ? "person is" : "people are"} waiting to hear from you.`
@@ -119,7 +124,7 @@ export default async function TodayPage() {
         ? `${byId.get(needsTime[0].customer_id)?.name ?? "A job"} still needs a time.`
         : "Nothing on the calendar through tomorrow.",
   ].join(" ");
-  const allClear = requests.length + (msgCount ?? 0) + due.length + unpaid.length + agenda.length === 0;
+  const allClear = requests.length + (msgCount ?? 0) + due.length + unpaid.length + agenda.length + crewDone.length === 0;
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
@@ -140,6 +145,12 @@ export default async function TodayPage() {
       </div>
 
       {allClear && <p className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">Nothing needs you.</p>}
+
+      {crewDone.length > 0 && (
+        <Block title="Crew finished" sub="Nothing is saved until you check it.">
+          <ul className="space-y-3">{crewDone.map((d) => <CrewDone key={d.job.id} d={d} />)}</ul>
+        </Block>
+      )}
 
       <Block title="Today and tomorrow" href="/admin/schedule" cta="Full schedule">
         {agenda.length === 0 ? (

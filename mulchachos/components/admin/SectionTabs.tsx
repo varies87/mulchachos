@@ -11,6 +11,10 @@ export const SECTIONS = {
     { href: "/admin/spring", label: "Reorder" },
     { href: "/admin/map", label: "Map" },
   ],
+  schedule: [
+    { href: "/admin/schedule", label: "Calendar" },
+    { href: "/admin/crew", label: "Crew" },
+  ],
   setup: [
     { href: "/admin", label: "Prices" },
     { href: "/admin/photos", label: "Photos" },

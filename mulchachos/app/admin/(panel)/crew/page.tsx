@@ -1,0 +1,61 @@
+import { headers } from "next/headers";
+import { getSb } from "@/lib/admin-data";
+import { addCrew, setCrewActive } from "../../crew-actions";
+import { smsHref } from "@/lib/tracker";
+import type { CrewMember } from "@/lib/crew";
+import CopyLink from "@/components/admin/CopyLink";
+
+export const dynamic = "force-dynamic";
+
+const input = "w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 text-sm focus:border-[var(--clay)] focus:outline-none";
+const btn = "rounded-lg border border-[var(--line-strong)] px-3.5 py-2.5 text-sm";
+
+export default async function CrewPage() {
+  const sb = await getSb();
+  const { data } = await sb.from("crm_crew").select("*").order("active", { ascending: false }).order("name");
+  const crew = (data ?? []) as CrewMember[];
+  const h = await headers();
+  const host = h.get("host") ?? "www.prestonhollowmulchachos.com";
+  const base = `${host.startsWith("localhost") ? "http" : "https"}://${host}`;
+
+  return (
+    <main className="mx-auto max-w-3xl px-5 py-8">
+      <h1>Crew</h1>
+      <p className="mt-1.5 text-[var(--ink-soft)]">Each guy gets his own link. No sign-in. He sees only the jobs you put him on, and never a price.</p>
+
+      <ul className="mt-5 space-y-3">
+        {crew.map((c) => {
+          const first = c.name.split(/\s+/)[0];
+          const link = `${base}/crew/${c.key}`;
+          const text = `Hey ${first}, here's your Mulchachos job link: ${link} Open it and follow the steps at the top to put it on your home screen. It's just for you, so don't share it.`;
+          return (
+            <li key={c.id} className={"rounded-xl border border-[var(--line)] p-4 " + (c.active ? "" : "opacity-60")}>
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-lg font-semibold">{c.name}</p>
+                <span className={"text-sm " + (!c.active ? "text-[var(--muted)]" : c.opened_at ? "text-[var(--success)]" : "text-[var(--amber)]")}>
+                  {!c.active ? "Link is off" : c.installed_at ? "On his home screen" : c.opened_at ? "Opened it" : "Hasn't opened it"}
+                </span>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {c.active && c.phone && <a href={smsHref(c.phone, text) ?? undefined} className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-sm font-medium text-white">Text {first} his link</a>}
+                {c.active && <CopyLink link={link} className={btn} />}
+                <form action={setCrewActive}>
+                  <input type="hidden" name="id" value={c.id} />
+                  <input type="hidden" name="on" value={c.active ? "0" : "1"} />
+                  <button className={btn + (c.active ? " text-[var(--danger)]" : "")}>{c.active ? "Shut off his link" : "Turn on with a new link"}</button>
+                </form>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <form action={addCrew} className="mt-6 grid gap-3 rounded-xl border border-[var(--line)] p-4 sm:grid-cols-[1fr_1fr_auto]">
+        <input name="name" required placeholder="Name" autoComplete="off" className={input} />
+        <input name="phone" type="tel" placeholder="Cell number" autoComplete="off" className={input} />
+        <button className="rounded-lg bg-[var(--clay)] px-5 py-3 text-sm font-medium text-white">Add him</button>
+      </form>
+      <p className="mt-3 text-sm text-[var(--muted)]">To give someone a job, open it in the Calendar and tap Pick the crew.</p>
+    </main>
+  );
+}

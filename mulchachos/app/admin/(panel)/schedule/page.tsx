@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { getCustomers, getJobs } from "@/lib/admin-data";
+import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
+import AssignCrew from "@/components/admin/AssignCrew";
+import type { CrewMember, JobCrew } from "@/lib/crew";
 import JobActions from "@/components/admin/JobActions";
 import CustomerPicker from "@/components/admin/CustomerPicker";
 import { createAppointment, setAppointment } from "../../tracker-actions";
@@ -32,7 +34,14 @@ const longDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("e
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { d: dParam } = await searchParams;
-  const [customerList, jobs] = await Promise.all([getCustomers(), getJobs()]);
+  const sb = await getSb();
+  const [customerList, jobs, { data: crewRows }, { data: onJobs }] = await Promise.all([
+    getCustomers(), getJobs(),
+    sb.from("crm_crew").select("*").eq("active", true).order("name"),
+    sb.from("crm_job_crew").select("*"),
+  ]);
+  const crew = (crewRows ?? []) as CrewMember[];
+  const assigned = (id: string) => ((onJobs ?? []) as JobCrew[]).filter((a) => a.job_id === id).map((a) => a.crew_id);
   const customers = new Map(customerList.map((x) => [x.id, x]));
   const today = todayDallas();
   const selected = dParam && /^\d{4}-\d{2}-\d{2}$/.test(dParam) ? dParam : today;
@@ -107,7 +116,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         ) : (
           <ul className="mt-3 space-y-3">
             {items.map((x) => (
-              <Appt key={x.id} x={x} cu={customers.get(x.customer_id)} />
+              <Appt key={x.id} x={x} cu={customers.get(x.customer_id)} crew={crew} on={assigned(x.id)} />
             ))}
           </ul>
         )}
@@ -165,7 +174,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   );
 }
 
-function Appt({ x, cu }: { x: Job; cu?: Customer }) {
+function Appt({ x, cu, crew, on }: { x: Job; cu?: Customer; crew: CrewMember[]; on: string[] }) {
   const map = mapsHref(cu?.address ?? null);
   const isEst = x.appointment_type === "estimate";
   return (
@@ -187,6 +196,7 @@ function Appt({ x, cu }: { x: Job; cu?: Customer }) {
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. Just confirming ${isEst ? "our estimate visit" : "your job"} for ${dayLabel(wallParts(x.scheduled_at as string).date)} at ${timeLabel(x.scheduled_at as string)}. Does that still work?`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Confirm by text</a>}
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. We're on our way!`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">On our way</a>}
       </div>
+      {!isEst && x.status === "Scheduled" && <AssignCrew job={x} crew={crew} on={on} />}
       {!isEst && <JobActions job={x} />}
       <details className="mt-3">
         <summary className="cursor-pointer text-sm text-[var(--clay)]">Reschedule or add the estimate price</summary>

@@ -62,6 +62,7 @@ export interface Job {
   remind_on: string | null; // "ask me again on this date"
   quote_anchor: string | null; // when the quote last became live again
   quote_notes: string | null; // Harrison's notes for writing this job's quote
+  crew_note?: string | null; // the only notes the crew sees
   text_draft?: string | null; // a text written for this person, used once
   quote_draft: unknown; // the quote being worked on, saved as he types
   created_at: string;

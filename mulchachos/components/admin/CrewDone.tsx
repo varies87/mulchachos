@@ -1,0 +1,80 @@
+import Link from "next/link";
+import type { getSb } from "@/lib/admin-data";
+import { approveCrew } from "@/app/admin/crew-actions";
+import { LABOR_RATE, money, type Job } from "@/lib/tracker";
+import type { CrewReport } from "@/lib/crew";
+
+export interface Done {
+  job: Job & { crm_customers: { name: string } | null };
+  reports: (CrewReport & { who: string })[]; waiting: string[]; photos: string[];
+}
+
+/** Jobs where the crew sent their hours and Harrison hasn't checked them. */
+export async function loadCrewDone(sb: Awaited<ReturnType<typeof getSb>>): Promise<Done[]> {
+  const { data: open } = await sb.from("crm_crew_reports").select("*").is("approved_at", null).order("sent_at");
+  if (!open?.length) return [];
+  const ids = [...new Set(open.map((r) => r.job_id as string))];
+  const [{ data: jobs }, { data: crew }, { data: on }, { data: all }, { data: pics }] = await Promise.all([
+    sb.from("crm_jobs").select("*,crm_customers(name)").in("id", ids),
+    sb.from("crm_crew").select("id,name"),
+    sb.from("crm_job_crew").select("*").in("job_id", ids),
+    sb.from("crm_crew_reports").select("job_id,crew_id").in("job_id", ids),
+    sb.from("crm_crew_photos").select("job_id,path").in("job_id", ids).eq("uploaded", true),
+  ]);
+  const { data: urls } = pics?.length ? await sb.storage.from("job-photos").createSignedUrls(pics.map((p) => p.path), 3600) : { data: [] };
+  const name = (id: string) => crew?.find((c) => c.id === id)?.name.split(/\s+/)[0] ?? "Crew";
+  return ids.flatMap((id) => {
+    const job = jobs?.find((j) => j.id === id) as Done["job"] | undefined;
+    if (!job) return [];
+    return [{
+      job,
+      reports: (open as CrewReport[]).filter((r) => r.job_id === id).map((r) => ({ ...r, who: name(r.crew_id) })),
+      waiting: (on ?? []).filter((o) => o.job_id === id && !all?.some((r) => r.job_id === id && r.crew_id === o.crew_id)).map((o) => name(o.crew_id)),
+      photos: (pics ?? []).filter((p) => p.job_id === id).map((p) => urls?.find((u) => u.path === p.path)?.signedUrl).filter((u): u is string => !!u),
+    }];
+  });
+}
+
+const F = "mt-1 block w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-2.5 text-sm";
+const L = "text-xs text-[var(--muted)]";
+
+export default function CrewDone({ d }: { d: Done }) {
+  const { job, reports, waiting, photos } = d;
+  const used = reports.filter((r) => r.amount != null).sort((a, b) => Number(b.amount) - Number(a.amount))[0];
+  const hours = reports.reduce((s, r) => s + Number(r.hours), 0);
+  return (
+    <li className="rounded-xl border border-[var(--line)] p-4">
+      <Link href={`/admin/clients/${job.customer_id}`} className="text-lg font-semibold">{job.crm_customers?.name ?? "Unknown"}</Link>
+      <p className="text-sm text-[var(--ink-soft)]">
+        {reports.map((r) => `${r.who}: ${Number(r.hours)} hr${r.amount != null ? `, ${Number(r.amount)} ${r.unit}` : ""}`).join(" · ")}
+      </p>
+      {reports.filter((r) => r.note).map((r) => <p key={r.id} className="mt-2 text-sm">{r.who} says: {r.note}</p>)}
+      {waiting.length > 0 && <p className="mt-2 text-sm text-[var(--amber)]">Still waiting on {waiting.join(" and ")}.</p>}
+      {photos.length > 0 && (
+        <div className="mt-3 flex gap-2 overflow-x-auto">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {photos.map((u) => <a key={u} href={u} target="_blank" rel="noreferrer" className="shrink-0"><img src={u} alt="Finished job" className="h-20 w-20 rounded-lg object-cover" /></a>)}
+        </div>
+      )}
+      <form action={approveCrew} className="mt-3 grid grid-cols-2 gap-3">
+        <input type="hidden" name="job_id" value={job.id} />
+        <input type="hidden" name="unit" value={used?.unit ?? "bags"} />
+        {reports.map((r) => <input key={r.id} type="hidden" name="report" value={r.id} />)}
+        <label className={L}>Final price<input name="price" type="number" inputMode="decimal" step="0.01" min="0" defaultValue={job.price ?? ""} placeholder="$" className={F} /></label>
+        <label className={L}>Paid with
+          <select name="payment_method" defaultValue={job.payment_method ?? ""} className={F}>
+            <option value="">Not paid yet</option>
+            {["Zelle", "Venmo", "Check", "Cash", "Card", "Other"].map((m) => <option key={m}>{m}</option>)}
+          </select>
+        </label>
+        <label className={L}>Materials cost you<input name="material_cost" type="number" inputMode="decimal" step="0.01" min="0" defaultValue={job.material_cost ?? ""} placeholder="$" className={F} /></label>
+        <label className={L}>{used?.unit === "yards" ? "Yards used" : "Bags used"}<input name="amount" type="number" inputMode="decimal" step="0.01" min="0" defaultValue={used?.amount != null ? Number(used.amount) : ""} className={F} /></label>
+        {reports.map((r) => <label key={r.id} className={L}>{r.who}&apos;s hours<input name={"hours_" + r.id} type="number" inputMode="decimal" step="0.25" min="0" defaultValue={Number(r.hours)} className={F} /></label>)}
+        <div className="col-span-2 flex flex-wrap items-center gap-3">
+          <button className="rounded-lg bg-[var(--clay)] px-5 py-3 text-sm font-medium text-white">Looks right, save it</button>
+          <span className={L}>Crew pay {money(hours * LABOR_RATE)} at ${LABOR_RATE}/hr</span>
+        </div>
+      </form>
+    </li>
+  );
+}

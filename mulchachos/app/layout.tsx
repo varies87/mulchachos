@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Public_Sans, JetBrains_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
+import PublicOnly from "@/components/PublicOnly";
 import MetaPixel from "@/components/MetaPixel";
 import UtmCapture from "@/components/UtmCapture";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -62,10 +63,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-[var(--paper)] text-[var(--ink)] font-[family-name:var(--font-body)] antialiased">
         <BusinessSchema />
         {children}
-        <Analytics />
-        <MetaPixel />
-        <UtmCapture />
-        <SpeedInsights />
+        <PublicOnly>
+          <Analytics />
+          <MetaPixel />
+          <UtmCapture />
+          <SpeedInsights />
+        </PublicOnly>
       </body>
     </html>
   );
