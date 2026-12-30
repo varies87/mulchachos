@@ -4,9 +4,7 @@ import { generateText } from "ai";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
 import { QUOTE_MODEL, QUOTE_SYSTEM } from "@/lib/quote";
-import { buildQuotePdf, quoteFileName, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
-import { todayDallas } from "@/lib/tracker";
-import { archiveQuote, signedQuoteUrl } from "@/lib/quote-store";
+import { lineAmount, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
 
 export interface QuoteDraft {
   ok: boolean;
@@ -120,38 +118,7 @@ export async function setJobPrice(jobId: string, customerId: string, price: numb
 }
 
 
-const dateLabel = () =>
-  new Date(todayDallas() + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-
-/** Build the PDF the customer will get, so Harrison can look at it first. Returns base64. */
-export async function previewQuotePdf(input: {
-  customerId: string;
-  title?: string;
-  intro: string;
-  items: QuoteItem[];
-  notes: string;
-}): Promise<{ ok: boolean; error?: string; base64?: string; fileName?: string }> {
-  const sb = await supabaseServer();
-  const { data: auth } = await sb.auth.getUser();
-  if (!auth.user) return { ok: false, error: "Sign in again." };
-  const { data: cu } = await sb.from("crm_customers").select("name,address,zip").eq("id", input.customerId).maybeSingle();
-  if (!cu) return { ok: false, error: "Customer not found." };
-  const items = input.items.filter((i) => i.description.trim());
-  if (!items.length) return { ok: false, error: "Add at least one line item first." };
-  const bytes = await buildQuotePdf({
-    customerName: cu.name,
-    address: cu.address ? `${cu.address}${cu.zip ? " " + cu.zip : ""}` : null,
-    dateLabel: dateLabel(),
-    title: input.title,
-    intro: input.intro,
-    items,
-    notes: input.notes,
-  });
-  return { ok: true, base64: Buffer.from(bytes).toString("base64"), fileName: quoteFileName(cu.name, input.title, items[0]?.description) };
-}
-
-
-/** Build the PDF, keep a copy in the quote log, and return a link Harrison can text or share. */
+/** Save the quote and return the link the customer will open. */
 export async function saveQuote(input: {
   customerId: string;
   jobId: string;
@@ -159,39 +126,15 @@ export async function saveQuote(input: {
   intro: string;
   items: QuoteItem[];
   notes: string;
-}): Promise<{ ok: boolean; error?: string; url?: string; logId?: string; fileName?: string }> {
+}): Promise<{ ok: boolean; error?: string; url?: string; path?: string; logId?: string }> {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return { ok: false, error: "Sign in again." };
-  const { data: cu } = await sb.from("crm_customers").select("name,address,zip").eq("id", input.customerId).maybeSingle();
-  if (!cu) return { ok: false, error: "Customer not found." };
-  const items = input.items.filter((i) => i.description.trim());
-  if (!items.length) return { ok: false, error: "Add at least one line item first." };
-  const bytes = await buildQuotePdf({
-    customerName: cu.name,
-    address: cu.address ? `${cu.address}${cu.zip ? " " + cu.zip : ""}` : null,
-    dateLabel: dateLabel(),
-    title: input.title,
-    intro: input.intro,
-    items,
-    notes: input.notes,
-  });
-  const total = items.reduce((t, i) => t + lineAmount(i), 0);
-  const r = await archiveQuote(sb, {
-    customerId: input.customerId,
-    jobId: input.jobId,
-    items,
-    total,
-    intro: input.intro,
-    notes: input.notes,
-    via: "saved",
-    bytes,
-  });
-  if (!r.path) return { ok: false, error: "Couldn't store the PDF: " + (r.error ?? "unknown error") };
-  const url = await signedQuoteUrl(sb, r.path);
+  const r = await storeQuote(sb, input);
+  if ("error" in r) return { ok: false, error: r.error };
   revalidatePath(`/admin/clients/${input.customerId}`);
   revalidatePath("/admin/quotes");
-  return { ok: true, url: url ?? undefined, logId: r.id ?? undefined, fileName: quoteFileName(cu.name, input.title, items[0]?.description) };
+  return { ok: true, url: quoteUrl(r.key), path: `/quote/${r.key}`, logId: r.id };
 }
 
 /** Note that a saved quote was texted to the customer. */

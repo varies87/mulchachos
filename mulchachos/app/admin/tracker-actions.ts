@@ -5,8 +5,7 @@ import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { LABOR_RATE, todayDallas } from "@/lib/tracker";
 import { sendFromHarrison } from "@/lib/notify";
-import { buildQuotePdf, quoteFileName, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
-import { archiveQuote } from "@/lib/quote-store";
+import { quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
 import { findCustomer } from "@/lib/people";
 import { tellCrew } from "@/lib/crew-push";
 
@@ -354,45 +353,23 @@ export async function emailQuote(input: {
   const to = input.to.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return { ok: false, error: "That email address doesn't look right." };
   if (!input.subject.trim() || !input.body.trim()) return { ok: false, error: "Subject and message can't be empty." };
-  const items = (input.items ?? []).filter((i) => i.description.trim() && Number.isFinite(i.amount));
-  if (!items.length) return { ok: false, error: "Add at least one line item for the PDF." };
-  const { data: cust } = await sb.from("crm_customers").select("name,address,zip").eq("id", input.customerId).maybeSingle();
-  if (!cust) return { ok: false, error: "Customer not found." };
-  const bytes = await buildQuotePdf({
-    customerName: cust.name,
-    address: cust.address ? `${cust.address}${cust.zip ? " " + cust.zip : ""}` : null,
-    dateLabel: new Date(todayDallas() + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }),
-    title: input.title,
-    intro: input.intro,
-    items,
-    notes: input.notes,
-  });
+  const q = await storeQuote(sb, input);
+  if ("error" in q) return { ok: false, error: q.error };
   const r = await sendFromHarrison({
     to,
     subject: input.subject.trim(),
     text: input.body.trim(),
-    attachments: [{ filename: quoteFileName(cust.name, input.title, items[0]?.description), content: Buffer.from(bytes).toString("base64") }],
+    link: { label: "Open your quote", url: quoteUrl(q.key) },
   });
   if (!r.ok) return r;
-  await archiveQuote(sb, {
-    customerId: input.customerId,
-    jobId: input.jobId,
-    items,
-    total: items.reduce((t, i) => t + lineAmount(i), 0),
-    intro: input.intro,
-    notes: input.notes,
-    via: "email",
-    sentTo: to,
-    bytes,
-  });
+  await sb.from("crm_quotes").update({ via: "email", sent_to: to }).eq("id", q.id);
   await sb.from("crm_jobs").update({ quote_draft: null }).eq("id", input.jobId);
   // Save the address on the customer if they had none, and note the send on the job.
   const { data: cu } = await sb.from("crm_customers").select("email").eq("id", input.customerId).maybeSingle();
   if (cu && !cu.email) await sb.from("crm_customers").update({ email: to }).eq("id", input.customerId);
   const { data: job } = await sb.from("crm_jobs").select("notes").eq("id", input.jobId).maybeSingle();
   if (job) {
-    const total = items.reduce((t, i) => t + i.amount, 0);
-    const line = `Quote PDF emailed ${todayDallas()} ($${total})`;
+    const line = `Quote emailed ${todayDallas()} ($${q.total})`;
     await sb.from("crm_jobs").update({ notes: job.notes ? `${job.notes}\n${line}` : line }).eq("id", input.jobId);
   }
   revalidatePath(`/admin/clients/${input.customerId}`);
@@ -413,7 +390,7 @@ export async function deleteJob(jobId: string, customerId: string): Promise<{ ok
   return { ok: true };
 }
 
-/** Delete one quote from the quote log, and its PDF. The job and customer stay. */
+/** Delete one quote from the quote log, and its old PDF if it has one. The job and customer stay. */
 export async function deleteQuoteLog(quoteId: string, customerId: string): Promise<{ ok: boolean; error?: string }> {
   const sb = await requireAdmin();
   const { data: q } = await sb.from("crm_quotes").select("pdf_path").eq("id", quoteId).maybeSingle();

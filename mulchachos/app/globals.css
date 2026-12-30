@@ -63,6 +63,10 @@ html:has(.admin-shell), body:has(.admin-shell) { background: #0E0F10; }
 .admin-shell input::placeholder, .admin-shell textarea::placeholder { color: var(--muted); }
 .admin-shell :is(button, summary, a) { touch-action: manipulation; }
 
+/* Headings get the display face. The admin and crew pages use the body face. */
+h1, h2 { font-family: var(--font-display); letter-spacing: -0.015em; }
+.admin-shell :is(h1, h2) { font-family: var(--font-body); }
+
 html {
   scroll-behavior: smooth;
 }

@@ -11,14 +11,14 @@ export interface QuoteLogRow {
   via: "email" | "saved" | "text";
   sentTo: string | null;
   createdAt: string; // ISO
-  url: string | null;
+  url: string;
 }
 
 const VIA = { email: "Emailed", text: "Texted", saved: "Saved" } as const;
 const when = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
 
-/** A list of quote PDFs that were made, newest first. */
+/** Quotes that were made, newest first. */
 export default function QuoteLog({ rows, showName }: { rows: QuoteLogRow[]; showName?: boolean }) {
   if (!rows.length) return null;
   return (
@@ -37,15 +37,13 @@ export default function QuoteLog({ rows, showName }: { rows: QuoteLogRow[]; show
                 {VIA[r.via]}{r.sentTo ? ` to ${r.sentTo}` : ""} · {when(r.createdAt)}
               </p>
             </div>
-            {r.url && (
               <a href={r.url} target="_blank" rel="noopener" className="shrink-0 rounded-lg border border-[var(--line-strong)] px-3 py-2 text-sm text-[var(--clay)]">
-                PDF
+                Open
               </a>
-            )}
            </div>
            <ConfirmDelete
              label="Delete"
-             warning="Delete this quote and its PDF? This can't be undone. The job and customer stay."
+             warning="Delete this quote? The link you sent stops working, and this can't be undone. The job and customer stay."
              onDelete={deleteQuoteLog.bind(null, r.id, r.customerId)}
            />
           </div>

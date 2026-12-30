@@ -1,59 +1,43 @@
 import type { supabaseServer } from "@/lib/supabase-server";
-import type { QuoteItem } from "@/lib/quote-pdf";
 
 type Sb = Awaited<ReturnType<typeof supabaseServer>>;
 
-export const QUOTE_LINK_SECONDS = 60 * 60 * 24 * 60; // texted links last 60 days
+export interface QuoteItem {
+  description: string;
+  amount: number;
+  qty?: number | null; // e.g. 3.75
+  unit?: string | null; // e.g. "cu yd", "bags", "sq ft"
+  unitPrice?: number | null; // price per unit, installed
+}
 
-/** Keep the PDF in storage and add a row to the quote log. */
-export async function archiveQuote(
+/** Amount for a line: qty x unit price when both are given, otherwise the typed amount. */
+export const lineAmount = (i: QuoteItem) =>
+  i.qty != null && i.unitPrice != null && i.qty > 0 && i.unitPrice > 0
+    ? Math.round(i.qty * i.unitPrice * 100) / 100
+    : i.amount;
+
+export const quoteUrl = (key: string) => `https://www.prestonhollowmulchachos.com/quote/${key}`;
+
+/**
+ * Save the quote the customer will open. Until it has been sent, saving again
+ * updates the same one. Once it has gone out it never changes: a new save makes
+ * a new quote with its own link.
+ */
+export async function storeQuote(
   sb: Sb,
-  q: {
-    customerId: string;
-    jobId: string | null;
-    items: QuoteItem[];
-    total: number;
-    intro?: string;
-    notes?: string;
-    via: "email" | "saved" | "text";
-    sentTo?: string | null;
-    bytes: Uint8Array;
-  },
-): Promise<{ id: string | null; path: string | null; error?: string }> {
-  const path = `${q.customerId}/${Date.now()}.pdf`;
-  const up = await sb.storage.from("quotes").upload(path, q.bytes, { contentType: "application/pdf" });
-  const stored = up.error ? null : path;
-  const { data, error } = await sb
-    .from("crm_quotes")
-    .insert({
-      customer_id: q.customerId,
-      job_id: q.jobId,
-      total: q.total,
-      items: q.items,
-      intro: q.intro || null,
-      notes: q.notes || null,
-      via: q.via,
-      sent_to: q.sentTo ?? null,
-      pdf_path: stored,
-    })
-    .select("id")
-    .single();
-  if (error) return { id: null, path: stored, error: error.message };
-  return { id: data?.id ?? null, path: stored, error: up.error?.message };
-}
-
-export async function signedQuoteUrl(sb: Sb, path: string | null, seconds = QUOTE_LINK_SECONDS): Promise<string | null> {
-  if (!path) return null;
-  const { data } = await sb.storage.from("quotes").createSignedUrl(path, seconds);
-  return data?.signedUrl ?? null;
-}
-
-/** Links for many PDFs in one request, keyed by storage path. */
-export async function signedQuoteUrls(sb: Sb, paths: (string | null)[], seconds = QUOTE_LINK_SECONDS): Promise<Map<string, string>> {
-  const out = new Map<string, string>();
-  const list = paths.filter((p): p is string => !!p);
-  if (list.length === 0) return out;
-  const { data } = await sb.storage.from("quotes").createSignedUrls(list, seconds);
-  for (const u of data ?? []) if (u.path && u.signedUrl) out.set(u.path, u.signedUrl);
-  return out;
+  q: { customerId: string; jobId: string; title?: string; intro?: string; notes?: string; items: QuoteItem[] },
+): Promise<{ id: string; key: string; total: number } | { error: string }> {
+  const items = q.items.filter((i) => i.description.trim() && Number.isFinite(lineAmount(i)));
+  if (!items.length) return { error: "Add at least one line item first." };
+  const total = Math.round(items.reduce((t, i) => t + lineAmount(i), 0) * 100) / 100;
+  const row = {
+    customer_id: q.customerId, job_id: q.jobId, total, items, via: "saved",
+    title: q.title?.trim() || null, intro: q.intro?.trim() || null, notes: q.notes?.trim() || null,
+  };
+  const { data: last } = await sb.from("crm_quotes").select("id,via").eq("job_id", q.jobId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = last?.via === "saved"
+    ? await sb.from("crm_quotes").update({ ...row, created_at: new Date().toISOString() }).eq("id", last.id).select("id,key").single()
+    : await sb.from("crm_quotes").insert(row).select("id,key").single();
+  if (error || !data) return { error: "Couldn't save the quote: " + (error?.message ?? "unknown error") };
+  return { id: data.id as string, key: data.key as string, total };
 }

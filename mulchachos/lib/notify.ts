@@ -145,7 +145,7 @@ export async function sendFromHarrison(opts: {
   to: string;
   subject: string;
   text: string;
-  attachments?: { filename: string; content: string }[]; // content is base64
+  link?: { label: string; url: string }; // a button under the message
 }): Promise<{ ok: boolean; error?: string }> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { ok: false, error: "RESEND_API_KEY is not set in Vercel." };
@@ -158,6 +158,7 @@ export async function sendFromHarrison(opts: {
   const html = `<div style="max-width:560px;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#2b2323">
 <div style="border-top:4px solid #b7655d;padding-top:16px"><img src="https://www.prestonhollowmulchachos.com/logo-email.png" alt="Preston Hollow Mulchachos" width="110" style="display:block;border:0"></div>
 <div style="white-space:pre-wrap;margin-top:18px">${esc(opts.text)}</div>
+${opts.link ? `<div style="margin-top:22px"><a href="${esc(opts.link.url)}" style="display:inline-block;background:#b7655d;color:#ffffff;text-decoration:none;font-weight:600;padding:13px 24px;border-radius:999px">${esc(opts.link.label)}</a></div>` : ""}
 <div style="margin-top:22px;padding-top:12px;border-top:1px solid #e5dcd8;font-size:12px;color:#8a5a54">Preston Hollow Mulchachos &middot; 214-708-7503 &middot; prestonhollowmulchachos.com</div>
 </div>`;
   try {
@@ -169,8 +170,7 @@ export async function sendFromHarrison(opts: {
         to: [opts.to],
         subject: opts.subject,
         html,
-        text: opts.text,
-        ...(opts.attachments?.length ? { attachments: opts.attachments } : {}),
+        text: opts.link ? `${opts.text}\n\n${opts.link.label}: ${opts.link.url}` : opts.text,
         ...(replyTo ? { reply_to: replyTo } : {}),
         ...(bcc ? { bcc: [bcc.split(",")[0].trim()] } : {}),
       }),

@@ -10,7 +10,6 @@ import PayText from "@/components/admin/PayText";
 import JobActions from "@/components/admin/JobActions";
 import { tidyNotes } from "@/lib/people";
 import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
-import { signedQuoteUrls } from "@/lib/quote-store";
 import { deleteJob, deleteClient, saveCustomer, saveJob, addLabor, saveLabor, deleteLabor, deleteJobPhoto } from "../../../tracker-actions";
 import { firstName, greeting, money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
 
@@ -45,10 +44,9 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const labor = allLabor.filter((l) => jobIds.includes(l.job_id));
   const workerNames = [...new Set(allLabor.map((w) => w.worker.trim()).filter(Boolean))];
 
-  const [{ data: exp }, { data: ph }, quoteUrls] = await Promise.all([
+  const [{ data: exp }, { data: ph }] = await Promise.all([
     sb.from("crm_expenses").select("*").in("job_id", jobIds),
     sb.from("crm_job_photos").select("*").in("job_id", jobIds).order("created_at"),
-    signedQuoteUrls(sb, (ql ?? []).map((r) => r.pdf_path as string | null), 3600),
   ]);
   const expenses = (exp ?? []) as Expense[];
   const photos = (ph ?? []) as { id: string; job_id: string; path: string; kind: "before" | "after" }[];
@@ -65,7 +63,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     via: r.via as "email" | "saved" | "text",
     sentTo: (r.sent_to as string | null) ?? null,
     createdAt: r.created_at as string,
-    url: quoteUrls.get(r.pdf_path as string) ?? null,
+    url: `/quote/${r.key}`,
   }));
 
   return (
@@ -295,7 +293,7 @@ function quoteBody(cu: Customer, j: Job): string {
   return [
     greeting(cu.name),
     "",
-    `Thanks for reaching out to Preston Hollow Mulchachos. Your quote is attached${j.price != null ? ` (total ${money(j.price)})` : ""}.`,
+    `Thanks for reaching out to Preston Hollow Mulchachos. Your quote is ready to open below${j.price != null ? ` (total ${money(j.price)})` : ""}.`,
     "",
     `If you'd like to move forward, just reply to this email or text me and I'll get you on the schedule.`,
     "",

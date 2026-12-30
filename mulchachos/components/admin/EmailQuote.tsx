@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { emailQuote } from "@/app/admin/tracker-actions";
-import { draftQuote, markQuoteTexted, previewQuotePdf, saveQuote, saveQuoteDraft, setJobPrice } from "@/app/admin/quote-actions";
+import { draftQuote, markQuoteTexted, saveQuote, saveQuoteDraft, setJobPrice } from "@/app/admin/quote-actions";
+import { smsHref } from "@/lib/tracker";
 
 interface Item { description: string; qty: string; unit: string; unitPrice: string; amount: string }
 interface Draft {
@@ -35,17 +36,16 @@ export default function EmailQuote({
   initialDraft: unknown;
 }) {
   const d = (initialDraft && typeof initialDraft === "object" ? initialDraft : {}) as Draft;
+  const [open, setOpen] = useState(!!initialDraft); // stays open after sending, so he sees that it went
   const [to, setTo] = useState(d.to ?? email);
   const [subject, setSubject] = useState(d.subject ?? defaultSubject);
-  const [body, setBody] = useState(d.body ?? defaultBody);
+  const [body, setBody] = useState((d.body ?? defaultBody).replace("quote is attached", "quote is ready to open below"));
   const [notes, setNotes] = useState(d.notes ?? initialNotes);
   const [title, setTitle] = useState(d.title ?? "");
   const [intro, setIntro] = useState(d.intro ?? "");
   const [pdfNotes, setPdfNotes] = useState(d.pdfNotes ?? "");
   const [items, setItems] = useState<Item[]>(d.items?.length ? d.items : [{ description: initialItem, qty: "", unit: "", unitPrice: "", amount: jobPrice != null ? String(jobPrice) : "" }]);
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [pdfName, setPdfName] = useState("Quote.pdf");
-  const [saved, setSaved] = useState<{ url: string; logId?: string; file: File | null; name: string } | null>(null);
+  const [saved, setSaved] = useState<{ url: string; path: string; logId?: string } | null>(null);
   const [check, setCheck] = useState<string | null>(d.check ?? null);
   const [draftNote, setDraftNote] = useState<string | null>(initialDraft ? "Draft restored" : null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -87,8 +87,8 @@ export default function EmailQuote({
   }, [jobId, notes, subject, body, to, title, intro, pdfNotes, check, items]);
 
   return (
-    <details className="mt-3" open={!!initialDraft}>
-      <summary className="cursor-pointer text-sm text-[var(--clay)]">Email quote (PDF)</summary>
+    <details className="mt-3" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-sm text-[var(--clay)]">Make a quote</summary>
       <div className="mt-2 grid gap-2">
         {draftNote && <p className="text-xs text-[var(--success)]">{draftNote}. Your quote is kept on this job until you send it.</p>}
         <label className="text-xs text-[var(--muted)]">Notes for Claude (size, material, depth, what they said, price you have in mind)</label>
@@ -116,7 +116,7 @@ export default function EmailQuote({
         </button>
         {check && <p className="rounded-lg bg-[var(--paper-warm)] p-3 text-xs text-[var(--ink-soft)]">Check: {check}</p>}
 
-        <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">In the PDF</p>
+        <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">On the quote</p>
         <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Job title (e.g. Salt and Pepper River Rock with Weed Fabric)" className={field} />
         <textarea value={intro} onChange={(e) => setIntro(e.target.value)} rows={2} placeholder="Short intro line (optional)" className={field} />
         {items.map((it, idx) => (
@@ -143,7 +143,7 @@ export default function EmailQuote({
           <button onClick={() => setItems((a) => [...a, { description: "", qty: "", unit: "", unitPrice: "", amount: "" }])} className="text-sm text-[var(--clay)]">+ Add a line</button>
           <p className="text-sm font-semibold">Total ${total.toLocaleString("en-US")}</p>
         </div>
-        <textarea value={pdfNotes} onChange={(e) => setPdfNotes(e.target.value)} rows={2} placeholder="PDF notes (optional)" className={field} />
+        <textarea value={pdfNotes} onChange={(e) => setPdfNotes(e.target.value)} rows={2} placeholder="Good to know (optional)" className={field} />
         {total > 0 && total !== jobPrice && (
           <button
             onClick={() => start(async () => { await setJobPrice(jobId, customerId, total); setMsg({ ok: true, text: `Job price set to $${total}.` }); })}
@@ -153,78 +153,38 @@ export default function EmailQuote({
           </button>
         )}
         <button
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const r = await previewQuotePdf({ customerId, title, intro, items: parsed, notes: pdfNotes });
-              if (!r.ok || !r.base64) { setMsg({ ok: false, text: r.error ?? "Couldn't build the PDF." }); return; }
-              const bytes = Uint8Array.from(atob(r.base64), (c) => c.charCodeAt(0));
-              if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-              setPdfName(r.fileName ?? "Quote.pdf");
-              setPdfUrl(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })));
-              setMsg(null);
-            })
-          }
-          className="rounded-lg border border-[var(--line)] px-4 py-2.5 text-sm font-medium disabled:opacity-50"
-        >
-          Preview PDF
-        </button>
-        {pdfUrl && (
-          <a href={pdfUrl} target="_blank" rel="noopener" download={pdfName} className="rounded-lg bg-[var(--paper-warm)] px-4 py-3 text-center text-sm font-medium text-[var(--clay)]">
-            Tap to open the PDF
-          </a>
-        )}
-
-        <button
-          disabled={pending}
+          disabled={pending || parsed.length === 0}
           onClick={() =>
             start(async () => {
               setMsg(null);
               const r = await saveQuote({ customerId, jobId, title, intro, items: parsed, notes: pdfNotes });
-              if (!r.ok || !r.url) { setMsg({ ok: false, text: r.error ?? "Couldn't save the PDF." }); return; }
-              let file: File | null = null;
-              try {
-                const blob = await (await fetch(r.url)).blob();
-                file = new File([blob], r.fileName ?? "Mulchachos-Quote.pdf", { type: "application/pdf" });
-              } catch { /* sharing the file is optional */ }
-              setSaved({ url: r.url, logId: r.logId, file, name: r.fileName ?? "Mulchachos-Quote.pdf" });
-              setMsg({ ok: true, text: "Saved to the quote log." });
+              if (!r.ok || !r.url || !r.path) { setMsg({ ok: false, text: r.error ?? "Couldn't save the quote." }); return; }
+              setSaved({ url: r.url, path: r.path, logId: r.logId });
             })
           }
-          className="rounded-lg border border-[var(--line)] px-4 py-2.5 text-sm font-medium disabled:opacity-50"
+          className="rounded-lg border border-[var(--line-strong)] px-4 py-2.5 text-sm font-medium disabled:opacity-50"
         >
-          Save PDF to send by text
+          {saved ? "Save changes to the quote" : "Make the quote page"}
         </button>
         {saved && (
-          <div className="grid gap-2 rounded-lg bg-[var(--paper-warm)] p-3">
-            {saved.file && typeof navigator !== "undefined" && "share" in navigator && (
-              <button
-                onClick={async () => {
-                  try {
-                    await navigator.share({ files: [saved.file as File], text: `Hi ${firstName}, this is Harrison with the Mulchachos. Here is your quote.` });
-                    if (saved.logId) await markQuoteTexted(saved.logId, customerId);
-                  } catch { /* cancelled */ }
-                }}
-                className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-sm font-medium text-white"
+          <div className="grid gap-3 rounded-lg bg-[var(--paper-warm)] p-3">
+            <p className="text-sm">It&apos;s ready. Look it over, then send it.</p>
+            <a href={saved.path} target="_blank" className="rounded-lg border border-[var(--line-strong)] px-4 py-2.5 text-center text-sm font-medium">See the quote</a>
+            {phone && (
+              <a
+                href={smsHref(phone, `Hi ${firstName}, this is Harrison with the Mulchachos. Here is your quote: ${saved.url}`) ?? undefined}
+                onClick={() => { if (saved.logId) void markQuoteTexted(saved.logId, customerId); }}
+                className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-center text-sm font-medium text-white"
               >
-                Share the PDF (Messages, AirDrop, Files)
-              </button>
+                Text it to {firstName}
+              </a>
             )}
-            <a
-              href={`sms:${phone}${/iPhone|iPad|iPod/.test(typeof navigator !== "undefined" ? navigator.userAgent : "") ? "&" : "?"}body=${encodeURIComponent(`Hi ${firstName}, this is Harrison with the Mulchachos. Here is your quote: ${saved.url}`)}`}
-              onClick={() => { if (saved.logId) void markQuoteTexted(saved.logId, customerId); }}
-              className="rounded-lg border border-[var(--clay)] px-4 py-2.5 text-center text-sm font-medium text-[var(--clay)]"
-            >
-              Text her a link to it
-            </a>
             <button
-              onClick={async () => { try { await navigator.clipboard.writeText(saved.url); setMsg({ ok: true, text: "Link copied." }); } catch { setMsg({ ok: false, text: "Couldn't copy. Use the open link." }); } }}
-              className="text-left text-sm text-[var(--clay)] underline"
+              onClick={async () => { try { await navigator.clipboard.writeText(saved.url); setMsg({ ok: true, text: "Link copied." }); } catch { setMsg({ ok: false, text: "Couldn't copy it. Open the quote and share it from there." }); } }}
+              className="text-left text-sm underline underline-offset-4"
             >
               Copy the link
             </button>
-            <a href={saved.url} target="_blank" rel="noopener" download={saved.name} className="text-sm text-[var(--clay)] underline">Open or save the PDF</a>
-            <p className="text-xs text-[var(--muted)]">The link works for 60 days.</p>
           </div>
         )}
 
@@ -232,18 +192,18 @@ export default function EmailQuote({
         <input value={to} onChange={(e) => setTo(e.target.value)} type="email" placeholder="Customer email" className={field} />
         <input value={subject} onChange={(e) => setSubject(e.target.value)} className={field} />
         <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={7} className={field} />
-        <p className="text-xs text-[var(--muted)]">Sends from harrison@prestonhollowmulchachos.com with the PDF attached. You get a copy.</p>
+        <p className="text-xs text-[var(--muted)]">Sends from harrison@prestonhollowmulchachos.com with a button that opens the quote. You get a copy.</p>
         <button
           disabled={pending}
           onClick={() =>
             start(async () => {
               const r = await emailQuote({ customerId, jobId, to, subject, body, title, intro, items: parsed, notes: pdfNotes });
-              setMsg({ ok: r.ok, text: r.ok ? `Sent to ${to} with the PDF.` : r.error ?? "Didn't send." });
+              setMsg({ ok: r.ok, text: r.ok ? `Sent to ${to}.` : r.error ?? "Didn't send." });
             })
           }
           className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50"
         >
-          {pending ? "Working…" : "Send quote"}
+          {pending ? "Working…" : "Email the quote"}
         </button>
         {msg && <p className={"text-sm " + (msg.ok ? "text-[var(--success)]" : "text-[var(--danger)]")}>{msg.text}</p>}
       </div>

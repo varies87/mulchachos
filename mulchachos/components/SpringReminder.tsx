@@ -8,8 +8,8 @@ export default function SpringReminder() {
   const [state, action, pending] = useActionState(joinSpringList, {} as { ok?: boolean; error?: string });
 
   return (
-    <section className="border-t border-[var(--line)] bg-[var(--paper-warm)]">
-      <div className="mx-auto grid max-w-6xl items-center gap-6 px-6 py-14 md:grid-cols-2">
+    <section className="bg-[var(--paper-warm)]">
+      <div className="mx-auto grid max-w-6xl items-center gap-6 px-6 py-12 md:grid-cols-2">
         <div>
           <h2 className="text-3xl font-extrabold">Not ready until spring?</h2>
           <p className="mt-3 max-w-md text-[var(--ink-soft)]">

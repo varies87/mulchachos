@@ -1,6 +1,5 @@
 import Link from "next/link";
 import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
-import { signedQuoteUrls } from "@/lib/quote-store";
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { markQuoteLost, reviveQuote, snoozeQuote } from "../../tracker-actions";
 import {
@@ -42,7 +41,6 @@ export default async function QuotesPage() {
     sb.from("crm_quotes").select("*").order("created_at", { ascending: false }).limit(30),
   ]);
   const customers = new Map(list.map((x) => [x.id, x]));
-  const urls = await signedQuoteUrls(sb, (ql ?? []).map((r) => r.pdf_path as string | null), 3600);
   const logRows: QuoteLogRow[] = (ql ?? []).map((r) => ({
       id: r.id as string,
       customerId: r.customer_id as string,
@@ -51,7 +49,7 @@ export default async function QuotesPage() {
       via: r.via as "email" | "saved" | "text",
       sentTo: (r.sent_to as string | null) ?? null,
       createdAt: r.created_at as string,
-      url: urls.get(r.pdf_path as string) ?? null,
+      url: `/quote/${r.key}`,
   }));
   const today = todayDallas();
   const choices = reminderChoices(today);

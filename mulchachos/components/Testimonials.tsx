@@ -1,52 +1,47 @@
 import { GOOGLE_REVIEWS_URL, type Testimonial } from "@/lib/content";
 
-function Stars({ n }: { n: number }) {
+export function Stars({ n }: { n: number }) {
   return (
-    <span aria-label={`${n} out of 5`} className="text-[var(--clay)]">
+    <span role="img" aria-label={`${n} out of 5 stars`} className="tracking-wide text-[var(--clay)]">
       {"★".repeat(n)}
       <span className="text-[var(--line-strong)]">{"★".repeat(5 - n)}</span>
     </span>
   );
 }
 
+/** A long review gets a double-wide card so the row stays even. */
+const LONG = 350;
+
 /**
- * Real customer quotes. Renders nothing until the owner adds some in the admin
- * panel — an empty testimonials rail is worse than none, and invented ones
- * would be dishonest.
+ * Real customer reviews, right under the top of the page. Shortest first, so
+ * the rows line up. A swipe row on a phone, a grid on a computer. Renders
+ * nothing until there are some. On a phone a long one trails off; Google has it all.
  */
 export default function Testimonials({ items }: { items: Testimonial[] }) {
   if (items.length === 0) return null;
+  const sorted = [...items].sort((a, b) => a.quote.length - b.quote.length);
 
   return (
-    <section id="reviews" className="scroll-mt-20">
-      <div className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="text-3xl font-extrabold">What customers say</h2>
-
-        <div className="mt-8 gap-6 sm:columns-2 lg:columns-3">
-          {items.map((t, i) => (
-            <figure key={t.id} className={"mb-6 break-inside-avoid rounded-xl border border-[var(--line)] bg-[var(--paper)] p-6 " + (i > 2 ? "hidden sm:block" : "")}>
-              <Stars n={t.rating} />
-              <blockquote className="mt-3 text-[var(--ink)]">
-                “{t.quote}”
-              </blockquote>
-              <figcaption className="mt-4 text-sm text-[var(--muted)]">
-                <span className="font-medium text-[var(--ink-soft)]">{t.author}</span>
-                {t.neighborhood ? ` · ${t.neighborhood}` : ""}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-
+    <section id="reviews" className="scroll-mt-6 bg-[var(--paper-warm)] py-12 sm:py-16">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-x-6 gap-y-2 px-6">
+        <h2 className="text-3xl font-extrabold sm:text-4xl">What customers say</h2>
         {GOOGLE_REVIEWS_URL && (
-          <a
-            href={GOOGLE_REVIEWS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-2 inline-block text-[var(--clay)] underline underline-offset-4"
-          >
-            See all our reviews on Google &rarr;
+          <a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--clay)] underline underline-offset-4">
+            Read them on Google
           </a>
         )}
+      </div>
+      <div className="mx-auto mt-7 flex max-w-6xl snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 pb-3 [scrollbar-width:none] sm:grid sm:grid-cols-2 sm:gap-5 sm:overflow-visible sm:pb-0 lg:grid-cols-3">
+        {sorted.map((t) => (
+          <figure key={t.id} className={"flex w-[82%] shrink-0 snap-start flex-col rounded-xl bg-[var(--paper)] p-6 shadow-sm sm:w-auto " + (t.quote.length > LONG ? "lg:col-span-2" : "")}>
+            <Stars n={t.rating} />
+            <blockquote className="mt-3 line-clamp-[9] leading-relaxed sm:line-clamp-none">“{t.quote}”</blockquote>
+            <figcaption className="mt-auto pt-4 text-sm text-[var(--muted)]">
+              <span className="font-semibold text-[var(--ink)]">{t.author}</span>
+              {t.neighborhood ? ` · ${t.neighborhood}` : ""}
+            </figcaption>
+          </figure>
+        ))}
       </div>
     </section>
   );
