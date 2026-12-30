@@ -119,7 +119,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             })()}
             {tidyNotes(x.notes) && <p className="mt-2 text-sm text-[var(--muted)]">{tidyNotes(x.notes)}</p>}
             <JobActions job={x} />
-            {x.status === "Completed" && x.paid && (x.price ?? 0) > 0 && x.invoice_key && <a href={`/invoice/${x.invoice_key}`} target="_blank" className="mt-2 inline-block py-1 text-sm underline underline-offset-4">Receipt</a>}
+            {x.status === "Completed" && x.paid && (x.price ?? 0) > 0 && x.invoice_key && <a href={`/invoice/${x.invoice_key}`} target="_blank" className="mt-2 inline-block py-1 text-sm underline underline-offset-4">Invoice</a>}
             {x.status === "Completed" && !x.paid && <div className="mt-3"><PayText job={x} customer={{ id: cu.id, name: cu.name, phone: cu.phone, no_texts: cu.no_texts }} /></div>}
             <Crew job={x} customerId={cu.id} lines={labor.filter((q) => q.job_id === x.id)} workers={workerNames} />
             {photos.filter((p) => p.job_id === x.id).length > 0 && (

@@ -40,7 +40,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ key: s
       <div className="flex items-start justify-between gap-4">
         <Image src="/logo.png" alt="Preston Hollow Mulchachos" width={84} height={84} priority />
         <div className="text-right">
-          <h1 className="font-[family-name:var(--font-display)] text-3xl font-extrabold">{v.paid ? "Receipt" : "Invoice"}</h1>
+          <h1 className="font-[family-name:var(--font-display)] text-3xl font-extrabold">Invoice</h1>
           <p className={SMALL}>No. {v.no}</p>
           {date && <p className={SMALL}>{date}</p>}
         </div>
