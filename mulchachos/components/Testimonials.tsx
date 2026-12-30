@@ -1,7 +1,5 @@
 import { GOOGLE_REVIEWS_URL, type Testimonial } from "@/lib/content";
 
-const MONO = "font-[family-name:var(--font-mono)]";
-
 function Stars({ n }: { n: number }) {
   return (
     <span aria-label={`${n} out of 5`} className="text-[var(--clay)]">
@@ -20,15 +18,13 @@ export default function Testimonials({ items }: { items: Testimonial[] }) {
   if (items.length === 0) return null;
 
   return (
-    <section className="border-y border-[var(--line)] bg-[var(--paper-warm)]">
+    <section id="reviews" className="scroll-mt-20">
       <div className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className={MONO + " text-xs uppercase tracking-widest text-[var(--muted)]"}>
-          From the neighborhood
-        </h2>
+        <h2 className="text-3xl font-extrabold">What customers say</h2>
 
-        <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((t) => (
-            <figure key={t.id} className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-6">
+        <div className="mt-8 gap-6 sm:columns-2 lg:columns-3">
+          {items.map((t, i) => (
+            <figure key={t.id} className={"mb-6 break-inside-avoid rounded-xl border border-[var(--line)] bg-[var(--paper)] p-6 " + (i > 2 ? "hidden sm:block" : "")}>
               <Stars n={t.rating} />
               <blockquote className="mt-3 text-[var(--ink)]">
                 “{t.quote}”
@@ -46,7 +42,7 @@ export default function Testimonials({ items }: { items: Testimonial[] }) {
             href={GOOGLE_REVIEWS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-8 inline-block text-[var(--clay)] underline underline-offset-4"
+            className="mt-2 inline-block text-[var(--clay)] underline underline-offset-4"
           >
             See all our reviews on Google &rarr;
           </a>

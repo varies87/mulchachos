@@ -5,7 +5,7 @@ import { supabasePublic } from "./supabase-public";
  * Your Google Business Profile review page. Shown as "See all our reviews on
  * Google" under the testimonials. Leave empty to hide the link.
  */
-export const GOOGLE_REVIEWS_URL = "";
+export const GOOGLE_REVIEWS_URL = "https://www.google.com/maps?cid=6585725508891653389";
 
 export interface Testimonial {
   id: string;

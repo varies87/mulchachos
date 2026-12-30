@@ -31,7 +31,7 @@ export default async function SiteFooter() {
               Preston Hollow Mulchachos LLC
             </p>
             <p className="text-sm text-[var(--ink-soft)]">
-              Dallas, Texas
+              Dallas, Texas. Insured.
             </p>
           </div>
 

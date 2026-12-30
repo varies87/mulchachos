@@ -77,6 +77,10 @@ export default async function Home() {
               or measure it yourself
             </a>
           </div>
+          <p className="mt-6 text-[var(--ink-soft)]">
+            {testimonials.length > 0 && <><a href="#reviews" className="underline underline-offset-4"><span aria-hidden="true" className="text-[var(--clay)]">★★★★★</span> Rated 5 stars on Google</a> · </>}
+            Insured
+          </p>
         </div>
 
         <div id="quote" className="rounded-2xl border border-[var(--line)] p-5 shadow-sm sm:p-7">
@@ -102,6 +106,8 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      <Testimonials items={testimonials} />
 
       <section id="work" className="mx-auto max-w-6xl px-6 py-20">
         <h2 className="text-3xl font-extrabold">
@@ -134,7 +140,7 @@ export default async function Home() {
               Harrison started Mulchachos his freshman year of high school,
               inspired by the Boy Scouts&apos; mulch sales. Four years and
               hundreds of jobs later, we continue to offer quality mulch and
-              rock installs across Dallas. If something is not right when we
+              rock installs across Dallas. We&apos;re insured, and if something is not right when we
               leave, call and we come back.
             </p>
             <a href="/about" className="mt-6 inline-block font-medium text-[var(--clay)] underline underline-offset-4">
@@ -143,8 +149,6 @@ export default async function Home() {
           </div>
         </div>
       </section>
-
-      <Testimonials items={testimonials} />
 
       <ServiceArea />
 
