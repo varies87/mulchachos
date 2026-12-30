@@ -48,6 +48,10 @@ export default function CrewDone({ d }: { d: Done }) {
       <p className="text-sm text-[var(--ink-soft)]">
         {reports.map((r) => `${r.who}: ${Number(r.hours)} hr${r.amount != null ? `, ${Number(r.amount)} ${r.unit}` : ""}`).join(" · ")}
       </p>
+      {reports.map((r) => {
+        const off = r.clock_hours != null && Math.abs(Number(r.clock_hours) - Number(r.hours)) > 0.25;
+        return <p key={"c" + r.id} className={"text-sm " + (off ? "text-[var(--amber)]" : "text-[var(--muted)]")}>{r.clock_hours == null ? `${r.who} typed his hours in. He didn't clock in.` : off ? `${r.who}'s clock says ${Number(r.clock_hours)} hr. He put ${Number(r.hours)}.` : `${r.who}'s hours match the clock.`}</p>;
+      })}
       {reports.filter((r) => r.note).map((r) => <p key={r.id} className="mt-2 text-sm">{r.who} says: {r.note}</p>)}
       {waiting.length > 0 && <p className="mt-2 text-sm text-[var(--amber)]">Still waiting on {waiting.join(" and ")}.</p>}
       {photos.length > 0 && (

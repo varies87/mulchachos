@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { sendReport } from "@/app/crew/actions";
+import { answerJob, clock, sendReport } from "@/app/crew/actions";
 import { supabaseBrowser } from "@/lib/supabase-browser";
 import { greeting, mapsHref, smsHref, timeLabel } from "@/lib/tracker";
 import { shrink } from "@/lib/shrink";
-import type { CrewJobView } from "@/lib/crew";
+import { clockTime, quarterHours, worked, type CrewJobView } from "@/lib/crew";
 
 const field = "w-full rounded-xl border border-[var(--line-strong)] bg-[var(--paper)] px-3.5 py-3 text-base focus:border-[var(--clay)] focus:outline-none";
 const side = "flex min-h-12 items-center justify-center rounded-xl border border-[var(--line-strong)] px-3 py-3 text-center text-[15px]";
@@ -25,6 +25,36 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+  const [now, setNow] = useState<number | null>(null); // only on the phone, so the first paint matches the server
+  useEffect(() => {
+    if (!job.clock_in) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 20000);
+    return () => clearInterval(t);
+  }, [job.clock_in]);
+  const running = job.clock_in && now ? Math.max(0, (now - Date.parse(job.clock_in)) / 1000) : 0;
+  const clocked = job.clock_seconds + running;
+
+  async function punch(start: boolean) {
+    setErr("");
+    setBusy(start ? "Clocking in…" : "Clocking out…");
+    try {
+      const problem = await clock(crewKey, job.id, start);
+      if (problem) setErr(problem);
+      else {
+        if (!start) { setF((x) => ({ ...x, hours: String(quarterHours(clocked)) })); setOpen(true); }
+        router.refresh();
+      }
+    } catch { setErr("That didn't go through. Check your signal and try again."); }
+    setBusy("");
+  }
+  async function answer(yes: boolean) {
+    setErr("");
+    setBusy(yes ? "in" : "out");
+    try { if (!(await answerJob(crewKey, job.id, yes))) setErr("That didn't send. Check your signal and try again."); else router.refresh(); }
+    catch { setErr("That didn't send. Check your signal and try again."); }
+    setBusy("");
+  }
 
   // Photos go first. Once the hours are in, this card moves to Done and its picked photos are gone.
   async function send() {
@@ -65,6 +95,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
       <label className="block font-semibold">
         Your hours
         <input value={f.hours} onChange={(e) => { setF({ ...f, hours: e.target.value }); setErr(""); }} inputMode="decimal" placeholder="4.5" className={field + " mt-1.5 font-normal"} />
+        {clocked >= 60 && <span className="mt-1.5 block text-sm font-normal text-[var(--muted)]">The clock says {worked(clocked)}. Change it if that&apos;s wrong. Harrison sees both.</span>}
       </label>
       <div>
         <label className="font-semibold" htmlFor={"amt" + job.id}>How much you used</label>
@@ -106,6 +137,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
     );
   }
 
+  const upcoming = !canFinish || !!isToday;
   const map = mapsHref(job.address);
   const sms = smsHref(job.phone, `${greeting(job.customer)} this is ${me} with the Mulchachos. We're on our way!`);
   return (
@@ -122,14 +154,38 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
       )}
       {job.note && <p className="mt-4 whitespace-pre-line rounded-lg border-l-4 border-[var(--amber)] bg-[var(--amber-bg)] p-3.5"><b>From Harrison:</b> {job.note}</p>}
 
+      {!open && upcoming && (
+        <div className="mt-4">
+          {job.answer === "in" && <p className="text-[var(--success)]">You&apos;re in.{!job.clock_in && <button type="button" disabled={!!busy} onClick={() => answer(false)} className="ml-2 min-h-11 text-sm text-[var(--muted)] underline underline-offset-4">Can&apos;t make it anymore?</button>}</p>}
+          {job.answer === "out" && <p className="text-[var(--amber)]">You said you can&apos;t make it. Harrison knows.<button type="button" disabled={!!busy} onClick={() => answer(true)} className="ml-2 min-h-11 text-sm underline underline-offset-4">I can now</button></p>}
+          {!job.answer && (
+            <div className="grid grid-cols-2 gap-2.5">
+              <button type="button" disabled={!!busy} onClick={() => answer(true)} className="min-h-12 rounded-xl bg-[var(--success)] px-3 font-semibold text-[var(--on-success)] disabled:opacity-60">{busy === "in" ? "Sending…" : "I'm in"}</button>
+              <button type="button" disabled={!!busy} onClick={() => answer(false)} className={side + " disabled:opacity-60"}>{busy === "out" ? "Sending…" : "Can't make it"}</button>
+            </div>
+          )}
+        </div>
+      )}
       {!open && (
         <>
+          {job.clock_in && (
+            <div className="mt-4 rounded-lg bg-[var(--success-bg)] p-3.5 text-[var(--success)]">
+              <p className="text-2xl font-bold">{now ? worked(clocked) : "On the clock"}</p>
+              <p className="text-sm">Clocked in at {clockTime(job.clock_in)}</p>
+            </div>
+          )}
           <div className="mt-5 grid grid-cols-2 gap-2.5">
             {map && <a href={map} className={side + " col-span-2"}>Directions</a>}
             {isToday && sms && <a href={sms} className={side}>On our way</a>}
             {job.phone && <a href={`tel:${job.phone}`} className={side + (isToday && sms ? "" : " col-span-2")}>Call</a>}
           </div>
-          {canFinish && <button onClick={() => setOpen(true)} className="mt-2.5 w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white">Job&apos;s done</button>}
+          {canFinish && isToday && job.answer !== "out" && (
+            <button type="button" disabled={!!busy} onClick={() => punch(!job.clock_in)} className="mt-2.5 w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white disabled:opacity-60">
+              {/^Clocking/.test(busy) ? busy : job.clock_in ? "Clock out" : job.clock_seconds ? "Clock back in" : "Clock in"}
+            </button>
+          )}
+          {canFinish && !job.clock_in && <button type="button" onClick={() => { if (job.clock_seconds && !f.hours) setF({ ...f, hours: String(quarterHours(job.clock_seconds)) }); setErr(""); setOpen(true); }} className={"mt-2.5 w-full rounded-xl px-5 py-3.5 " + (job.clock_seconds || !isToday ? "bg-[var(--clay)] font-semibold text-white" : "border border-[var(--line-strong)]")}>{job.clock_seconds ? `Send ${worked(job.clock_seconds)} to Harrison` : "Add hours yourself"}</button>}
+          {err && <p role="alert" className="mt-3 text-[var(--danger)]">{err}</p>}
         </>
       )}
       {open && form}

@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import webpush from "web-push";
+import { tokenHash } from "@/lib/crew-notices";
 import type { supabaseServer } from "@/lib/supabase-server";
 import { timeLabel, todayDallas, wallParts } from "@/lib/tracker";
 
@@ -9,12 +10,18 @@ export interface News { title: string; body: string }
 
 /** The sending key, made once and kept where only an admin can read it. */
 export async function pushKeys(sb: Sb): Promise<{ public_key: string; private_key: string } | null> {
-  const read = async () => (await sb.from("crm_push_keys").select("public_key,private_key").maybeSingle()).data;
+  const read = async () => (await sb.from("crm_push_keys").select("public_key,private_key,send_hash").maybeSingle()).data;
+  const hash = tokenHash();
   const have = await read();
-  if (have) return have;
+  if (have) {
+    // Lets the server send on its own, for the crew's taps and start-time reminders.
+    if (hash && have.send_hash !== hash) await sb.from("crm_push_keys").update({ send_hash: hash }).eq("id", 1);
+    return have;
+  }
   const k = webpush.generateVAPIDKeys();
-  await sb.from("crm_push_keys").upsert({ id: 1, public_key: k.publicKey, private_key: k.privateKey }, { ignoreDuplicates: true });
-  return read();
+  // Reading again here would return the page's remembered "nothing yet", so use what the insert gives back.
+  const { data } = await sb.from("crm_push_keys").upsert({ id: 1, public_key: k.publicKey, private_key: k.privateKey, send_hash: hash }, { ignoreDuplicates: true }).select("public_key,private_key").maybeSingle();
+  return data;
 }
 
 async function snap(sb: Sb, id: string): Promise<Snap | null> {

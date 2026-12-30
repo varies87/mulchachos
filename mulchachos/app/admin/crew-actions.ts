@@ -97,3 +97,11 @@ export async function approveCrew(formData: FormData) {
 
   for (const p of ["/admin/today", "/admin/schedule", "/admin/clients", "/admin/money"]) revalidatePath(p);
 }
+
+/** Sign up one of Harrison's own devices. Only the real notification services are accepted. */
+export async function saveAdminPhone(p: { endpoint: string; p256dh: string; auth: string }): Promise<boolean> {
+  const sb = await requireAdmin();
+  if (!/^https:\/\/(fcm\.googleapis\.com|web\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9-]+\.notify\.windows\.com)\//.test(p.endpoint)) return false;
+  const { error } = await sb.from("crm_admin_push").upsert({ endpoint: p.endpoint, p256dh: p.p256dh, auth: p.auth }, { onConflict: "endpoint" });
+  return !error;
+}

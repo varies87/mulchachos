@@ -3,6 +3,10 @@ import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { markPaid } from "../../tracker-actions";
 import CrewDone, { loadCrewDone } from "@/components/admin/CrewDone";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
+import CrewStatus from "@/components/admin/CrewStatus";
+import NotifyCard from "@/components/crew/NotifyCard";
+import { crewState, type ClockRow, type JobCrew } from "@/lib/crew";
+import { pushKeys } from "@/lib/crew-push";
 import {
   addDays,
   buildFollowUps,
@@ -42,7 +46,7 @@ function ago(iso: string) {
 
 export default async function TodayPage() {
   const sb = await getSb();
-  const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }, crewDone, { data: onJobs }, { data: busyRows }] = await Promise.all([
+  const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }, crewDone, { data: onJobs }, { data: busyRows }, { data: clockRows }, keys] = await Promise.all([
     getCustomers(),
     getJobs(),
     sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit").eq("status", "new").order("created_at", { ascending: false }),
@@ -50,8 +54,10 @@ export default async function TodayPage() {
     sb.from("crm_expenses").select("*"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
     loadCrewDone(sb),
-    sb.from("crm_job_crew").select("job_id,crew_id,crm_crew!inner(name,active)").eq("crm_crew.active", true),
+    sb.from("crm_job_crew").select("job_id,crew_id,answer,crm_crew!inner(name,active)").eq("crm_crew.active", true),
     sb.from("crm_crew_busy").select("*"),
+    sb.from("crm_crew_clock").select("job_id,crew_id,in_at,out_at").gte("in_at", addDays(todayDallas(), -3)),
+    pushKeys(sb),
   ]);
   const labor = (lab ?? []) as Labor[];
   const expenses = (exp ?? []) as Expense[];
@@ -76,7 +82,7 @@ export default async function TodayPage() {
     const x = jobs.find((j) => j.id === o.job_id);
     if (!x?.scheduled_at || x.status !== "Scheduled" || wallParts(x.scheduled_at).date < today) return [];
     const hit = clashes(((busyRows ?? []) as Busy[]).filter((b) => b.crew_id === o.crew_id), x.scheduled_at)[0];
-    return hit ? [{ job: x, who: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], hit }] : [];
+    return hit || o.answer === "out" ? [{ job: x, said: o.answer === "out", who: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], hit }] : [];
   }).sort((a, b) => a.job.scheduled_at!.localeCompare(b.job.scheduled_at!));
 
   // This month, Dallas time.
@@ -157,6 +163,8 @@ export default async function TodayPage() {
 
       {allClear && <p className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">Nothing needs you.</p>}
 
+      <NotifyCard pushKey={keys?.public_key ?? null} />
+
       {crewDone.length > 0 && (
         <Block title="Crew finished" sub="Nothing is saved until you check it.">
           <ul className="space-y-3">{crewDone.map((d) => <CrewDone key={d.job.id} d={d} />)}</ul>
@@ -169,7 +177,7 @@ export default async function TodayPage() {
             {cantMake.map((m) => (
               <li key={m.job.id + m.who}>
                 <Link href={`/admin/schedule?d=${wallParts(m.job.scheduled_at!).date}`} className="block rounded-xl border border-[var(--line)] px-4 py-3">
-                  <p className="font-medium">{m.who} is busy {busyTime(m.hit)}{m.hit.note && ` (${m.hit.note})`}</p>
+                  <p className="font-medium">{m.said ? `${m.who} said he can't make it` : `${m.who} is busy ${busyTime(m.hit)}${m.hit.note ? ` (${m.hit.note})` : ""}`}</p>
                   <p className="text-sm text-[var(--muted)]">{byId.get(m.job.customer_id)?.name}, {dayLabel(wallParts(m.job.scheduled_at!).date, today)} at {timeLabel(m.job.scheduled_at!)}</p>
                 </Link>
               </li>
@@ -191,6 +199,7 @@ export default async function TodayPage() {
                   <div className="min-w-0">
                     <Link href={`/admin/clients/${x.customer_id}`} className="font-medium hover:text-[var(--clay)]">{cu?.name}</Link>
                     <p className="truncate text-sm text-[var(--muted)]">{x.appointment_type === "estimate" ? "Estimate" : "Job"} · {cu?.address ?? "no address"}</p>
+                    {x.status === "Scheduled" && <CrewStatus team={(onJobs ?? []).filter((o) => o.job_id === x.id).map((o) => ({ first: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], state: crewState(o as unknown as JobCrew, (clockRows ?? []) as ClockRow[]) }))} />}
                   </div>
                   <span className={MONO + " shrink-0 text-sm " + (dayLabel(d, today) === "Today" ? "text-[var(--clay)]" : "")}>{dayLabel(d, today) === "Today" ? "" : "Tmrw "}{timeLabel(x.scheduled_at as string)}</span>
                 </li>

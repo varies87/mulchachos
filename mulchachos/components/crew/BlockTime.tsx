@@ -65,7 +65,7 @@ export default function BlockTime({ crewKey, day, jobs }: { crewKey: string; day
         </div>
       )}
       <label className={label}>What for? (optional, Harrison sees this)<input value={f.note} maxLength={80} onChange={(e) => set({ note: e.target.value })} placeholder="Class, practice, out of town" className={input} /></label>
-      {hits.length > 0 && <p className="text-sm text-[var(--amber)]">You already have a job then: {hits.slice(0, 3).map((j) => `${j.customer}, ${busyDays({ ...draft, weekdays: null, start_on: wallParts(j.at).date, end_on: null })} at ${timeLabel(j.at)}`).join("; ")}. Blocking the time won&apos;t take you off it, so text Harrison too.</p>}
+      {hits.length > 0 && <p className="text-sm text-[var(--amber)]">You already have a job then: {hits.slice(0, 3).map((j) => `${j.customer}, ${busyDays({ ...draft, weekdays: null, start_on: wallParts(j.at).date, end_on: null })} at ${timeLabel(j.at)}`).join("; ")}. Blocking the time won&apos;t take you off it, so tap Can&apos;t make it on that job too.</p>}
       {err && <p role="alert" className="text-[var(--danger)]">{err}</p>}
       <div className="flex gap-3">
         <button type="button" disabled={busy} onClick={save} className="min-h-12 flex-1 rounded-lg bg-[var(--clay)] px-5 font-semibold text-white disabled:opacity-60">{busy ? "Saving…" : "Block it off"}</button>

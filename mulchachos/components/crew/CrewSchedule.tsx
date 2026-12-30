@@ -67,10 +67,8 @@ export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewK
           {here.map((j) => (
             <div key={j.id}>
               <CrewJob job={j} crewKey={crewKey} me={me} canFinish={day <= today} isToday={day === today} />
-              {!j.report && day >= today && clashes(busy, j.at).length > 0 && (
-                <p className="mt-2 text-sm text-[var(--amber)]">
-                  You blocked off this time. <a className="underline underline-offset-4" href={`sms:2147087503&body=${encodeURIComponent(`Hey, it's ${me}. I can't make the ${timeLabel(j.at)} job at ${j.address ?? j.customer} on ${fmt(day, { weekday: "long" })}.`)}`}>Text Harrison</a> if you can&apos;t make it.
-                </p>
+              {!j.report && day >= today && j.answer !== "out" && clashes(busy, j.at).length > 0 && (
+                <p className="mt-2 text-sm text-[var(--amber)]">You blocked off this time. If you can&apos;t do it, tap Can&apos;t make it.</p>
               )}
             </div>
           ))}

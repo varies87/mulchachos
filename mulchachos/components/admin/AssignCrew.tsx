@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { assignCrew } from "@/app/admin/crew-actions";
-import { hidesDetail, type CrewMember } from "@/lib/crew";
+import { hidesDetail, type CrewMember, type CrewState } from "@/lib/crew";
+import CrewStatus from "./CrewStatus";
 import { busyOn, busyTime, clashes, type Busy } from "@/lib/busy";
 import { dayLabel, smsHref, timeLabel, todayDallas, wallParts, type Customer, type Job } from "@/lib/tracker";
 
 /** Pick who sees this job on their phone, and what to tell them. */
-export default function AssignCrew({ job, cu, crew, on, notified, busy }: { job: Job; cu?: Customer; crew: CrewMember[]; on: string[]; notified: string[]; busy: Busy[] }) {
+export default function AssignCrew({ job, cu, crew, on, notified, busy, state }: { job: Job; cu?: Customer; crew: CrewMember[]; on: string[]; notified: string[]; busy: Busy[]; state: Record<string, CrewState> }) {
   const team = crew.filter((c) => on.includes(c.id)).map((c) => ({ ...c, first: c.name.split(/\s+/)[0] }));
   const names = team.map((c) => c.first);
   const at = job.scheduled_at;
@@ -51,6 +52,7 @@ export default function AssignCrew({ job, cu, crew, on, notified, busy }: { job:
         </form>
       )}
     </details>
+    {ahead && <CrewStatus team={team.map((c) => ({ first: c.first, state: state[c.id] }))} />}
     {ahead && hits.length > 0 && <p className="mt-2 text-sm text-[var(--amber)]">{hits.map((c) => `${c.first} is ${conflict(c.id)!.text} that day.`).join(" ")}</p>}
     {ahead && team.length > 0 && (
       <div className="mt-2 flex flex-wrap items-center gap-2">
