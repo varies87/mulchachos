@@ -7,6 +7,7 @@ import ConfirmDelete from "@/components/admin/ConfirmDelete";
 import Timeline from "@/components/admin/Timeline";
 import { relationships } from "@/lib/lifecycle";
 import PayText from "@/components/admin/PayText";
+import CrewDone, { loadCrewDone } from "@/components/admin/CrewDone";
 import JobActions from "@/components/admin/JobActions";
 import { tidyNotes } from "@/lib/people";
 import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
@@ -44,9 +45,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const labor = allLabor.filter((l) => jobIds.includes(l.job_id));
   const workerNames = [...new Set(allLabor.map((w) => w.worker.trim()).filter(Boolean))];
 
-  const [{ data: exp }, { data: ph }] = await Promise.all([
+  const [{ data: exp }, { data: ph }, crewDone] = await Promise.all([
     sb.from("crm_expenses").select("*").in("job_id", jobIds),
     sb.from("crm_job_photos").select("*").in("job_id", jobIds).order("created_at"),
+    loadCrewDone(sb, jobIds),
   ]);
   const expenses = (exp ?? []) as Expense[];
   const photos = (ph ?? []) as { id: string; job_id: string; path: string; kind: "before" | "after" }[];
@@ -116,7 +118,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               ) : null;
             })()}
             {tidyNotes(x.notes) && <p className="mt-2 text-sm text-[var(--muted)]">{tidyNotes(x.notes)}</p>}
-            <JobActions job={x} />
+            {x.visited_on && x.quote_notes && <p className="mt-3 whitespace-pre-line rounded-lg bg-[var(--paper-deep)] p-3 text-sm">{x.quote_notes}</p>}
+            {crewDone.some((d) => d.job.id === x.id)
+              ? <ul className="mt-3 space-y-3">{crewDone.filter((d) => d.job.id === x.id).map((d) => <CrewDone key={d.job.id + d.visit} d={d} />)}</ul>
+              : <JobActions job={x} />}
             {x.status === "Completed" && x.paid && (x.price ?? 0) > 0 && x.invoice_key && <a href={`/invoice/${x.invoice_key}`} target="_blank" className="mt-2 inline-block py-1 text-sm underline underline-offset-4">Invoice</a>}
             {x.status === "Completed" && !x.paid && <div className="mt-3"><PayText job={x} customer={{ id: cu.id, name: cu.name, phone: cu.phone, no_texts: cu.no_texts }} /></div>}
             <Crew job={x} customerId={cu.id} lines={labor.filter((q) => q.job_id === x.id)} workers={workerNames} />

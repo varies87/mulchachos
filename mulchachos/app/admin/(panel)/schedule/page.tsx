@@ -37,19 +37,21 @@ const longDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("e
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { d: dParam } = await searchParams;
   const sb = await getSb();
-  const [customerList, jobs, { data: crewRows }, { data: onJobs }, { data: phones }, { data: busyRows }, { data: clockRows }] = await Promise.all([
+  const [customerList, jobs, { data: crewRows }, { data: onJobs }, { data: phones }, { data: busyRows }, { data: clockRows }, { data: sentRows }] = await Promise.all([
     getCustomers(), getJobs(),
     sb.from("crm_crew").select("*").eq("active", true).order("name"),
     sb.from("crm_job_crew").select("*"),
     sb.from("crm_crew_push").select("crew_id"),
     sb.from("crm_crew_busy").select("*"),
     sb.from("crm_crew_clock").select("job_id,crew_id,in_at,out_at").gte("in_at", addDays(todayDallas(), -14)),
+    sb.from("crm_crew_reports").select("job_id,crew_id,visit").is("approved_at", null),
   ]);
   const crew = (crewRows ?? []) as CrewMember[];
   const notified = (phones ?? []).map((p) => p.crew_id as string);
   const busy = (busyRows ?? []) as Busy[];
   const busyFor = (id: string) => busy.filter((b) => b.crew_id === id);
   const states = (id: string) => Object.fromEntries(((onJobs ?? []) as JobCrew[]).filter((a) => a.job_id === id).map((a) => [a.crew_id, crewState(a, (clockRows ?? []) as ClockRow[])]));
+  const sentBy = (id: string) => (sentRows ?? []).filter((r) => r.job_id === id).map((r) => crew.find((c) => c.id === r.crew_id)?.name.split(/\s+/)[0] ?? "The crew");
   const assigned = (id: string) => ((onJobs ?? []) as JobCrew[]).filter((a) => a.job_id === id).map((a) => a.crew_id);
   const customers = new Map(customerList.map((x) => [x.id, x]));
   const today = todayDallas();
@@ -155,7 +157,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         ) : (
           <ul className="mt-3 space-y-3">
             {items.map((x) => (
-              <Appt key={x.id} x={x} cu={customers.get(x.customer_id)} crew={crew} on={assigned(x.id)} notified={notified} busy={busy} state={states(x.id)} />
+              <Appt key={x.id} x={x} cu={customers.get(x.customer_id)} crew={crew} on={assigned(x.id)} notified={notified} busy={busy} state={states(x.id)} sent={sentBy(x.id)} />
             ))}
           </ul>
         )}
@@ -213,7 +215,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   );
 }
 
-function Appt({ x, cu, crew, on, notified, busy, state }: { x: Job; cu?: Customer; crew: CrewMember[]; on: string[]; notified: string[]; busy: Busy[]; state: Record<string, CrewState> }) {
+function Appt({ x, cu, crew, on, notified, busy, state, sent }: { x: Job; cu?: Customer; crew: CrewMember[]; on: string[]; notified: string[]; busy: Busy[]; state: Record<string, CrewState>; sent: string[] }) {
   const map = mapsHref(cu?.address ?? null);
   const isEst = x.appointment_type === "estimate";
   return (
@@ -229,6 +231,11 @@ function Appt({ x, cu, crew, on, notified, busy, state }: { x: Job; cu?: Custome
       </Link>
       <p className="text-sm text-[var(--ink-soft)]">{[x.material, x.detail].filter(Boolean).join(": ")}</p>
       {x.price ? <p className={MONO + " tnum mt-1 text-sm"}>{money(x.price)}</p> : null}
+      {sent.length > 0 && (
+        <Link href={`/admin/clients/${x.customer_id}`} className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-[var(--success-bg)] px-3.5 py-3 text-sm font-medium text-[var(--success)]">
+          <span>{sent.join(" and ")} finished. See what {sent.length > 1 ? "they" : "he"} sent.</span><span aria-hidden="true">→</span>
+        </Link>
+      )}
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
         {map && <a href={map} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">{cu?.address}</a>}
         {cu?.phone && <a href={`tel:${cu.phone}`} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Call</a>}
@@ -236,7 +243,7 @@ function Appt({ x, cu, crew, on, notified, busy, state }: { x: Job; cu?: Custome
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. We're on our way!`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">On our way</a>}
       </div>
       {isBooked(x) && <AssignCrew job={x} cu={cu} crew={crew} on={on} notified={notified} busy={busy} state={state} />}
-      {!isEst && <JobActions job={x} />}
+      {!isEst && sent.length === 0 && <JobActions job={x} />}
       <details className="mt-3">
         <summary className="cursor-pointer text-sm text-[var(--clay)]">Reschedule or add the estimate price</summary>
         <Slot job={x} />

@@ -85,9 +85,18 @@ export async function approveCrew(formData: FormData) {
   if (error) { await undo(); return; }
 
   const { data: names } = await sb.from("crm_crew").select("id,name").in("id", reports.map((r) => r.crew_id));
-  const { error: labErr } = await sb.from("crm_labor").insert(reports.map((r) => ({
-    job_id: job, worker: names?.find((n) => n.id === r.crew_id)?.name ?? "", hours: num(formData.get("hours_" + r.id)) ?? r.hours, rate: LABOR_RATE,
-  })));
+  // He may have put these hours in already with "Job's done". Those count once: fix the line instead of adding another.
+  const { data: had } = await sb.from("crm_labor").select("id,crew_id,paid_at").eq("job_id", job).is("work_date", null);
+  const hoursOf = (r: CrewReport) => num(formData.get("hours_" + r.id)) ?? r.hours;
+  const line = (r: CrewReport) => had?.find((l) => l.crew_id === r.crew_id);
+  const add = reports.filter((r) => !line(r));
+  for (const r of reports) {
+    const l = line(r);
+    if (l && !l.paid_at) await sb.from("crm_labor").update({ hours: hoursOf(r) }).eq("id", l.id);
+  }
+  const { error: labErr } = add.length ? await sb.from("crm_labor").insert(add.map((r) => ({
+    job_id: job, worker: names?.find((n) => n.id === r.crew_id)?.name ?? "", hours: hoursOf(r), rate: LABOR_RATE,
+  }))) : { error: null };
   if (labErr) { await undo(); return; }
 
   const { data: photos } = await sb.from("crm_crew_photos").select("path").eq("job_id", job).eq("visit", false).in("crew_id", reports.map((r) => r.crew_id)).eq("uploaded", true);
@@ -95,7 +104,7 @@ export async function approveCrew(formData: FormData) {
   const fresh = (photos ?? []).filter((p) => !have?.some((h) => h.path === p.path));
   if (fresh.length) await sb.from("crm_job_photos").insert(fresh.map((p) => ({ job_id: job, path: p.path, kind: "after" })));
 
-  for (const p of ["/admin/today", "/admin/schedule", "/admin/clients", "/admin/money"]) revalidatePath(p);
+  revalidatePath("/admin", "layout");
 }
 
 /** An estimate visit he checked: one hour of pay, and it stays an open quote. */
@@ -103,7 +112,7 @@ export async function approveVisit(formData: FormData) {
   const sb = await requireAdmin();
   const { error } = await sb.rpc("approve_visit", { p_job: String(formData.get("job_id")), p_reports: formData.getAll("report").map(String), p_price: num(formData.get("price")) });
   if (error) console.error("approve visit failed:", error.message);
-  for (const p of ["/admin/today", "/admin/schedule", "/admin/clients", "/admin/quotes", "/admin/money"]) revalidatePath(p);
+  revalidatePath("/admin", "layout");
 }
 
 /** He paid someone: settle exactly the hours that were on his screen, together, so they can be put back together. */

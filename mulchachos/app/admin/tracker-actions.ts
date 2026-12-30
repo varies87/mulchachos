@@ -583,7 +583,9 @@ export async function finishJob(formData: FormData) {
     ...(materialCost != null ? { material_cost: materialCost } : {}),
   }).eq("id", id);
   if (!error && hours) {
-    await sb.from("crm_labor").insert({ job_id: id, worker: text(formData.get("worker")) ?? "", hours, rate: LABOR_RATE });
+    const { data: line } = await sb.from("crm_labor").insert({ job_id: id, worker: text(formData.get("worker")) ?? "", hours, rate: LABOR_RATE }).select("crew_id").single();
+    // If that person also sent his hours in, this settles them, so they aren't counted twice.
+    if (line?.crew_id) await sb.from("crm_crew_reports").update({ approved_at: new Date().toISOString() }).eq("job_id", id).eq("crew_id", line.crew_id).eq("visit", false).is("approved_at", null);
   }
   refreshJob(String(formData.get("customer_id")));
 }

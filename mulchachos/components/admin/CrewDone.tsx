@@ -9,9 +9,11 @@ export interface Done {
   visit: boolean; reports: (CrewReport & { who: string })[]; waiting: string[]; photos: string[];
 }
 
-/** Jobs where the crew sent their hours and Harrison hasn't checked them. */
-export async function loadCrewDone(sb: Awaited<ReturnType<typeof getSb>>): Promise<Done[]> {
-  const { data: open } = await sb.from("crm_crew_reports").select("*").is("approved_at", null).order("sent_at");
+/** Jobs where the crew sent their hours or an estimate and Harrison hasn't checked them. All of them, or just these jobs. */
+export async function loadCrewDone(sb: Awaited<ReturnType<typeof getSb>>, only?: string[]): Promise<Done[]> {
+  if (only && only.length === 0) return [];
+  const q = sb.from("crm_crew_reports").select("*").is("approved_at", null).order("sent_at");
+  const { data: open } = await (only ? q.in("job_id", only) : q);
   if (!open?.length) return [];
   const ids = [...new Set(open.map((r) => r.job_id as string))];
   const cards = [...new Set(open.map((r) => `${r.job_id}|${r.visit}`))].map((k) => ({ id: k.split("|")[0], visit: k.endsWith("|true") }));
