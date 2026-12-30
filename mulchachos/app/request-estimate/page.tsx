@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
+import CrewStory from "@/components/CrewStory";
+import Testimonials, { TopReview, pickTop } from "@/components/Testimonials";
+import { getTestimonials } from "@/lib/content";
 import RequestEstimateForm from "@/components/RequestEstimateForm";
 import {
   getActiveMaterials,
@@ -27,13 +30,15 @@ export default async function RequestEstimatePage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [params, materials, settings, tiers, fabricTiers] = await Promise.all([
+  const [params, materials, settings, tiers, fabricTiers, testimonials] = await Promise.all([
     searchParams,
     getActiveMaterials(),
     getPricingSettings(),
     getDiscountTiers(),
     getFabricTiers(),
+    getTestimonials(),
   ]);
+  const top = pickTop(testimonials);
 
   const state = decodeQuote(params);
   const material =
@@ -79,16 +84,43 @@ export default async function RequestEstimatePage({
       }
     : null;
 
+  // Ads land here, from people who have never heard of us: a short form, then
+  // the same proof as the home page.
+  if (photoFirst) {
+    return (
+      <main>
+        <SiteHeader />
+        <section className="mx-auto grid max-w-6xl gap-8 px-6 pb-12 pt-8 sm:pb-16 sm:pt-14 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-14">
+          <div>
+            <h1 className="text-[min(2.6rem,10.6vw)] font-extrabold leading-[1.02] sm:text-6xl">Get a free estimate.</h1>
+            <p className="mt-4 max-w-md text-lg text-[var(--ink-soft)]">Rock and mulch, delivered and spread across Dallas. No commitment.</p>
+            {top && <TopReview t={top} />}
+          </div>
+          <div className="rounded-2xl border border-[var(--line)] p-5 shadow-lg shadow-[#453738]/5 sm:p-7">
+            <RequestEstimateForm
+              quick
+              summary={null}
+              record={{ material_slug: "", material_name: "", square_feet: 0, depth_inches: state.depth, weed_fabric: false, limited_access: false, estimated_total: 0, quote_note: "", zip: state.zip, beds: "" }}
+            />
+          </div>
+        </section>
+        <Testimonials items={testimonials.filter((t) => t !== top)} />
+        <CrewStory />
+        <SiteFooter />
+      </main>
+    );
+  }
+
   return (
     <main>
       <SiteHeader />
 
       <section className="mx-auto max-w-3xl px-6 pb-4 pt-12">
         <p className={MONO + " text-xs uppercase tracking-widest text-[var(--clay)]"}>
-          {photoFirst ? "Free estimate" : "No commitment"}
+          No commitment
         </p>
         <h1 className="mt-3 max-w-2xl text-4xl font-extrabold sm:text-5xl">
-          {photoFirst ? "Get a free estimate." : "Send your request."}
+          Send your request.
         </h1>
         <p className="mt-5 max-w-xl text-lg text-[var(--ink-soft)]">
           {params.visit === "1"
@@ -97,22 +129,6 @@ export default async function RequestEstimatePage({
             ? "Your estimate is attached below. Send it over with a couple of photos and we'll call or text to confirm the material and volume. Nothing is booked or charged."
             : "No commitment."}
         </p>
-
-        {photoFirst && (
-          <ol className="mt-6 grid grid-cols-3 gap-3 text-sm sm:text-base">
-            {[
-              ["1", "Add photos"],
-              ["2", "Your phone number"],
-              ["3", "We call or text a price"],
-            ].map(([n, t]) => (
-              <li key={n} className="flex items-start gap-2">
-                <span className={MONO + " mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--clay)] text-[11px] text-white"}>{n}</span>
-                <span className="font-medium leading-snug">{t}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-
       </section>
 
       <div className="mx-auto max-w-3xl px-6 pb-24 pt-6">

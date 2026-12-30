@@ -5,7 +5,7 @@ import { useRef, useState, useTransition } from "react";
 import { submitEstimateRequest } from "@/app/request-estimate/actions";
 import { money } from "@/lib/pricing";
 import { PHONE } from "./SiteHeader";
-import { track } from "@/lib/pixel";
+import { count, track } from "@/lib/pixel";
 import TextUs from "./TextUs";
 
 const FIELD =
@@ -137,6 +137,7 @@ export default function RequestEstimateForm({
         // Tells Meta an ad click turned into a job request. Material type
         // only; no name, contact, address, or price.
         track("Lead", summary ? { content_category: summary.category } : undefined, eventId);
+        count("Request sent");
       }
     });
   }
@@ -221,7 +222,7 @@ export default function RequestEstimateForm({
   );
 
   return (
-    <form action={submit} className={quick ? "space-y-5" : "space-y-8"}>
+    <form data-estimate-form action={submit} className={quick ? "space-y-5" : "space-y-8"}>
       {/* Carried-forward estimate, shown back to the customer and sent along. */}
       {summary && (
         <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-warm)] p-5">
@@ -302,10 +303,10 @@ export default function RequestEstimateForm({
         </>
       )}
 
-      {!quick && <label className="flex items-center gap-3">
-        <input type="checkbox" checked={visit} onChange={(e) => setVisit(e.target.checked)} className="h-5 w-5 accent-[var(--clay)]" />
+      <label className="flex items-center gap-3">
+        <input type="checkbox" checked={visit} onChange={(e) => setVisit(e.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--clay)]" />
         <span>Have a Mulchacho out for an estimate</span>
-      </label>}
+      </label>
 
       {/* Never pre-ticked. The wording is the permission, so keep the whole sentence. */}
       <label className="flex items-start gap-3">

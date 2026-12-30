@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Public_Sans, JetBrains_Mono } from "next/font/goog
 import { Analytics } from "@vercel/analytics/next";
 import PublicOnly from "@/components/PublicOnly";
 import MetaPixel from "@/components/MetaPixel";
+import TapCounter from "@/components/TapCounter";
 import UtmCapture from "@/components/UtmCapture";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import BusinessSchema from "@/components/BusinessSchema";
@@ -67,6 +68,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Analytics />
           <MetaPixel />
           <UtmCapture />
+          <TapCounter />
           <SpeedInsights />
         </PublicOnly>
       </body>

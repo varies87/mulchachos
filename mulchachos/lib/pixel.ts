@@ -1,8 +1,15 @@
+import { track as countVisit } from "@vercel/analytics";
+
 // Meta Pixel for Preston Hollow Mulchachos. The ID is public: it ships in
 // every page Meta's own snippet is pasted into.
 export const META_PIXEL_ID = "2475070773020417";
 
 type Fbq = (...args: unknown[]) => void;
+
+/** Count something in our own site stats. The name only, nothing about the person. */
+export function count(event: string) {
+  try { countVisit(event); } catch { /* counting must never break the page */ }
+}
 
 /**
  * Report an event to Meta, if the pixel has loaded. Sends the event name and

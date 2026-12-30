@@ -1,9 +1,9 @@
-import Image from "next/image";
 import RequestEstimateForm from "@/components/RequestEstimateForm";
 import SpringReminder from "@/components/SpringReminder";
 import TextUs from "@/components/TextUs";
 import JobGallery from "@/components/JobGallery";
-import Testimonials, { Stars } from "@/components/Testimonials";
+import CrewStory from "@/components/CrewStory";
+import Testimonials, { TopReview, pickTop } from "@/components/Testimonials";
 import ServiceArea from "@/components/ServiceArea";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
@@ -36,7 +36,7 @@ const STEPS = [
 export default async function Home() {
   const [photos, testimonials] = await Promise.all([getJobPhotos(), getTestimonials()]);
   // One short review sits at the very top. The rest come right after.
-  const top = testimonials.find((t) => t.rating === 5 && t.quote.length <= 130) ?? null;
+  const top = pickTop(testimonials);
 
   return (
     <main>
@@ -55,15 +55,7 @@ export default async function Home() {
             </a>
           </div>
           {!top && <p className="mt-6 text-[var(--ink-soft)]">Insured, and based in Dallas.</p>}
-          {top && (
-            <figure className="mt-8 max-w-md">
-              <Stars n={5} />
-              <blockquote className="mt-1.5 text-lg leading-snug">“{top.quote}”</blockquote>
-              <figcaption className="mt-2 text-sm text-[var(--ink-soft)]">
-                <span className="font-semibold text-[var(--ink)]">{top.author}</span> · <a href="#reviews" className="underline underline-offset-4">Rated 5 stars on Google</a> · Insured
-              </figcaption>
-            </figure>
-          )}
+          {top && <TopReview t={top} />}
         </div>
 
         <div id="quote" className="scroll-mt-6 rounded-2xl border border-[var(--line)] p-5 shadow-lg shadow-[#453738]/5 sm:p-7">
@@ -75,27 +67,7 @@ export default async function Home() {
 
       <Testimonials items={testimonials.filter((t) => t !== top)} />
 
-      <section className="mx-auto grid max-w-6xl items-center gap-7 px-6 py-14 sm:py-20 md:grid-cols-[1.1fr_1fr] md:gap-14">
-        <Image
-          src="/crew.jpg"
-          alt="The Preston Hollow Mulchachos crew in uniform with rakes, shovels, and a wheelbarrow"
-          width={1080}
-          height={1350}
-          sizes="(max-width: 768px) 100vw, 50vw"
-          className="aspect-[4/4.2] w-full rounded-2xl object-cover object-[50%_75%]"
-        />
-        <div>
-          <h2 className="text-3xl font-extrabold sm:text-5xl">Started with a wagon.</h2>
-          <p className="mt-4 text-lg leading-relaxed text-[var(--ink-soft)]">
-            Harrison started Mulchachos his freshman year of high school,
-            inspired by the Boy Scouts&apos; mulch sales. Four years and
-            hundreds of jobs later, we continue to offer quality mulch and
-            rock installs across Dallas. We&apos;re insured, and if something is not right when we
-            leave, call and we come back.
-          </p>
-          <a href="/about" className="mt-5 inline-block font-medium text-[var(--clay)] underline underline-offset-4">Our story</a>
-        </div>
-      </section>
+      <CrewStory />
 
       <section className="bg-[var(--ink)] text-white">
         <div className="mx-auto max-w-6xl px-6 py-12 sm:py-16">

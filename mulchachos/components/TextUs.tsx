@@ -1,6 +1,6 @@
 "use client";
 
-import { track } from "@/lib/pixel";
+import { count, track } from "@/lib/pixel";
 
 // "?&body=" works on both iPhone and Android.
 export const SMS_LINK =
@@ -9,7 +9,7 @@ export const SMS_LINK =
 
 export default function TextUs({ className, children }: { className: string; children: React.ReactNode }) {
   return (
-    <a href={SMS_LINK} onClick={() => track("Contact", { method: "sms" })} className={className}>
+    <a href={SMS_LINK} onClick={() => { track("Contact", { method: "sms" }); count("Text tapped"); }} className={className}>
       {children}
     </a>
   );
