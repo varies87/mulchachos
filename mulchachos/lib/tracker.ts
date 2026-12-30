@@ -65,6 +65,7 @@ export interface Job {
   crew_note?: string | null; // the only notes the crew sees
   visited_on?: string | null; // a Mulchacho has been out to measure it
   text_draft?: string | null; // a text written for this person, used once
+  pay_texts?: string[]; // days he texted them for payment, oldest first
   quote_draft: unknown; // the quote being worked on, saved as he types
   created_at: string;
 }
@@ -269,6 +270,23 @@ export function draftMessage(f: FollowUp): string {
 /** The whole text. The price is Harrison's to change, or leave blank to say nothing about it. */
 export const reorderText = (p: { opener: string; mulch: boolean }, price: number | null) =>
   p.opener + (p.mulch && price ? ` It would be $${price.toLocaleString("en-US")}, delivered and spread.` : "") + " I can get you on the schedule.";
+
+/** Where customers send Zelle. */
+export const ZELLE = "214-708-7503";
+/** Days to wait after asking for payment before a friendly reminder. */
+export const PAY_WAIT = 3;
+export const lastAsked = (j: Job) => j.pay_texts?.at(-1) ?? null;
+/** He asked, it has been a few days, and it still isn't marked paid. */
+export const payLate = (j: Job, today = todayDallas()) => { const d = lastAsked(j); return !!d && daysBetween(d, today) >= PAY_WAIT; };
+/** The text that asks for payment: the total the first time, a friendly reminder after that. */
+export function payText(name: string, j: Job): string {
+  const hello = `${greeting(name)} this is Harrison with the Mulchachos.`;
+  const total = exact(Number(j.price));
+  return lastAsked(j)
+    ? `${hello} Just a friendly reminder about the ${total} for your ${whatFor(j)}. You can Zelle it to ${ZELLE} whenever you get a minute. If you already sent it, thank you and ignore this!`
+    : `${hello} Your ${whatFor(j)} is all finished. The total is ${total}, and you can Zelle it to ${ZELLE}. If you'd rather pay another way, just let me know. Thank you!`;
+}
+const whatFor = (j: Job) => (/mulch/i.test(j.material ?? "") ? "mulch" : /rock|gravel|stone/i.test(j.material ?? "") ? "rock" : "project");
 
 export function smsHref(phone: string | null, body: string) {
   if (!phone) return null;

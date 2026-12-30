@@ -6,6 +6,7 @@ import EmailQuote from "@/components/admin/EmailQuote";
 import ConfirmDelete from "@/components/admin/ConfirmDelete";
 import Timeline from "@/components/admin/Timeline";
 import { relationships } from "@/lib/lifecycle";
+import PayText from "@/components/admin/PayText";
 import JobActions from "@/components/admin/JobActions";
 import { tidyNotes } from "@/lib/people";
 import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
@@ -118,6 +119,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             })()}
             {tidyNotes(x.notes) && <p className="mt-2 text-sm text-[var(--muted)]">{tidyNotes(x.notes)}</p>}
             <JobActions job={x} />
+            {x.status === "Completed" && !x.paid && <div className="mt-3"><PayText job={x} customer={{ id: cu.id, name: cu.name, phone: cu.phone, no_texts: cu.no_texts }} /></div>}
             <Crew job={x} customerId={cu.id} lines={labor.filter((q) => q.job_id === x.id)} workers={workerNames} />
             {photos.filter((p) => p.job_id === x.id).length > 0 && (
               <div className="mt-3 grid grid-cols-3 gap-2">

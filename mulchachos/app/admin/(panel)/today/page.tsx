@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
-import { markPaid } from "../../tracker-actions";
+import PayText from "@/components/admin/PayText";
 import CrewDone, { loadCrewDone } from "@/components/admin/CrewDone";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
 import CrewStatus from "@/components/admin/CrewStatus";
@@ -17,6 +17,8 @@ import {
   needsPrice,
   owedOn,
   exact,
+  lastAsked,
+  payLate,
   isLaterQuote,
   isOlderQuote,
   quoteAge,
@@ -76,7 +78,7 @@ export default async function TodayPage() {
     .filter((x) => x.scheduled_at && x.status !== "Cancelled" && [today, tomorrow].includes(wallParts(x.scheduled_at).date))
     .sort((a, b) => (a.scheduled_at as string).localeCompare(b.scheduled_at as string));
   const due = buildFollowUps(customers, jobs, today).filter((f) => f.days <= 0).sort((a, b) => a.days - b.days);
-  const unpaid = jobs.filter((x) => x.status === "Completed" && !x.paid);
+  const unpaid = jobs.filter((x) => x.status === "Completed" && !x.paid).sort((a, b) => Number(payLate(b, today)) - Number(payLate(a, today)) || Number(!!lastAsked(a)) - Number(!!lastAsked(b)));
   const unpaidTotal = unpaid.reduce((s, x) => s + (x.price ?? 0), 0);
   const quotes = jobs.filter((x) => isActiveQuote(x, today)).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const parked = jobs.filter(isLaterQuote).length + jobs.filter((x) => isOlderQuote(x, today)).length;
@@ -182,6 +184,25 @@ export default async function TodayPage() {
         </Block>
       )}
 
+      {unpaid.length > 0 && (
+        <Block title="Waiting on payment" id="unpaid">
+          <ul className="space-y-2">
+            {unpaid.map((x) => {
+              const cu = byId.get(x.customer_id);
+              return cu && (
+                <li key={x.id} className="rounded-xl border border-[var(--line)] px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Link href={`/admin/clients/${x.customer_id}`} className="font-medium hover:text-[var(--clay)]">{cu.name}</Link>
+                    <span className={MONO + " tnum shrink-0 text-sm"}>{x.price == null ? "No price" : exact(Number(x.price))}</span>
+                  </div>
+                  <PayText job={x} customer={{ id: cu.id, name: cu.name, phone: cu.phone, no_texts: cu.no_texts }} />
+                </li>
+              );
+            })}
+          </ul>
+        </Block>
+      )}
+
       {toPrice.length > 0 && (
         <Block title="Needs your price" sub="A Mulchacho has been out. The customer is waiting on a quote.">
           <ul className="space-y-2">
@@ -278,30 +299,6 @@ export default async function TodayPage() {
               </li>
             ))}
             {due.length > 5 && <li className="text-sm text-[var(--muted)]">and {due.length - 5} more</li>}
-          </ul>
-        </Block>
-      )}
-
-      {unpaid.length > 0 && (
-        <Block title="Waiting on payment" id="unpaid">
-          <ul className="space-y-2">
-            {unpaid.map((x) => (
-              <li key={x.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3">
-                <div className="min-w-0">
-                  <Link href={`/admin/clients/${x.customer_id}`} className="font-medium hover:text-[var(--clay)]">{byId.get(x.customer_id)?.name}</Link>
-                  <p className={MONO + " text-sm text-[var(--muted)]"}>{money(x.price)}</p>
-                </div>
-                <form action={markPaid} className="flex shrink-0 items-center gap-2">
-                  <input type="hidden" name="job_id" value={x.id} />
-                  <input type="hidden" name="customer_id" value={x.customer_id} />
-                  <select name="payment_method" defaultValue="" className="rounded-lg border border-[var(--line)] bg-[var(--paper)] px-2 py-2 text-sm">
-                    <option value="">How?</option>
-                    {["Venmo", "Zelle", "Check", "Cash", "Card", "Other"].map((m) => <option key={m}>{m}</option>)}
-                  </select>
-                  <button className="rounded-lg bg-[var(--success)] px-3 py-2 text-sm font-semibold text-[var(--on-success)]">Paid</button>
-                </form>
-              </li>
-            ))}
           </ul>
         </Block>
       )}

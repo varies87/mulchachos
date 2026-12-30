@@ -160,6 +160,20 @@ export async function markPaid(formData: FormData) {
   refresh(String(formData.get("customer_id") ?? ""));
 }
 
+/** He tapped the payment text (or says he didn't send it after all). One ask a day is enough to count. */
+export async function askedForPayment(id: string, sent: boolean) {
+  const sb = await requireAdmin();
+  const today = todayDallas();
+  const { data } = await sb.from("crm_jobs").select("pay_texts,customer_id").eq("id", id).maybeSingle();
+  if (!data) return;
+  const days = (data.pay_texts ?? []) as string[];
+  const has = days.at(-1) === today;
+  if (has === sent) return;
+  await sb.from("crm_jobs").update({ pay_texts: sent ? [...days, today] : days.slice(0, -1) }).eq("id", id);
+  revalidatePath("/admin/today");
+  revalidatePath(`/admin/clients/${data.customer_id}`);
+}
+
 function refreshMoney(customerId?: string) {
   revalidatePath("/admin/money");
   revalidatePath("/admin/today");
