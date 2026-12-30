@@ -35,9 +35,9 @@ export interface CrewJobView {
   id: string; kind: "job" | "estimate"; at: string; customer: string; phone: string | null; address: string | null;
   material: string | null; detail: string | null; note: string | null; photos: number;
   answer: "in" | "out" | null; clock_in: string | null; clock_seconds: number;
-  report: { hours: number; amount: number | null; unit: "bags" | "yards" | null; note: string | null; approved: boolean } | null;
+  report: { hours: number; amount: number | null; unit: "bags" | "yards" | null; note: string | null; approved: boolean; pay: number | null; paid: boolean } | null;
 }
-export interface CrewHome { name: string; jobs: CrewJobView[] }
+export interface CrewHome { name: string; rate: number; owed: number; jobs: CrewJobView[] }
 
 /** The crew link hides a detail with a price in it. */
 export const hidesDetail = (s: string | null) => !!s?.includes("$");

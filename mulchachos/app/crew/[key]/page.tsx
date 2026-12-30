@@ -53,7 +53,7 @@ export default async function CrewPage({ params }: { params: Promise<{ key: stri
         <h1>{hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}, {first}.</h1>
         <InstallCard crewKey={key} />
         <NotifyCard crewKey={key} pushKey={(pushKey as string | null) ?? null} />
-        <CrewSchedule crewKey={key} me={first} jobs={home.jobs} busy={(busy as Busy[] | null) ?? []} today={todayDallas()} />
+        <CrewSchedule crewKey={key} me={first} jobs={home.jobs} rate={Number(home.rate)} owed={Number(home.owed)} busy={(busy as Busy[] | null) ?? []} today={todayDallas()} />
       </main>
     </div>
   );

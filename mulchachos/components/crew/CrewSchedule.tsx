@@ -12,7 +12,7 @@ const nav = "flex min-h-11 min-w-11 items-center justify-center rounded-lg borde
 const dayOf = (j: CrewJobView) => wallParts(j.at).date;
 
 /** His version of Harrison's schedule: a week at a time, with his jobs and the time he can't work. */
-export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewKey: string; me: string; jobs: CrewJobView[]; busy: Busy[]; today: string }) {
+export default function CrewSchedule({ crewKey, me, jobs, rate, owed, busy, today }: { crewKey: string; me: string; jobs: CrewJobView[]; rate: number; owed: number; busy: Busy[]; today: string }) {
   const [day, setDay] = useState(today);
   const week = Array.from({ length: 7 }, (_, i) => addDays(addDays(day, -new Date(day + "T12:00:00Z").getUTCDay()), i));
   const on = (d: string) => jobs.filter((j) => dayOf(j) === d);
@@ -26,7 +26,7 @@ export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewK
       {late.filter((j) => dayOf(j) !== day).length > 0 && (
         <section className="mt-7">
           <h2 className="mb-3">{late.some((j) => j.kind === "job") ? "Still need your hours" : "Still need your notes"}</h2>
-          <div className="space-y-3">{late.filter((j) => dayOf(j) !== day).map((j) => <CrewJob key={j.id} job={j} crewKey={crewKey} me={me} when={dayLabel(dayOf(j), today)} canFinish />)}</div>
+          <div className="space-y-3">{late.filter((j) => dayOf(j) !== day).map((j) => <CrewJob key={j.id} job={j} crewKey={crewKey} me={me} rate={rate} owed={owed} when={dayLabel(dayOf(j), today)} canFinish />)}</div>
         </section>
       )}
 
@@ -69,7 +69,7 @@ export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewK
         <div className="mt-3 space-y-3">
           {here.map((j) => (
             <div key={j.id}>
-              <CrewJob job={j} crewKey={crewKey} me={me} canFinish={day <= today} isToday={day === today} />
+              <CrewJob job={j} crewKey={crewKey} me={me} rate={rate} owed={owed} canFinish={day <= today} isToday={day === today} />
               {!j.report && day >= today && j.answer !== "out" && clashes(busy, j.at).length > 0 && (
                 <p className="mt-2 text-sm text-[var(--amber)]">You blocked off this time. If you can&apos;t do it, tap Can&apos;t make it.</p>
               )}

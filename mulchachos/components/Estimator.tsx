@@ -210,7 +210,7 @@ export default function Estimator({
 
         </div>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start" aria-live="polite">
+        <aside className="lg:sticky lg:top-6 lg:self-start" aria-live="polite">
           <div className={PANEL}>
             {ready && priced ? (
               <Quote quote={quote} material={material} perYard={perYard} settings={settings} href={quoteHref} />

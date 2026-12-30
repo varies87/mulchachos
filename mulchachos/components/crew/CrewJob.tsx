@@ -4,15 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { answerJob, clock, sendReport } from "@/app/crew/actions";
 import { supabaseBrowser } from "@/lib/supabase-browser";
-import { greeting, mapsHref, smsHref, timeLabel } from "@/lib/tracker";
+import { greeting, mapsHref, exact, smsHref, timeLabel } from "@/lib/tracker";
 import { shrink } from "@/lib/shrink";
 import { clockTime, quarterHours, worked, type CrewJobView } from "@/lib/crew";
 
 const field = "w-full rounded-xl border border-[var(--line-strong)] bg-[var(--paper)] px-3.5 py-3 text-base focus:border-[var(--clay)] focus:outline-none";
 const side = "flex min-h-12 items-center justify-center rounded-xl border border-[var(--line-strong)] px-3 py-3 text-center text-[15px]";
 
-export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: {
-  job: CrewJobView; crewKey: string; me: string; when?: string; canFinish?: boolean; isToday?: boolean;
+export default function CrewJob({ job, crewKey, me, rate, owed, when, canFinish, isToday }: {
+  job: CrewJobView; crewKey: string; me: string; rate: number; owed: number; when?: string; canFinish?: boolean; isToday?: boolean;
 }) {
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
@@ -33,6 +33,8 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
     const t = setInterval(() => setNow(Date.now()), 20000);
     return () => clearInterval(t);
   }, [job.clock_in]);
+  const hrs = est ? 1 : Number(f.hours);
+  const making = hrs > 0 && hrs <= 24 ? hrs * rate : 0;
   const running = job.clock_in && now ? Math.max(0, (now - Date.parse(job.clock_in)) / 1000) : 0;
   const clocked = job.clock_seconds + running;
 
@@ -99,6 +101,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
         <input value={f.hours} onChange={(e) => { setF({ ...f, hours: e.target.value }); setErr(""); }} inputMode="decimal" placeholder="4.5" className={field + " mt-1.5 font-normal"} />
         {clocked >= 60 && <span className="mt-1.5 block text-sm font-normal text-[var(--muted)]">The clock says {worked(clocked)}. Change it if that&apos;s wrong. Harrison sees both.</span>}
       </label>}
+      {!est && making > 0 && <p className="rounded-lg bg-[var(--success-bg)] p-3.5 text-[var(--success)]">You made <b className="text-2xl">{exact(making)}</b></p>}
       <div>
         <label className="font-semibold" htmlFor={"amt" + job.id}>{est ? "About how much it needs" : "How much you used"}</label>
         <div className="mt-1.5 flex gap-2">
@@ -121,6 +124,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
       {files.length > 0 && <button type="button" disabled={!!busy} onClick={() => setFiles([])} className="-mt-2 min-h-11 text-[var(--ink-soft)] underline underline-offset-4">Take photos off</button>}
       {err && <p role="alert" className="font-medium text-[var(--danger)]">{err}</p>}
       <button type="button" disabled={!!busy} onClick={send} className="w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white disabled:opacity-60">{busy || "Submit"}</button>
+      {est && <p className="text-center text-[var(--ink-soft)]">You made <b className="text-[var(--success)]">{exact(making)}</b>.</p>}
       <button type="button" disabled={!!busy} onClick={() => { setOpen(false); setErr(""); }} className="min-h-11 w-full text-[var(--ink-soft)]">Cancel</button>
     </div>
   );
@@ -130,7 +134,13 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
       <article className="rounded-xl border border-[var(--line)] p-5">
         <p className="text-sm text-[var(--ink-soft)]">{when}</p>
         <h3 className="text-lg font-semibold">{job.customer}</h3>
-        <p className="mt-1 font-medium text-[var(--success)]">{r.approved ? "All set." : "Submitted."}</p>
+        <p className="mt-1 font-medium text-[var(--success)]">{r.paid ? "Paid." : r.approved ? "All set." : "Submitted."}</p>
+        {r.pay != null && !open && (
+          <div className="mt-3 rounded-lg bg-[var(--success-bg)] p-3.5 text-[var(--success)]">
+            <p className="text-2xl font-bold">{exact(Number(r.pay))}</p>
+            <p className="text-sm">{r.paid ? "Paid out for this one." : owed > Number(r.pay) ? `You made this. You're owed ${exact(owed)} in all.` : "You made this. It hasn't been paid out yet."}</p>
+          </div>
+        )}
         <p className="mt-1 text-[var(--ink-soft)]">
           {[est ? "Estimate" : `${r.hours} ${r.hours === 1 ? "hour" : "hours"}`, r.amount != null ? `${est ? "about " : ""}${r.amount} ${r.unit}` : null, job.photos ? `${job.photos} ${job.photos === 1 ? "photo" : "photos"}` : null].filter(Boolean).join(" · ")}
         </p>

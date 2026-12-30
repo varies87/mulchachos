@@ -106,6 +106,20 @@ export async function approveVisit(formData: FormData) {
   for (const p of ["/admin/today", "/admin/schedule", "/admin/clients", "/admin/quotes", "/admin/money"]) revalidatePath(p);
 }
 
+/** He paid someone: settle exactly the hours that were on his screen, together, so they can be put back together. */
+export async function payCrew(formData: FormData) {
+  const sb = await requireAdmin();
+  const ids = formData.getAll("line").map(String);
+  if (ids.length) await sb.from("crm_labor").update({ paid_at: new Date().toISOString() }).in("id", ids).is("paid_at", null);
+  revalidatePath("/admin", "layout");
+}
+export async function undoPay(formData: FormData) {
+  const sb = await requireAdmin();
+  const ids = formData.getAll("line").map(String);
+  if (ids.length) await sb.from("crm_labor").update({ paid_at: null }).in("id", ids);
+  revalidatePath("/admin", "layout");
+}
+
 /** Sign up one of Harrison's own devices. Only the real notification services are accepted. */
 export async function saveAdminPhone(p: { endpoint: string; p256dh: string; auth: string }): Promise<boolean> {
   const sb = await requireAdmin();

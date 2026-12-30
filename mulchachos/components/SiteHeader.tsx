@@ -12,7 +12,7 @@ const CALL =
 
 export default function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--paper)]">
+    <header className="relative z-30 border-b border-[var(--line)] bg-[var(--paper)]">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-3 sm:gap-6 sm:px-6 sm:py-4">
         <a href="/" className="shrink-0">
           {/* The source PNG is 1024px and ~740 KB; this serves a few-KB copy at display size. */}

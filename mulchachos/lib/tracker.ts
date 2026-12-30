@@ -71,12 +71,15 @@ export interface Job {
 
 export const LABOR_RATE = 20; // dollars per labor hour
 
-export interface Labor { id: string; job_id: string; worker: string; hours: number; rate: number; work_date?: string | null }
+export interface Labor { id: string; job_id: string; worker: string; hours: number; rate: number; work_date?: string | null; crew_id?: string | null; paid_at?: string | null }
 export interface Expense {
   id: string; expense_date: string | null; vendor: string | null; amount: number;
   category: string | null; job_id: string | null; notes: string | null; receipt_path: string | null;
 }
 export const EXPENSE_CATEGORIES = ["Rock and mulch", "Soil and sand", "Fuel", "Equipment", "Supplies", "Dump fees", "Other"];
+
+/** Crew hours he hasn't paid for yet, in dollars. */
+export const owedOn = (lines: Labor[]) => lines.filter((l) => !l.paid_at).reduce((s, l) => s + Number(l.hours) * Number(l.rate), 0);
 
 /** Crew pay on a job: the named lines if there are any, else the old single hours field. */
 export function laborCost(j: Job, lines: Labor[] = []): number {
@@ -273,6 +276,8 @@ export function smsHref(phone: string | null, body: string) {
   return `sms:${digits}&body=${encodeURIComponent(body)}`;
 }
 
+/** Pay, to the cent when there are any. */
+export const exact = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: Math.abs(n - Math.round(n)) < 0.005 ? 0 : 2, maximumFractionDigits: 2 });
 export const money = (n: number | null | undefined) =>
   n == null
     ? "—"

@@ -18,6 +18,9 @@
   --success-bg: #E8F0E5;
 }
 
+/* No white flash when someone pulls past the top or bottom of the dark pages. */
+html:has(.admin-shell), body:has(.admin-shell) { background: #0E0F10; }
+
 /* Admin only: a neutral control panel. The interface itself has no color.
    Red means late, amber means waiting on you, green means paid or done. */
 .admin-shell {

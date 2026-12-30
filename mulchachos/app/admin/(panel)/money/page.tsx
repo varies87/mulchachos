@@ -1,4 +1,5 @@
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
+import CrewPay from "@/components/admin/CrewPay";
 import ReceiptUploader from "@/components/admin/ReceiptUploader";
 import { saveExpense, deleteExpense, saveLabor } from "../../tracker-actions";
 import { EXPENSE_CATEGORIES, money, todayDallas, type Expense, type Job, type Labor } from "@/lib/tracker";
@@ -22,6 +23,7 @@ export default async function MoneyPage() {
   const expenses = (e ?? []) as Expense[];
   const labor = (l ?? []) as Labor[];
   const names = new Map(customers.map((x) => [x.id, x.name]));
+  const whose = Object.fromEntries(jobs.map((x) => [x.id, names.get(x.customer_id) ?? "Job"]));
   const jobById = new Map(jobs.map((x) => [x.id, x]));
   const jobLabel = (x: Job) => `${names.get(x.customer_id) ?? "?"} · ${x.material ?? "Job"}${x.job_date ? " · " + x.job_date.slice(5) : ""}`;
 
@@ -38,13 +40,14 @@ export default async function MoneyPage() {
   }
 
   // Crew pay by person. Lines with no name are grouped so they can be named later.
-  const pay = new Map<string, { month: number; all: number; hours: number }>();
+  const pay = new Map<string, { month: number; all: number; hours: number; lines: Labor[] }>();
   for (const x of labor) {
     const k = x.worker.trim() || "";
     const job = jobById.get(x.job_id);
     const amt = Number(x.hours) * Number(x.rate);
-    const cur = pay.get(k) ?? { month: 0, all: 0, hours: 0 };
+    const cur = pay.get(k) ?? { month: 0, all: 0, hours: 0, lines: [] };
     cur.all += amt;
+    cur.lines.push(x);
     cur.hours += Number(x.hours);
     if ((x.work_date ?? job?.job_date)?.startsWith(month)) cur.month += amt;
     pay.set(k, cur);
@@ -68,12 +71,15 @@ export default async function MoneyPage() {
       ) : (
         <ul className="mt-3 space-y-2">
           {crew.map(([name, v]) => (
-            <li key={name || "unnamed"} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3">
+            <li key={name || "unnamed"} className="rounded-xl border border-[var(--line)] px-4 py-3">
+              <div className="flex items-center justify-between gap-3">
               <div>
                 <p className={"font-medium " + (name ? "" : "text-[var(--clay)]")}>{name || "No name yet"}</p>
                 <p className={MONO + " text-xs text-[var(--muted)]"}>{v.hours} hrs total · {money(v.month)} this month</p>
               </div>
               <p className={MONO + " tnum font-semibold"}>{money(v.all)}</p>
+              </div>
+              {name && <CrewPay first={name.split(/\s+/)[0]} lines={v.lines} whose={whose} />}
             </li>
           ))}
         </ul>

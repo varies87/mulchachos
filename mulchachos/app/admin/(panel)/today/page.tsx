@@ -15,6 +15,8 @@ import {
   isActiveQuote,
   isBooked,
   needsPrice,
+  owedOn,
+  exact,
   isLaterQuote,
   isOlderQuote,
   quoteAge,
@@ -79,6 +81,7 @@ export default async function TodayPage() {
   const quotes = jobs.filter((x) => isActiveQuote(x, today)).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const parked = jobs.filter(isLaterQuote).length + jobs.filter((x) => isOlderQuote(x, today)).length;
   const quoteValue = quotes.reduce((s, x) => s + (x.price ?? 0), 0);
+  const crewOwed = owedOn(labor);
   const toPrice = jobs.filter(needsPrice).sort((a, b) => a.visited_on!.localeCompare(b.visited_on!));
   const needsTime = jobs.filter((x) => !x.scheduled_at && x.status === "Scheduled");
 
@@ -166,6 +169,7 @@ export default async function TodayPage() {
         <Need label="Check-ins due" value={String(due.length)} href="/admin/clients?view=due" on={due.length > 0} light="var(--amber)" />
         <Need label={unpaid.length ? `Unpaid (${unpaid.length})` : "Unpaid"} value={money(unpaidTotal)} href="#unpaid" on={unpaid.length > 0} light="var(--amber)" />
         <Need label={quotes.length ? `Quotes out (${quotes.length})` : "Quotes out"} value={money(quoteValue)} href="/admin/quotes" on={quotes.length > 0} light="var(--ink-soft)" />
+        {crewOwed > 0 && <Need label="Owed to the crew" value={exact(crewOwed)} href="/admin/crew" on light="var(--amber)" />}
       </div>
 
       {allClear && <p className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">Nothing needs you.</p>}

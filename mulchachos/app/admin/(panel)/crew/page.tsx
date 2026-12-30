@@ -1,10 +1,12 @@
 import { headers } from "next/headers";
 import { getSb } from "@/lib/admin-data";
 import { addCrew, setCrewActive } from "../../crew-actions";
-import { smsHref, todayDallas } from "@/lib/tracker";
+import { smsHref, todayDallas, type Labor } from "@/lib/tracker";
 import { pushKeys } from "@/lib/crew-push";
 import type { CrewMember } from "@/lib/crew";
 import { busyDays, busyTime, type Busy } from "@/lib/busy";
+import CrewPay from "@/components/admin/CrewPay";
+import { getCustomers, getJobs } from "@/lib/admin-data";
 import CopyLink from "@/components/admin/CopyLink";
 
 export const dynamic = "force-dynamic";
@@ -14,14 +16,20 @@ const btn = "rounded-lg border border-[var(--line-strong)] px-3.5 py-2.5 text-sm
 
 export default async function CrewPage() {
   const sb = await getSb();
-  const [{ data }, { data: phones }, { data: busyRows }] = await Promise.all([
+  const [{ data }, { data: phones }, { data: busyRows }, { data: lab }, jobs, customers] = await Promise.all([
     sb.from("crm_crew").select("*").order("active", { ascending: false }).order("name"),
     sb.from("crm_crew_push").select("crew_id"),
     sb.from("crm_crew_busy").select("*").order("start_on"),
+    sb.from("crm_labor").select("*").order("created_at"),
+    getJobs(),
+    getCustomers(),
     pushKeys(sb), // made the first time this page opens
   ]);
   const notified = new Set((phones ?? []).map((p) => p.crew_id as string));
   const crew = (data ?? []) as CrewMember[];
+  const labor = (lab ?? []) as Labor[];
+  const nameOf = new Map(customers.map((x) => [x.id, x.name]));
+  const whose = Object.fromEntries(jobs.map((j) => [j.id, nameOf.get(j.customer_id) ?? "Job"]));
   const today = todayDallas();
   const ahead = ((busyRows ?? []) as Busy[]).filter((b) => b.weekdays || (b.end_on ?? b.start_on) >= today);
   const h = await headers();
@@ -31,7 +39,7 @@ export default async function CrewPage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
       <h1>Crew</h1>
-      <p className="mt-1.5 text-[var(--ink-soft)]">Each guy gets his own link. No sign-in. He sees only the jobs you put him on, and never a price. With notifications on, his phone tells him when you give him a job, change the time or take him off.</p>
+      <p className="mt-1.5 text-[var(--ink-soft)]">Each guy gets his own link. No sign-in. He sees only the jobs you put him on and what he made, never what you charge. With notifications on, his phone tells him when you give him a job, change the time or take him off.</p>
 
       <ul className="mt-5 space-y-3">
         {crew.map((c) => {
@@ -51,6 +59,7 @@ export default async function CrewPage() {
                   {ahead.filter((b) => b.crew_id === c.id).slice(0, 5).map((b) => <li key={b.id}>Busy {busyDays(b).replace(/^Every/, "every")}, {busyTime(b)}{b.note && ` (${b.note})`}</li>)}
                 </ul>
               )}
+              <CrewPay first={first} lines={labor.filter((l) => l.crew_id === c.id)} whose={whose} />
               <div className="mt-3 flex flex-wrap gap-2">
                 {c.active && c.phone && <a href={smsHref(c.phone, text) ?? undefined} className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-sm font-medium text-white">Text {first} his link</a>}
                 {c.active && <CopyLink link={link} className={btn} />}

@@ -9,7 +9,7 @@ import { pickCustomers } from "@/lib/pick";
 import { tellCrew } from "@/lib/crew-push";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
 import { getTodos } from "@/lib/todos";
-import { addDays, dayLabel, timeLabel, todayDallas, EXPENSE_CATEGORIES, type Customer, type Job } from "@/lib/tracker";
+import { addDays, dayLabel, exact, owedOn, timeLabel, todayDallas, EXPENSE_CATEGORIES, type Customer, type Job, type Labor } from "@/lib/tracker";
 
 export interface QuickResult { ok: boolean; text: string }
 /** What was just said in the same sitting, so a short reply makes sense. */
@@ -53,11 +53,12 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   // What the model needs to know, with short references so it can't mistype an id.
   const today = todayDallas();
   const { data: cs } = await sb.from("crm_customers").select("id,name,phone,address").order("name");
-  const [{ data: ws }, { data: on }, { data: off }, todos] = await Promise.all([
+  const [{ data: ws }, { data: on }, { data: off }, todos, { data: due }] = await Promise.all([
     sb.from("crm_crew").select("id,name").eq("active", true).order("name"),
     sb.from("crm_job_crew").select("job_id,crew_id"),
     sb.from("crm_crew_busy").select("*"),
     getTodos(sb),
+    sb.from("crm_labor").select("*").is("paid_at", null),
   ]);
   const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,price,paid,scheduled_at,appointment_type,created_at").neq("status", "Cancelled").order("created_at", { ascending: false });
   const customers = cs ?? [];
@@ -68,6 +69,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   const jRef = new Map(jobs.map((j, i) => [`J${i + 1}`, j]));
 
   const crew = (ws ?? []) as { id: string; name: string }[];
+  const owes = (id: string) => owedOn(((due ?? []) as Labor[]).filter((l) => l.crew_id === id));
   const wRef = new Map(crew.map((w, i) => [`W${i + 1}`, w]));
   const openTodos = todos.filter((t) => !t.done_at);
   const tRef = new Map(openTodos.map((t, i) => [`T${i + 1}`, t]));
@@ -79,7 +81,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   const since = addDays(today, -30);
   const context = [
     `Today: ${today}, ${new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}`,
-    `Crew: ${crew.map((w, i) => `W${i + 1} ${w.name}`).join(", ") || "none"}`,
+    `Crew: ${crew.map((w, i) => `W${i + 1} ${w.name}${owes(w.id) ? ` (owed ${exact(owes(w.id))})` : ""}`).join(", ") || "none"}`,
     `Open to-dos: ${openTodos.map((t, i) => `T${i + 1} ${t.what}${t.due_on ? ` (${t.due_on})` : ""}`).join("; ") || "none"}`,
     "Customers (details only for likely matches):",
     ...customers.map((c, i) => `C${i + 1} | ${c.name}${about.has(c.id) ? ` | ${c.phone ?? ""} | ${c.address ?? ""}` : ""}`),
@@ -239,6 +241,17 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
         const time = due && typeof a.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time) ? a.time : null;
         const { error } = await sb.from("crm_todos").insert({ what: plain(what).slice(0, 300), due_on: due, due_time: time, customer_id: customerOf(a.customer)?.id ?? null, by_jarvis: true });
         say(!error, error ? "That to-do didn't save." : `On your list: ${what}${due ? `. I'll remind you ${dayLabel(due, today).replace(/^To/, "to")}${time ? ` at ${timeLabel(`${due}T${time}`)}` : ""}` : ""}.`);
+      } else if (type === "paid_crew") {
+        const team = workers(a.crew);
+        if (team.length === 0) { say(false, "Couldn't tell who you paid."); continue; }
+        for (const w of team) {
+          const owed = owes(w.id);
+          const said = num(a.amount);
+          if (owed === 0) { say(false, `I don't have anything owed to ${first(w.name)}. His hours may still need your approval.`); continue; }
+          if (said != null && team.length === 1 && Math.abs(said - owed) > 0.005) { say(false, `You owe ${first(w.name)} ${exact(owed)}, not ${exact(said)}. I left it as owed. If you're all square, say "mark ${first(w.name)} paid".`); continue; }
+          const { error } = await sb.from("crm_labor").update({ paid_at: new Date().toISOString() }).in("id", ((due ?? []) as Labor[]).filter((l) => l.crew_id === w.id).map((l) => l.id)).is("paid_at", null);
+          say(!error, error ? "That didn't save." : `Marked ${first(w.name)} paid, ${exact(owed)}.`);
+        }
       } else if (type === "finish_todo") {
         const t = tRef.get(String(a.todo ?? "").toUpperCase());
         if (!t) { say(false, "Couldn't find that on your list."); continue; }
@@ -296,6 +309,6 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   if (results.length === 0 && !next) say(false, "I didn't find anything to record in that.");
 
   await sb.from("crm_update_log").insert({ input: note, actions: parsed.actions ?? [], results });
-  for (const p of ["today", "followups", "clients", "schedule", "quotes", "money"]) revalidatePath(`/admin/${p}`);
+  for (const p of ["today", "followups", "clients", "schedule", "quotes", "money", "crew"]) revalidatePath(`/admin/${p}`);
   return next ? ask(next, results) : { results };
 }

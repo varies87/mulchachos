@@ -7,7 +7,7 @@ import { tidyNotes } from "@/lib/people";
 import { pickCustomers } from "@/lib/pick";
 import { QUICK_MODEL } from "@/lib/quickupdate";
 import { isWinterBuyer, springList } from "@/lib/spring";
-import { buildFollowUps, draftMessage, greeting, KIND_LABEL, reorderText, smsHref, todayDallas, type Customer, type Job } from "@/lib/tracker";
+import { buildFollowUps, draftMessage, greeting, KIND_LABEL, reorderText, smsHref, todayDallas, owedOn, type Customer, type Job, type Labor } from "@/lib/tracker";
 
 export interface AskPerson { id: string; name: string; phone: string | null; sms: string | null }
 export interface Answer { answer: string; people: AskPerson[] }
@@ -110,7 +110,7 @@ export function askPeople(refs: unknown, customers: Customer[], jobs: Job[], tod
 /** Reads the tracker and answers. Never writes anything. */
 export async function answerQuestion(sb: Awaited<ReturnType<typeof supabaseServer>>, question: string, earlier: { said: string; replied: string }[] = []): Promise<Answer> {
   const today = todayDallas();
-  const [c, j, r, w, on, busy, todos] = await Promise.all([
+  const [c, j, r, w, on, busy, todos, lab] = await Promise.all([
     sb.from("crm_customers").select("*").order("name"),
     sb.from("crm_jobs").select("*"),
     sb.from("estimate_requests").select("name,phone,material_name,status,created_at").neq("status", "closed").order("created_at", { ascending: false }).limit(30),
@@ -118,6 +118,7 @@ export async function answerQuestion(sb: Awaited<ReturnType<typeof supabaseServe
     sb.from("crm_job_crew").select("job_id,crew_id,answer"),
     sb.from("crm_crew_busy").select("*"),
     getTodos(sb),
+    sb.from("crm_labor").select("*").is("paid_at", null),
   ]);
   if (c.error || j.error) throw new Error("tracker unavailable");
   const customers = (c.data ?? []) as Customer[];
@@ -127,7 +128,7 @@ export async function answerQuestion(sb: Awaited<ReturnType<typeof supabaseServe
     `Crew: ${(w.data ?? []).map((x) => {
       const jobsOn = (on.data ?? []).filter((o) => o.crew_id === x.id).flatMap((o) => { const k = jobs.find((q) => q.id === o.job_id); return k?.scheduled_at && k.scheduled_at.slice(0, 10) >= today ? [`${k.appointment_type === "estimate" ? "estimate for" : "job for"} ${byId.get(k.customer_id)} ${k.scheduled_at.slice(0, 16)}${o.answer === "in" ? " (said yes)" : o.answer === "out" ? " (said no)" : " (hasn't answered)"}`] : []; });
       const off = ((busy.data ?? []) as Busy[]).filter((b) => b.crew_id === x.id && (b.weekdays || (b.end_on ?? b.start_on) >= today)).map((b) => `busy ${busyDays(b)} ${busyTime(b)}`);
-      return `${x.name}: ${[...jobsOn, ...off].join(", ") || "nothing booked, no busy times"}`;
+      return `${x.name}: ${[...jobsOn, ...off, ...(owedOn(((lab.data ?? []) as Labor[]).filter((l) => l.crew_id === x.id)) ? [`Harrison owes him $${owedOn(((lab.data ?? []) as Labor[]).filter((l) => l.crew_id === x.id))}`] : [])].join(", ") || "nothing booked, no busy times"}`;
     }).join("; ") || "none"}`,
     `His to-do list: ${todos.filter((t) => !t.done_at).map((t) => `${t.what}${t.due_on ? ` (due ${t.due_on})` : ""}`).join("; ") || "empty"}`,
     earlier.length ? `Just said, for context:\n${earlier.map((t) => `Harrison: ${t.said}\nYou: ${t.replied}`).join("\n")}` : "",

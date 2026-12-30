@@ -19,6 +19,7 @@ Action types and fields (omit fields that were not said; never guess values):
 - {"type":"set_crew","job":"J#","crew":["W#"],"mode":"add|replace|remove","crew_note"}  (who does a job or an estimate visit; "swap", "switch to" or "instead" means replace; crew_note is what they should read, and must never contain a price)
 - {"type":"texted","customer":"C#","job":"J#"}  (he already texted or called them about an open quote; job is that quote)
 - {"type":"add_todo","what","due":"YYYY-MM-DD","time":"HH:MM","customer":"C#"}  (a reminder or a chore for Harrison; "what" is short and starts with a verb; due only if he gave a day)
+- {"type":"paid_crew","crew":["W#"],"amount":number}  (Harrison paid that Mulchacho what he owed; amount only if he said one)
 - {"type":"finish_todo","todo":"T#"}
 
 Rules:
