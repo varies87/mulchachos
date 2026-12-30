@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Answer } from "@/lib/ask";
+import { pinAnswer } from "@/lib/pinned";
 import { applyUpdate, type QuickResult } from "@/app/admin/quick-actions";
 
 export default function QuickUpdate({ open, initial, heard, onClose }: { open: boolean; initial: string; heard: boolean; onClose: () => void }) {
@@ -42,7 +43,7 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
     const res = await applyUpdate(text);
     setBusy(false);
     if (res.error) return setError(res.error);
-    if (res.reply) { setAsked(text.trim()); setReply(res.reply); setText(""); return; }
+    if (res.reply) { setAsked(text.trim()); setReply(res.reply); pinAnswer(text.trim(), res.reply); setText(""); return; }
     setResults(res.results);
     setText("");
     router.refresh();
@@ -72,6 +73,7 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
                 ))}
               </ul>
             )}
+            {reply.people.length > 0 && <p className="mt-3 text-xs text-[var(--muted)]">This list stays at the top of every page until you X it out.</p>}
             <div className="mt-5 flex gap-3">
               <button onClick={() => { setReply(null); setTimeout(() => box.current?.focus(), 50); }} className="rounded-lg border border-[var(--line-strong)] px-4 py-3 text-sm">Ask another</button>
               <button onClick={onClose} className="rounded-lg bg-[var(--clay)] px-5 py-3 text-sm font-medium text-[var(--on-clay)]">Done</button>

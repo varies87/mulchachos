@@ -4,6 +4,7 @@ import { getAdminEmail, getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { signOut } from "../actions";
 import SectionTabs from "@/components/admin/SectionTabs";
 import AdminNav, { type NavCounts } from "@/components/admin/AdminNav";
+import PinnedLists from "@/components/admin/PinnedLists";
 import { buildFollowUps } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="admin-shell min-h-screen">
       <AdminNav counts={counts} signOut={signOut} />
-      <div className="pb-32 pt-[env(safe-area-inset-top)] md:pb-10 md:pl-60"><SectionTabs />{children}</div>
+      <div className="pb-32 pt-[env(safe-area-inset-top)] md:pb-10 md:pl-60"><PinnedLists /><SectionTabs />{children}</div>
     </div>
   );
 }

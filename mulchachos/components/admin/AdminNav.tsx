@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import QuickUpdate from "./QuickUpdate";
 import Icon from "./icons";
+import { clearPinned } from "@/lib/pinned";
 import { SECTIONS } from "./SectionTabs";
 
 export interface NavCounts { requests: number; followups: number; unpaid: number }
@@ -162,7 +163,7 @@ export default function AdminNav({ counts, signOut }: { counts: NavCounts; signO
         <nav className="flex flex-col gap-1">{MAIN.map(link)}</nav>
         <div className="mt-auto flex flex-col gap-1 border-t border-[var(--line)] pt-3 text-sm text-[var(--muted)]">
           <a href="/" className="rounded-lg px-3 py-2 hover:text-[var(--ink)]">View site</a>
-          <form action={signOut}><button className="w-full rounded-lg px-3 py-2 text-left hover:text-[var(--ink)]">Sign out</button></form>
+          <form action={signOut} onSubmit={clearPinned}><button className="w-full rounded-lg px-3 py-2 text-left hover:text-[var(--ink)]">Sign out</button></form>
         </div>
       </aside>
 
@@ -181,7 +182,7 @@ export default function AdminNav({ counts, signOut }: { counts: NavCounts; signO
           <nav className="flex flex-col gap-1">{MAIN.map(link)}</nav>
           <div className="mt-3 border-t border-[var(--line)] pt-2 text-sm text-[var(--muted)]">
             <a href="/" className="block rounded-lg px-3 py-2.5">View site</a>
-            <form action={signOut}><button className="w-full rounded-lg px-3 py-2.5 text-left">Sign out</button></form>
+            <form action={signOut} onSubmit={clearPinned}><button className="w-full rounded-lg px-3 py-2.5 text-left">Sign out</button></form>
           </div>
         </div>
       )}
