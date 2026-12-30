@@ -6,7 +6,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ key: strin
     {
       id: `/crew/${key}`, name: "Mulchachos Jobs", short_name: "Mulchachos",
       start_url: `/crew/${key}`, scope: `/crew/${key}`, display: "standalone",
-      background_color: "#FFFFFF", theme_color: "#FFFFFF",
+      background_color: "#0E0F10", theme_color: "#131516",
       icons: [
         { src: "/icon.png", sizes: "512x512", type: "image/png" },
         { src: "/apple-icon.png", sizes: "180x180", type: "image/png" },

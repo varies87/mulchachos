@@ -24,3 +24,31 @@ export async function sendReport(key: string, jobId: string, r: { hours: string;
   revalidatePath(`/crew/${key}`);
   return "";
 }
+
+export interface BlockInput { weekly: boolean; days: number[]; from: string; to: string; allDay: boolean; start: string; end: string; note: string }
+
+/** Block off time he can't work. Returns a message only when it didn't save. */
+export async function addBusy(key: string, b: BlockInput): Promise<string> {
+  const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const isTime = (t: string) => /^\d{2}:\d{2}$/.test(t);
+  const days = [...new Set(b.days)].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  if (!isDate(b.from)) return "Pick a day.";
+  if (b.weekly && days.length === 0) return "Pick at least one day of the week.";
+  if (!b.weekly && (!isDate(b.to) || b.to < b.from)) return "The last day has to be on or after the first day.";
+  if (!b.allDay && !(isTime(b.start) && isTime(b.end) && b.end > b.start)) return "The end time has to be after the start time.";
+  if (!isKey(key)) return "This link is off. Ask Harrison for a new one.";
+  const { data, error } = await supabasePublic().rpc("crew_busy_add", {
+    k: key, p_start: b.from, p_end: b.weekly ? null : b.to, p_days: b.weekly ? days : null,
+    p_from: b.allDay ? null : b.start, p_to: b.allDay ? null : b.end, p_note: b.note,
+  });
+  if (error || !data) return "That didn't save. Check the dates and your signal, then try again.";
+  revalidatePath(`/crew/${key}`);
+  return "";
+}
+
+export async function removeBusy(key: string, id: string): Promise<boolean> {
+  if (!isKey(key)) return false;
+  const { data } = await supabasePublic().rpc("crew_busy_remove", { k: key, p_id: id });
+  revalidatePath(`/crew/${key}`);
+  return !!data;
+}

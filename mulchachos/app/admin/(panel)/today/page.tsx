@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import { markPaid } from "../../tracker-actions";
 import CrewDone, { loadCrewDone } from "@/components/admin/CrewDone";
+import { busyTime, clashes, type Busy } from "@/lib/busy";
 import {
   addDays,
   buildFollowUps,
@@ -41,7 +42,7 @@ function ago(iso: string) {
 
 export default async function TodayPage() {
   const sb = await getSb();
-  const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }, crewDone] = await Promise.all([
+  const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }, crewDone, { data: onJobs }, { data: busyRows }] = await Promise.all([
     getCustomers(),
     getJobs(),
     sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit").eq("status", "new").order("created_at", { ascending: false }),
@@ -49,6 +50,8 @@ export default async function TodayPage() {
     sb.from("crm_expenses").select("*"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
     loadCrewDone(sb),
+    sb.from("crm_job_crew").select("job_id,crew_id,crm_crew!inner(name,active)").eq("crm_crew.active", true),
+    sb.from("crm_crew_busy").select("*"),
   ]);
   const labor = (lab ?? []) as Labor[];
   const expenses = (exp ?? []) as Expense[];
@@ -67,6 +70,14 @@ export default async function TodayPage() {
   const parked = jobs.filter(isLaterQuote).length + jobs.filter((x) => isOlderQuote(x, today)).length;
   const quoteValue = quotes.reduce((s, x) => s + (x.price ?? 0), 0);
   const needsTime = jobs.filter((x) => !x.scheduled_at && x.status === "Scheduled");
+
+  // Someone on a coming job has blocked off that time.
+  const cantMake = (onJobs ?? []).flatMap((o) => {
+    const x = jobs.find((j) => j.id === o.job_id);
+    if (!x?.scheduled_at || x.status !== "Scheduled" || wallParts(x.scheduled_at).date < today) return [];
+    const hit = clashes(((busyRows ?? []) as Busy[]).filter((b) => b.crew_id === o.crew_id), x.scheduled_at)[0];
+    return hit ? [{ job: x, who: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], hit }] : [];
+  }).sort((a, b) => a.job.scheduled_at!.localeCompare(b.job.scheduled_at!));
 
   // This month, Dallas time.
   const month = today.slice(0, 7);
@@ -124,7 +135,7 @@ export default async function TodayPage() {
         ? `${byId.get(needsTime[0].customer_id)?.name ?? "A job"} still needs a time.`
         : "Nothing on the calendar through tomorrow.",
   ].join(" ");
-  const allClear = requests.length + (msgCount ?? 0) + due.length + unpaid.length + agenda.length + crewDone.length === 0;
+  const allClear = requests.length + (msgCount ?? 0) + due.length + unpaid.length + agenda.length + crewDone.length + cantMake.length === 0;
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
@@ -149,6 +160,21 @@ export default async function TodayPage() {
       {crewDone.length > 0 && (
         <Block title="Crew finished" sub="Nothing is saved until you check it.">
           <ul className="space-y-3">{crewDone.map((d) => <CrewDone key={d.job.id} d={d} />)}</ul>
+        </Block>
+      )}
+
+      {cantMake.length > 0 && (
+        <Block title="Crew can't make it">
+          <ul className="space-y-2">
+            {cantMake.map((m) => (
+              <li key={m.job.id + m.who}>
+                <Link href={`/admin/schedule?d=${wallParts(m.job.scheduled_at!).date}`} className="block rounded-xl border border-[var(--line)] px-4 py-3">
+                  <p className="font-medium">{m.who} is busy {busyTime(m.hit)}{m.hit.note && ` (${m.hit.note})`}</p>
+                  <p className="text-sm text-[var(--muted)]">{byId.get(m.job.customer_id)?.name}, {dayLabel(wallParts(m.job.scheduled_at!).date, today)} at {timeLabel(m.job.scheduled_at!)}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Block>
       )}
 

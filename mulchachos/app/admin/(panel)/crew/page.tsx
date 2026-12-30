@@ -1,9 +1,10 @@
 import { headers } from "next/headers";
 import { getSb } from "@/lib/admin-data";
 import { addCrew, setCrewActive } from "../../crew-actions";
-import { smsHref } from "@/lib/tracker";
+import { smsHref, todayDallas } from "@/lib/tracker";
 import { pushKeys } from "@/lib/crew-push";
 import type { CrewMember } from "@/lib/crew";
+import { busyDays, busyTime, type Busy } from "@/lib/busy";
 import CopyLink from "@/components/admin/CopyLink";
 
 export const dynamic = "force-dynamic";
@@ -13,13 +14,16 @@ const btn = "rounded-lg border border-[var(--line-strong)] px-3.5 py-2.5 text-sm
 
 export default async function CrewPage() {
   const sb = await getSb();
-  const [{ data }, { data: phones }] = await Promise.all([
+  const [{ data }, { data: phones }, { data: busyRows }] = await Promise.all([
     sb.from("crm_crew").select("*").order("active", { ascending: false }).order("name"),
     sb.from("crm_crew_push").select("crew_id"),
+    sb.from("crm_crew_busy").select("*").order("start_on"),
     pushKeys(sb), // made the first time this page opens
   ]);
   const notified = new Set((phones ?? []).map((p) => p.crew_id as string));
   const crew = (data ?? []) as CrewMember[];
+  const today = todayDallas();
+  const ahead = ((busyRows ?? []) as Busy[]).filter((b) => b.weekdays || (b.end_on ?? b.start_on) >= today);
   const h = await headers();
   const host = h.get("host") ?? "www.prestonhollowmulchachos.com";
   const base = `${host.startsWith("localhost") ? "http" : "https"}://${host}`;
@@ -33,7 +37,7 @@ export default async function CrewPage() {
         {crew.map((c) => {
           const first = c.name.split(/\s+/)[0];
           const link = `${base}/crew/${c.key}`;
-          const text = `Hey ${first}, here's your Mulchachos job link: ${link} Open it and follow the steps at the top to put it on your home screen. Then open it from there, tap Turn on notifications and tap Allow, so you hear about new jobs. It's just for you, so don't share it.`;
+          const text = `Hey ${first}, here's your Mulchachos job link: ${link} Open it and follow the steps at the top to put it on your home screen. Then open it from there, tap Turn on notifications and tap Allow, so you hear about new jobs. You can also block off days and times you're busy. It's just for you, so don't share it.`;
           return (
             <li key={c.id} className={"rounded-xl border border-[var(--line)] p-4 " + (c.active ? "" : "opacity-60")}>
               <div className="flex items-baseline justify-between gap-3">
@@ -42,6 +46,11 @@ export default async function CrewPage() {
                   {!c.active ? "Link is off" : notified.has(c.id) ? "Notifications on" : c.installed_at ? "No notifications yet" : c.opened_at ? "Opened, not on home screen" : "Hasn't opened it"}
                 </span>
               </div>
+              {ahead.some((b) => b.crew_id === c.id) && (
+                <ul className="mt-1.5 text-sm text-[var(--ink-soft)]">
+                  {ahead.filter((b) => b.crew_id === c.id).slice(0, 5).map((b) => <li key={b.id}>Busy {busyDays(b).replace(/^Every/, "every")}, {busyTime(b)}{b.note && ` (${b.note})`}</li>)}
+                </ul>
+              )}
               <div className="mt-3 flex flex-wrap gap-2">
                 {c.active && c.phone && <a href={smsHref(c.phone, text) ?? undefined} className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-sm font-medium text-white">Text {first} his link</a>}
                 {c.active && <CopyLink link={link} className={btn} />}

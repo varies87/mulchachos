@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import AssignCrew from "@/components/admin/AssignCrew";
+import { busyOn, busyTime, type Busy } from "@/lib/busy";
 import type { CrewMember, JobCrew } from "@/lib/crew";
 import JobActions from "@/components/admin/JobActions";
 import CustomerPicker from "@/components/admin/CustomerPicker";
@@ -35,14 +36,17 @@ const longDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("e
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ d?: string }> }) {
   const { d: dParam } = await searchParams;
   const sb = await getSb();
-  const [customerList, jobs, { data: crewRows }, { data: onJobs }, { data: phones }] = await Promise.all([
+  const [customerList, jobs, { data: crewRows }, { data: onJobs }, { data: phones }, { data: busyRows }] = await Promise.all([
     getCustomers(), getJobs(),
     sb.from("crm_crew").select("*").eq("active", true).order("name"),
     sb.from("crm_job_crew").select("*"),
     sb.from("crm_crew_push").select("crew_id"),
+    sb.from("crm_crew_busy").select("*"),
   ]);
   const crew = (crewRows ?? []) as CrewMember[];
   const notified = (phones ?? []).map((p) => p.crew_id as string);
+  const busy = (busyRows ?? []) as Busy[];
+  const busyFor = (id: string) => busy.filter((b) => b.crew_id === id);
   const assigned = (id: string) => ((onJobs ?? []) as JobCrew[]).filter((a) => a.job_id === id).map((a) => a.crew_id);
   const customers = new Map(customerList.map((x) => [x.id, x]));
   const today = todayDallas();
@@ -56,6 +60,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const weekStart = addDays(selected, -dow(selected));
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const items = onDay(selected);
+  const out = crew.flatMap((c) => {
+    const list = busyOn(busyFor(c.id), selected);
+    return list.length ? [`${c.name.split(/\s+/)[0]} ${[...new Set(list.map(busyTime))].join(" and ")}`] : [];
+  });
   const upcoming = booked.filter((x) => wallParts(x.scheduled_at as string).date > selected).slice(0, 8);
 
   // Things that still need a time: scheduled jobs with no slot, and open quotes from the last two weeks.
@@ -113,12 +121,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           {longDate(selected)}
           {selected === today && <span className="ml-2 text-xs font-normal text-[var(--clay)]">Today</span>}
         </h2>
+        {out.length > 0 && <p className="mt-1.5 text-sm text-[var(--amber)]">Busy: {out.join(" · ")}</p>}
         {items.length === 0 ? (
           <p className="mt-3 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">Nothing booked.</p>
         ) : (
           <ul className="mt-3 space-y-3">
             {items.map((x) => (
-              <Appt key={x.id} x={x} cu={customers.get(x.customer_id)} crew={crew} on={assigned(x.id)} notified={notified} />
+              <Appt key={x.id} x={x} cu={customers.get(x.customer_id)} crew={crew} on={assigned(x.id)} notified={notified} busy={busy} />
             ))}
           </ul>
         )}
@@ -176,7 +185,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   );
 }
 
-function Appt({ x, cu, crew, on, notified }: { x: Job; cu?: Customer; crew: CrewMember[]; on: string[]; notified: string[] }) {
+function Appt({ x, cu, crew, on, notified, busy }: { x: Job; cu?: Customer; crew: CrewMember[]; on: string[]; notified: string[]; busy: Busy[] }) {
   const map = mapsHref(cu?.address ?? null);
   const isEst = x.appointment_type === "estimate";
   return (
@@ -198,7 +207,7 @@ function Appt({ x, cu, crew, on, notified }: { x: Job; cu?: Customer; crew: Crew
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. Just confirming ${isEst ? "our estimate visit" : "your job"} for ${dayLabel(wallParts(x.scheduled_at as string).date)} at ${timeLabel(x.scheduled_at as string)}. Does that still work?`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Confirm by text</a>}
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. We're on our way!`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">On our way</a>}
       </div>
-      {!isEst && x.status === "Scheduled" && <AssignCrew job={x} cu={cu} crew={crew} on={on} notified={notified} />}
+      {!isEst && x.status === "Scheduled" && <AssignCrew job={x} cu={cu} crew={crew} on={on} notified={notified} busy={busy} />}
       {!isEst && <JobActions job={x} />}
       <details className="mt-3">
         <summary className="cursor-pointer text-sm text-[var(--clay)]">Reschedule or add the estimate price</summary>

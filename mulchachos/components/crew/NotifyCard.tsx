@@ -63,22 +63,22 @@ export default function NotifyCard({ crewKey, pushKey }: { crewKey: string; push
   }
 
   if (state === "hidden") return null;
-  if (state === "on") return <p role="status" className="mt-5 rounded-2xl bg-[var(--success-bg)] p-5 text-lg font-semibold text-[var(--success)]">Notifications are on. You&apos;ll hear about new jobs.</p>;
+  if (state === "on") return <p role="status" className="mt-5 rounded-xl bg-[var(--success-bg)] p-4 font-medium text-[var(--success)]">Notifications are on. You&apos;ll hear about new jobs.</p>;
   return (
-    <section className="mt-5 rounded-2xl border-2 border-[var(--clay)] p-5">
+    <section className="mt-5 rounded-xl border border-[var(--amber)] p-4">
       {state === "ask" ? (
         <>
-          <h2 className="text-xl font-bold">Turn on notifications</h2>
-          <p className="mt-1 text-lg text-[var(--ink-soft)]">Your phone will tell you when Harrison gives you a job or changes the time.</p>
-          <p className="mt-3 text-lg">Tap the button, then tap <b>Allow</b>.</p>
+          <h2 className="text-lg font-semibold">Turn on notifications</h2>
+          <p className="mt-1 text-[var(--ink-soft)]">Your phone will tell you when Harrison gives you a job or changes the time.</p>
+          <p className="mt-3">Tap the button, then tap <b>Allow</b>.</p>
           {err && <p role="alert" className="mt-3 font-medium text-[var(--danger)]">{err}</p>}
-          <button type="button" disabled={busy} onClick={turnOn} className="mt-4 w-full rounded-xl bg-[var(--clay)] px-5 py-4 text-lg font-semibold text-white disabled:opacity-60">{busy ? "Turning on…" : "Turn on notifications"}</button>
+          <button type="button" disabled={busy} onClick={turnOn} className="mt-4 w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white disabled:opacity-60">{busy ? "Turning on…" : "Turn on notifications"}</button>
         </>
       ) : (
         <>
-          <h2 className="text-xl font-bold">Notifications are blocked</h2>
-          <p className="mt-1 text-lg text-[var(--ink-soft)]">You won&apos;t hear about new jobs until you turn them on.</p>
-          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-lg">
+          <h2 className="text-lg font-semibold">Notifications are blocked</h2>
+          <p className="mt-1 text-[var(--ink-soft)]">You won&apos;t hear about new jobs until you turn them on.</p>
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5">
             {iphone ? (
               <><li>Open <b>Settings</b>, then <b>Notifications</b>.</li><li>Tap <b>Mulchachos</b>.</li><li>Turn on <b>Allow Notifications</b>, then come back here.</li></>
             ) : (

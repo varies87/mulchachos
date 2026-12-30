@@ -8,8 +8,8 @@ import { greeting, mapsHref, smsHref, timeLabel } from "@/lib/tracker";
 import { shrink } from "@/lib/shrink";
 import type { CrewJobView } from "@/lib/crew";
 
-const field = "w-full rounded-xl border border-[var(--line-strong)] bg-white px-4 py-3.5 text-lg focus:border-[var(--clay)] focus:outline-none";
-const side = "flex min-h-13 items-center justify-center rounded-xl border border-[var(--line-strong)] px-3 py-3.5 text-center font-semibold";
+const field = "w-full rounded-xl border border-[var(--line-strong)] bg-[var(--paper)] px-3.5 py-3 text-base focus:border-[var(--clay)] focus:outline-none";
+const side = "flex min-h-12 items-center justify-center rounded-xl border border-[var(--line-strong)] px-3 py-3 text-center text-[15px]";
 
 export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: {
   job: CrewJobView; crewKey: string; me: string; when?: string; canFinish?: boolean; isToday?: boolean;
@@ -72,7 +72,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
           <input id={"amt" + job.id} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} inputMode="decimal" placeholder={f.unit === "bags" ? "50" : "2"} className={field} />
           <div className="flex shrink-0 rounded-xl bg-[var(--paper-deep)] p-1">
             {(["bags", "yards"] as const).map((u) => (
-              <button key={u} type="button" aria-pressed={f.unit === u} onClick={() => setF({ ...f, unit: u })} className={"rounded-lg px-3.5 capitalize " + (f.unit === u ? "bg-white font-semibold shadow-sm" : "text-[var(--ink-soft)]")}>{u}</button>
+              <button key={u} type="button" aria-pressed={f.unit === u} onClick={() => setF({ ...f, unit: u })} className={"rounded-lg px-3.5 capitalize " + (f.unit === u ? "bg-[var(--clay)] font-semibold text-[var(--on-clay)]" : "text-[var(--ink-soft)]")}>{u}</button>
             ))}
           </div>
         </div>
@@ -87,16 +87,16 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
       </button>
       {files.length > 0 && <button type="button" disabled={!!busy} onClick={() => setFiles([])} className="-mt-2 min-h-11 text-[var(--ink-soft)] underline underline-offset-4">Take photos off</button>}
       {err && <p role="alert" className="font-medium text-[var(--danger)]">{err}</p>}
-      <button type="button" disabled={!!busy} onClick={send} className="w-full rounded-xl bg-[var(--clay)] px-5 py-4 text-lg font-semibold text-white disabled:opacity-60">{busy || "Send to Harrison"}</button>
+      <button type="button" disabled={!!busy} onClick={send} className="w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white disabled:opacity-60">{busy || "Send to Harrison"}</button>
       <button type="button" disabled={!!busy} onClick={() => { setOpen(false); setErr(""); }} className="min-h-11 w-full text-[var(--ink-soft)]">Cancel</button>
     </div>
   );
 
   if (r) {
     return (
-      <article className="rounded-2xl border border-[var(--line)] p-5">
+      <article className="rounded-xl border border-[var(--line)] p-5">
         <p className="text-sm text-[var(--ink-soft)]">{when}</p>
-        <h3 className="text-xl font-bold">{job.customer}</h3>
+        <h3 className="text-lg font-semibold">{job.customer}</h3>
         <p className="mt-1 font-medium text-[var(--success)]">{r.approved ? "Harrison checked it." : "Sent to Harrison."}</p>
         <p className="mt-1 text-[var(--ink-soft)]">
           {[`${r.hours} ${r.hours === 1 ? "hour" : "hours"}`, r.amount != null ? `${r.amount} ${r.unit}` : null, job.photos ? `${job.photos} ${job.photos === 1 ? "photo" : "photos"}` : null].filter(Boolean).join(" · ")}
@@ -109,18 +109,18 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
   const map = mapsHref(job.address);
   const sms = smsHref(job.phone, `${greeting(job.customer)} this is ${me} with the Mulchachos. We're on our way!`);
   return (
-    <article className="rounded-2xl border border-[var(--line)] p-5 shadow-sm">
-      <p className="text-3xl font-extrabold tracking-tight">{timeLabel(job.at)}</p>
+    <article className="rounded-xl border border-l-4 border-[var(--line)] border-l-[var(--clay)] p-4">
+      <p className="text-lg font-semibold">{timeLabel(job.at)}</p>
       {when && <p className="text-[var(--ink-soft)]">{when}</p>}
-      <h3 className="mt-2 text-xl font-bold">{job.customer}</h3>
-      <p className="text-lg text-[var(--ink-soft)]">{job.address ?? "No address yet. Ask Harrison."}</p>
+      <h3 className="mt-2 text-lg font-semibold">{job.customer}</h3>
+      <p className="text-[var(--ink-soft)]">{job.address ?? "No address yet. Ask Harrison."}</p>
       {(job.material || job.detail) && (
         <div className="mt-4 border-t border-[var(--line)] pt-4">
-          <p className="text-lg font-semibold">{job.material ?? job.detail}</p>
-          {job.material && job.detail && <p className="text-lg text-[var(--ink-soft)]">{job.detail}</p>}
+          <p className="font-medium">{job.material ?? job.detail}</p>
+          {job.material && job.detail && <p className="text-[var(--ink-soft)]">{job.detail}</p>}
         </div>
       )}
-      {job.note && <p className="mt-4 whitespace-pre-line rounded-xl bg-[#FFF4D6] p-4 text-lg"><b>From Harrison:</b> {job.note}</p>}
+      {job.note && <p className="mt-4 whitespace-pre-line rounded-lg border-l-4 border-[var(--amber)] bg-[var(--amber-bg)] p-3.5"><b>From Harrison:</b> {job.note}</p>}
 
       {!open && (
         <>
@@ -129,7 +129,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
             {isToday && sms && <a href={sms} className={side}>On our way</a>}
             {job.phone && <a href={`tel:${job.phone}`} className={side + (isToday && sms ? "" : " col-span-2")}>Call</a>}
           </div>
-          {canFinish && <button onClick={() => setOpen(true)} className="mt-2.5 w-full rounded-xl bg-[var(--clay)] px-5 py-4 text-lg font-semibold text-white">Job&apos;s done</button>}
+          {canFinish && <button onClick={() => setOpen(true)} className="mt-2.5 w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white">Job&apos;s done</button>}
         </>
       )}
       {open && form}

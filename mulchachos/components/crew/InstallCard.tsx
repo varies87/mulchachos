@@ -7,7 +7,7 @@ import { crewOpened } from "@/app/crew/actions";
 type Prompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 type Phone = "none" | "iphone" | "android" | "computer";
 
-const box = "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--line-strong)] bg-white text-[#0A7AFF]";
+const box = "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--line-strong)] bg-[var(--paper)] text-[#4BA3FF]";
 const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** How to save the page as an app, for the phone he's holding. Gone once he opens it from the icon. */
@@ -42,11 +42,11 @@ export default function InstallCard({ crewKey }: { crewKey: string }) {
   const hide = () => { try { localStorage.setItem("crew-install", "hide"); } catch { /* private mode */ } setPhone("none"); };
 
   return (
-    <section className="mt-5 rounded-2xl bg-[var(--paper-deep)] p-5">
+    <section className="mt-5 rounded-xl border border-[var(--line)] p-4">
       <h2 className="text-lg font-bold">{phone === "computer" ? "Open this on your phone" : "Put this on your home screen"}</h2>
       {phone === "computer" && <p className="mt-1 text-[var(--ink-soft)]">Tap the link from the text on your phone. It will show you how to save it.</p>}
       {phone === "android" && prompt && (
-        <button onClick={async () => { await prompt.prompt(); if ((await prompt.userChoice).outcome === "accepted") setPhone("none"); setPrompt(null); }} className="mt-4 w-full rounded-xl bg-[var(--clay)] px-5 py-4 text-lg font-semibold text-white">
+        <button onClick={async () => { await prompt.prompt(); if ((await prompt.userChoice).outcome === "accepted") setPhone("none"); setPrompt(null); }} className="mt-4 w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white">
           Install
         </button>
       )}
@@ -76,7 +76,7 @@ const Plus = () => <svg viewBox="0 0 24 24" className="h-5 w-5" {...stroke}><rec
 function Step({ n, icon, children }: { n: number; icon: React.ReactNode; children: React.ReactNode }) {
   return (
     <li className="flex items-center gap-3">
-      <span className="w-4 shrink-0 font-bold text-[var(--clay)]">{n}</span>
+      <span className="w-4 shrink-0 text-[var(--muted)]">{n}</span>
       <span className={box} aria-hidden="true">{icon}</span>
       <span>{children}</span>
     </li>

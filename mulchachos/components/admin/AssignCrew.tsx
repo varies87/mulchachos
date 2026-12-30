@@ -1,14 +1,22 @@
 import Link from "next/link";
 import { assignCrew } from "@/app/admin/crew-actions";
 import { hidesDetail, type CrewMember } from "@/lib/crew";
+import { busyOn, busyTime, clashes, type Busy } from "@/lib/busy";
 import { dayLabel, smsHref, timeLabel, todayDallas, wallParts, type Customer, type Job } from "@/lib/tracker";
 
 /** Pick who sees this job on their phone, and what to tell them. */
-export default function AssignCrew({ job, cu, crew, on, notified }: { job: Job; cu?: Customer; crew: CrewMember[]; on: string[]; notified: string[] }) {
+export default function AssignCrew({ job, cu, crew, on, notified, busy }: { job: Job; cu?: Customer; crew: CrewMember[]; on: string[]; notified: string[]; busy: Busy[] }) {
   const team = crew.filter((c) => on.includes(c.id)).map((c) => ({ ...c, first: c.name.split(/\s+/)[0] }));
   const names = team.map((c) => c.first);
   const at = job.scheduled_at;
   const ahead = !!at && wallParts(at).date >= todayDallas();
+  // What he told us about that day: "busy 2 PM to 5 PM", and whether it hits this job.
+  const conflict = (id: string) => {
+    const mine = busy.filter((b) => b.crew_id === id);
+    const day = at ? busyOn(mine, wallParts(at).date) : [];
+    return day.length ? { text: `busy ${[...new Set(day.map(busyTime))].join(" and ")}`, hit: clashes(mine, at!).length > 0, why: day.map((b) => b.note).filter(Boolean).join(", ") } : null;
+  };
+  const hits = team.filter((c) => conflict(c.id)?.hit);
   const heard = team.filter((c) => notified.includes(c.id)).map((c) => c.first);
   const day = at ? dayLabel(wallParts(at).date) : "";
   const text = (first: string) =>
@@ -27,7 +35,10 @@ export default function AssignCrew({ job, cu, crew, on, notified }: { job: Job; 
               <label key={c.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--line-strong)] px-3.5 py-2.5 text-sm has-checked:border-[var(--clay)] has-checked:bg-[var(--paper-deep)]">
                 <input type="hidden" name="offered" value={c.id} />
                 <input type="checkbox" name="crew" value={c.id} defaultChecked={on.includes(c.id)} />
-                {c.name}
+                <span>
+                  {c.name}
+                  {conflict(c.id) && <span className={"block text-xs " + (conflict(c.id)!.hit ? "text-[var(--amber)]" : "text-[var(--muted)]")}>{conflict(c.id)!.text}{conflict(c.id)!.why && ` (${conflict(c.id)!.why})`}</span>}
+                </span>
               </label>
             ))}
           </div>
@@ -40,6 +51,7 @@ export default function AssignCrew({ job, cu, crew, on, notified }: { job: Job; 
         </form>
       )}
     </details>
+    {ahead && hits.length > 0 && <p className="mt-2 text-sm text-[var(--amber)]">{hits.map((c) => `${c.first} is ${conflict(c.id)!.text} that day.`).join(" ")}</p>}
     {ahead && team.length > 0 && (
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {team.map((c) => c.phone && (
