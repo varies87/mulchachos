@@ -66,6 +66,9 @@ export interface Job {
   visited_on?: string | null; // a Mulchacho has been out to measure it
   text_draft?: string | null; // a text written for this person, used once
   pay_texts?: string[]; // days he texted them for payment, oldest first
+  invoice_key?: string; // the private link to their invoice
+  invoice?: boolean | null; // send one with the payment text; null is automatic
+  invoice_line?: string | null; // his wording for it
   quote_draft: unknown; // the quote being worked on, saved as he types
   created_at: string;
 }
@@ -279,12 +282,13 @@ export const lastAsked = (j: Job) => j.pay_texts?.at(-1) ?? null;
 /** He asked, it has been a few days, and it still isn't marked paid. */
 export const payLate = (j: Job, today = todayDallas()) => { const d = lastAsked(j); return !!d && daysBetween(d, today) >= PAY_WAIT; };
 /** The text that asks for payment: the total the first time, a friendly reminder after that. */
-export function payText(name: string, j: Job): string {
+export function payText(name: string, j: Job, invoice?: string | null): string {
   const hello = `${greeting(name)} this is Harrison with the Mulchachos.`;
   const total = exact(Number(j.price));
+  const link = invoice ? ` Here's your invoice: ${invoice}` : "";
   return lastAsked(j)
-    ? `${hello} Just a friendly reminder about the ${total} for your ${whatFor(j)}. You can Zelle it to ${ZELLE} whenever you get a minute. If you already sent it, thank you and ignore this!`
-    : `${hello} Your ${whatFor(j)} is all finished. The total is ${total}, and you can Zelle it to ${ZELLE}. If you'd rather pay another way, just let me know. Thank you!`;
+    ? `${hello} Just a friendly reminder about the ${total} for your ${whatFor(j)}. You can Zelle it to ${ZELLE} whenever you get a minute. If you already sent it, thank you and ignore this!${link}`
+    : `${hello} Your ${whatFor(j)} is all finished. The total is ${total}, and you can Zelle it to ${ZELLE}. If you'd rather pay another way, just let me know. Thank you!${link}`;
 }
 const whatFor = (j: Job) => (/mulch/i.test(j.material ?? "") ? "mulch" : /rock|gravel|stone/i.test(j.material ?? "") ? "rock" : "project");
 

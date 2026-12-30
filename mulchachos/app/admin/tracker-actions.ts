@@ -174,6 +174,17 @@ export async function askedForPayment(id: string, sent: boolean) {
   revalidatePath(`/admin/clients/${data.customer_id}`);
 }
 
+/** Whether an invoice goes with the payment text, and what it says. */
+export async function saveInvoice(id: string, v: { on?: boolean; line?: string }) {
+  const sb = await requireAdmin();
+  const { data } = await sb.from("crm_jobs").update({
+    ...(v.on !== undefined ? { invoice: v.on } : {}),
+    ...(v.line !== undefined ? { invoice_line: v.line.trim().slice(0, 400) || null } : {}),
+  }).eq("id", id).select("customer_id").maybeSingle();
+  revalidatePath("/admin/today");
+  if (data) revalidatePath(`/admin/clients/${data.customer_id}`);
+}
+
 function refreshMoney(customerId?: string) {
   revalidatePath("/admin/money");
   revalidatePath("/admin/today");
