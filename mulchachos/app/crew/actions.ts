@@ -22,7 +22,7 @@ export async function sendReport(key: string, jobId: string, r: { hours: string;
     k: key, p_job: jobId, p_hours: hours, p_amount: amount, p_unit: r.unit === "yards" ? "yards" : "bags", p_note: r.note,
   });
   if (error) return "That didn't send. Check your signal and try again.";
-  if (!data) return "Harrison already closed this job. Text him the change.";
+  if (!data) return "This job is already closed. Text Harrison if something needs to change.";
   after(flushNotices);
   revalidatePath(`/crew/${key}`);
   return "";

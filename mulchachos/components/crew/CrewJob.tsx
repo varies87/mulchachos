@@ -75,7 +75,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
     }
     setFiles(left);
     if (left.length) {
-      setErr(`${left.length === 1 ? "A photo" : `${left.length} photos`} didn't upload, so nothing was sent yet. Try again, or take ${left.length === 1 ? "it" : "them"} off and send.`);
+      setErr(`${left.length === 1 ? "A photo" : `${left.length} photos`} didn't upload, so nothing was submitted yet. Try again, or take ${left.length === 1 ? "it" : "them"} off and submit.`);
       setBusy("");
       return;
     }
@@ -118,7 +118,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
       </button>
       {files.length > 0 && <button type="button" disabled={!!busy} onClick={() => setFiles([])} className="-mt-2 min-h-11 text-[var(--ink-soft)] underline underline-offset-4">Take photos off</button>}
       {err && <p role="alert" className="font-medium text-[var(--danger)]">{err}</p>}
-      <button type="button" disabled={!!busy} onClick={send} className="w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white disabled:opacity-60">{busy || "Send to Harrison"}</button>
+      <button type="button" disabled={!!busy} onClick={send} className="w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white disabled:opacity-60">{busy || "Submit"}</button>
       <button type="button" disabled={!!busy} onClick={() => { setOpen(false); setErr(""); }} className="min-h-11 w-full text-[var(--ink-soft)]">Cancel</button>
     </div>
   );
@@ -128,7 +128,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
       <article className="rounded-xl border border-[var(--line)] p-5">
         <p className="text-sm text-[var(--ink-soft)]">{when}</p>
         <h3 className="text-lg font-semibold">{job.customer}</h3>
-        <p className="mt-1 font-medium text-[var(--success)]">{r.approved ? "Harrison checked it." : "Sent to Harrison."}</p>
+        <p className="mt-1 font-medium text-[var(--success)]">{r.approved ? "All set." : "Submitted."}</p>
         <p className="mt-1 text-[var(--ink-soft)]">
           {[`${r.hours} ${r.hours === 1 ? "hour" : "hours"}`, r.amount != null ? `${r.amount} ${r.unit}` : null, job.photos ? `${job.photos} ${job.photos === 1 ? "photo" : "photos"}` : null].filter(Boolean).join(" · ")}
         </p>
@@ -145,19 +145,19 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
       <p className="text-lg font-semibold">{timeLabel(job.at)}</p>
       {when && <p className="text-[var(--ink-soft)]">{when}</p>}
       <h3 className="mt-2 text-lg font-semibold">{job.customer}</h3>
-      <p className="text-[var(--ink-soft)]">{job.address ?? "No address yet. Ask Harrison."}</p>
+      <p className="text-[var(--ink-soft)]">{job.address ?? "No address yet."}</p>
       {(job.material || job.detail) && (
         <div className="mt-4 border-t border-[var(--line)] pt-4">
           <p className="font-medium">{job.material ?? job.detail}</p>
           {job.material && job.detail && <p className="text-[var(--ink-soft)]">{job.detail}</p>}
         </div>
       )}
-      {job.note && <p className="mt-4 whitespace-pre-line rounded-lg border-l-4 border-[var(--amber)] bg-[var(--amber-bg)] p-3.5"><b>From Harrison:</b> {job.note}</p>}
+      {job.note && <p className="mt-4 whitespace-pre-line rounded-lg border-l-4 border-[var(--amber)] bg-[var(--amber-bg)] p-3.5"><b>Notes:</b> {job.note}</p>}
 
       {!open && upcoming && (
         <div className="mt-4">
           {job.answer === "in" && <p className="text-[var(--success)]">You&apos;re in.{!job.clock_in && <button type="button" disabled={!!busy} onClick={() => answer(false)} className="ml-2 min-h-11 text-sm text-[var(--muted)] underline underline-offset-4">Can&apos;t make it anymore?</button>}</p>}
-          {job.answer === "out" && <p className="text-[var(--amber)]">You said you can&apos;t make it. Harrison knows.<button type="button" disabled={!!busy} onClick={() => answer(true)} className="ml-2 min-h-11 text-sm underline underline-offset-4">I can now</button></p>}
+          {job.answer === "out" && <p className="text-[var(--amber)]">You said you can&apos;t make it.<button type="button" disabled={!!busy} onClick={() => answer(true)} className="ml-2 min-h-11 text-sm underline underline-offset-4">I can now</button></p>}
           {!job.answer && (
             <div className="grid grid-cols-2 gap-2.5">
               <button type="button" disabled={!!busy} onClick={() => answer(true)} className="min-h-12 rounded-xl bg-[var(--success)] px-3 font-semibold text-[var(--on-success)] disabled:opacity-60">{busy === "in" ? "Sending…" : "I'm in"}</button>
@@ -184,7 +184,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
               {/^Clocking/.test(busy) ? busy : job.clock_in ? "Clock out" : job.clock_seconds ? "Clock back in" : "Clock in"}
             </button>
           )}
-          {canFinish && !job.clock_in && <button type="button" onClick={() => { if (job.clock_seconds && !f.hours) setF({ ...f, hours: String(quarterHours(job.clock_seconds)) }); setErr(""); setOpen(true); }} className={"mt-2.5 w-full rounded-xl px-5 py-3.5 " + (job.clock_seconds || !isToday ? "bg-[var(--clay)] font-semibold text-white" : "border border-[var(--line-strong)]")}>{job.clock_seconds ? `Send ${worked(job.clock_seconds)} to Harrison` : "Add hours yourself"}</button>}
+          {canFinish && !job.clock_in && <button type="button" onClick={() => { if (job.clock_seconds && !f.hours) setF({ ...f, hours: String(quarterHours(job.clock_seconds)) }); setErr(""); setOpen(true); }} className={"mt-2.5 w-full rounded-xl px-5 py-3.5 " + (job.clock_seconds || !isToday ? "bg-[var(--clay)] font-semibold text-white" : "border border-[var(--line-strong)]")}>{job.clock_seconds ? `Submit ${worked(job.clock_seconds)}` : "Add hours yourself"}</button>}
           {err && <p role="alert" className="mt-3 text-[var(--danger)]">{err}</p>}
         </>
       )}

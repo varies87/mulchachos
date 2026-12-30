@@ -46,7 +46,7 @@ export function newsFor(id: string, was: Snap | null, now: Snap | null, today: s
   const about = (s: Snap) => [s.where, s.material?.includes("$") ? null : s.material].filter(Boolean).join(" · ");
   if (on && !before) return { title: `New job: ${whenShort(now!.at!)}`, body: about(now!) };
   if (on && was!.at !== now!.at) return { title: `Time changed: ${whenShort(now!.at!)}`, body: about(now!) };
-  if (on && now!.note && was!.note !== now!.note) return { title: `Note from Harrison: ${whenShort(now!.at!)}`, body: now!.note.slice(0, 180) };
+  if (on && now!.note && was!.note !== now!.note) return { title: `New note: ${whenShort(now!.at!)}`, body: now!.note.slice(0, 180) };
   if (before && !on && now?.status !== "Completed") return { title: `You're off this job: ${whenShort(was!.at!)}`, body: was!.where };
   return null;
 }

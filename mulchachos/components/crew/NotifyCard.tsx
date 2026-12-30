@@ -77,7 +77,7 @@ export default function NotifyCard({ crewKey, pushKey }: { crewKey?: string; pus
       {state === "ask" ? (
         <>
           <h2 className="text-lg font-semibold">Turn on notifications</h2>
-          <p className="mt-1 text-[var(--ink-soft)]">{crewKey ? "Your phone will tell you when Harrison gives you a job or changes the time, and remind you to clock in." : "Hear it right away when the crew finishes a job, or when someone can't make one."}</p>
+          <p className="mt-1 text-[var(--ink-soft)]">{crewKey ? "Your phone will tell you when you have a new job or a time changes, and remind you to clock in." : "Hear it right away when the crew finishes a job, or when someone can't make one."}</p>
           <p className="mt-3">Tap the button, then tap <b>Allow</b>.</p>
           {err && <p role="alert" className="mt-3 font-medium text-[var(--danger)]">{err}</p>}
           <button type="button" disabled={busy} onClick={turnOn} className="mt-4 w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white disabled:opacity-60">{busy ? "Turning on…" : "Turn on notifications"}</button>
