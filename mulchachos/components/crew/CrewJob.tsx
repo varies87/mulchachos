@@ -138,12 +138,14 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
   }
 
   const upcoming = !canFinish || !!isToday;
+  const visit = !!job.estimate; // no hours on an estimate visit
   const map = mapsHref(job.address);
   const sms = smsHref(job.phone, `${greeting(job.customer)} this is ${me} with the Mulchachos. We're on our way!`);
   return (
     <article className="rounded-xl border border-l-4 border-[var(--line)] border-l-[var(--clay)] p-4">
       <p className="text-lg font-semibold">{timeLabel(job.at)}</p>
       {when && <p className="text-[var(--ink-soft)]">{when}</p>}
+      {visit && <p className="mt-1 font-medium text-[var(--ink-soft)]">Estimate visit</p>}
       <h3 className="mt-2 text-lg font-semibold">{job.customer}</h3>
       <p className="text-[var(--ink-soft)]">{job.address ?? "No address yet."}</p>
       {(job.material || job.detail) && (
@@ -179,12 +181,12 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
             {isToday && sms && <a href={sms} className={side}>On our way</a>}
             {job.phone && <a href={`tel:${job.phone}`} className={side + (isToday && sms ? "" : " col-span-2")}>Call</a>}
           </div>
-          {canFinish && isToday && job.answer !== "out" && (
+          {!visit && canFinish && isToday && job.answer !== "out" && (
             <button type="button" disabled={!!busy} onClick={() => punch(!job.clock_in)} className="mt-2.5 w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white disabled:opacity-60">
               {/^Clocking/.test(busy) ? busy : job.clock_in ? "Clock out" : job.clock_seconds ? "Clock back in" : "Clock in"}
             </button>
           )}
-          {canFinish && !job.clock_in && <button type="button" onClick={() => { if (job.clock_seconds && !f.hours) setF({ ...f, hours: String(quarterHours(job.clock_seconds)) }); setErr(""); setOpen(true); }} className={"mt-2.5 w-full rounded-xl px-5 py-3.5 " + (job.clock_seconds || !isToday ? "bg-[var(--clay)] font-semibold text-white" : "border border-[var(--line-strong)]")}>{job.clock_seconds ? `Submit ${worked(job.clock_seconds)}` : "Add hours yourself"}</button>}
+          {!visit && canFinish && !job.clock_in && <button type="button" onClick={() => { if (job.clock_seconds && !f.hours) setF({ ...f, hours: String(quarterHours(job.clock_seconds)) }); setErr(""); setOpen(true); }} className={"mt-2.5 w-full rounded-xl px-5 py-3.5 " + (job.clock_seconds || !isToday ? "bg-[var(--clay)] font-semibold text-white" : "border border-[var(--line-strong)]")}>{job.clock_seconds ? `Submit ${worked(job.clock_seconds)}` : "Add hours yourself"}</button>}
           {err && <p role="alert" className="mt-3 text-[var(--danger)]">{err}</p>}
         </>
       )}

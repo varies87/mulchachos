@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import AssignCrew from "@/components/admin/AssignCrew";
 import { busyOn, busyTime, type Busy } from "@/lib/busy";
-import { crewState, type ClockRow, type CrewMember, type CrewState, type JobCrew } from "@/lib/crew";
+import { crewOpen, crewState, type ClockRow, type CrewMember, type CrewState, type JobCrew } from "@/lib/crew";
 import JobActions from "@/components/admin/JobActions";
 import CustomerPicker from "@/components/admin/CustomerPicker";
 import { createAppointment, setAppointment } from "../../tracker-actions";
@@ -62,10 +62,14 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const weekStart = addDays(selected, -dow(selected));
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const items = onDay(selected);
-  const out = crew.flatMap((c) => {
-    const list = busyOn(busyFor(c.id), selected);
+  const outOn = (d: string) => crew.flatMap((c) => {
+    const list = busyOn(busyFor(c.id), d);
     return list.length ? [`${c.name.split(/\s+/)[0]} ${[...new Set(list.map(busyTime))].join(" and ")}`] : [];
   });
+  const out = outOn(selected);
+  // Who can't work over the next seven days, or over the week he's looking at.
+  const from = week.includes(today) ? today : weekStart;
+  const away = Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((d) => ({ d, who: outOn(d) })).filter((x) => x.who.length > 0);
   const upcoming = booked.filter((x) => wallParts(x.scheduled_at as string).date > selected).slice(0, 8);
 
   // Things that still need a time: scheduled jobs with no slot, and open quotes from the last two weeks.
@@ -87,6 +91,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       <p className="mt-3 flex items-center gap-4 text-xs text-[var(--muted)]">
         <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--amber)]" /> Estimate</span>
         <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--clay)]" /> Job</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-0.5 w-3 rounded-full bg-[var(--danger)]" /> Crew busy</span>
       </p>
 
       {/* The week */}
@@ -96,6 +101,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           const est = list.filter((x) => x.appointment_type === "estimate").length;
           const job = list.length - est;
           const on = d === selected;
+          const off = outOn(d).length;
           return (
             <Link
               key={d}
@@ -108,10 +114,29 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                 {est > 0 && <i className="inline-block h-2 w-2 rounded-full bg-[var(--amber)]" />}
                 {job > 0 && <i className={"inline-block h-2 w-2 rounded-full " + (on ? "bg-[var(--on-clay)]" : "bg-[var(--clay)]")} />}
               </span>
+              <span className="mt-1 h-0.5 w-4 rounded-full" style={{ background: off ? "var(--danger)" : "transparent" }}>{off > 0 && <span className="sr-only">{off} busy</span>}</span>
             </Link>
           );
         })}
       </div>
+
+      <section className="mt-5 rounded-xl border border-[var(--line)] px-4 py-3">
+        <h2>Who&apos;s busy</h2>
+        {away.length === 0 ? (
+          <p className="mt-1 text-sm text-[var(--muted)]">Nobody has blocked off time {from === today ? "in the next 7 days" : "this week"}.</p>
+        ) : (
+          <ul className="mt-1 divide-y divide-[var(--line)]">
+            {away.map(({ d, who }) => (
+              <li key={d}>
+                <Link href={`/admin/schedule?d=${d}`} className="flex min-h-11 items-baseline gap-3 py-2.5 text-sm">
+                  <span className="w-20 shrink-0 text-[var(--muted)]">{d === today ? "Today" : `${short(d)} ${dayNum(d)}`}</span>
+                  <span className="min-w-0 flex-1">{who.map((w) => <span key={w} className="block">{w}</span>)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <details className="mt-5 rounded-xl border border-[var(--line)] p-4">
         <summary className="cursor-pointer list-none font-medium text-[var(--clay)] [&::-webkit-details-marker]:hidden">+ Add to the schedule</summary>
@@ -209,7 +234,7 @@ function Appt({ x, cu, crew, on, notified, busy, state }: { x: Job; cu?: Custome
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. Just confirming ${isEst ? "our estimate visit" : "your job"} for ${dayLabel(wallParts(x.scheduled_at as string).date)} at ${timeLabel(x.scheduled_at as string)}. Does that still work?`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Confirm by text</a>}
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. We're on our way!`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">On our way</a>}
       </div>
-      {!isEst && x.status === "Scheduled" && <AssignCrew job={x} cu={cu} crew={crew} on={on} notified={notified} busy={busy} state={state} />}
+      {crewOpen(x) && <AssignCrew job={x} cu={cu} crew={crew} on={on} notified={notified} busy={busy} state={state} />}
       {!isEst && <JobActions job={x} />}
       <details className="mt-3">
         <summary className="cursor-pointer text-sm text-[var(--clay)]">Reschedule or add the estimate price</summary>

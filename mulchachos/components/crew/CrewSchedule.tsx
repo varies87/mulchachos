@@ -16,7 +16,7 @@ export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewK
   const [day, setDay] = useState(today);
   const week = Array.from({ length: 7 }, (_, i) => addDays(addDays(day, -new Date(day + "T12:00:00Z").getUTCDay()), i));
   const on = (d: string) => jobs.filter((j) => dayOf(j) === d);
-  const late = jobs.filter((j) => !j.report && dayOf(j) < today);
+  const late = jobs.filter((j) => !j.report && !j.estimate && dayOf(j) < today);
   const here = on(day);
   const off = busyOn(busy, day);
   const next = jobs.filter((j) => dayOf(j) > day && dayOf(j) >= today && !j.report).slice(0, 8);

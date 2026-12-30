@@ -70,7 +70,7 @@ export default async function CrewPage() {
         <input name="phone" type="tel" placeholder="Cell number" autoComplete="off" className={input} />
         <button className="rounded-lg bg-[var(--clay)] px-5 py-3 text-sm font-medium text-white">Add him</button>
       </form>
-      <p className="mt-3 text-sm text-[var(--muted)]">To give someone a job, open it in the Calendar and tap Pick the crew.</p>
+      <p className="mt-3 text-sm text-[var(--muted)]">To give someone a job or an estimate, open it in the Calendar and tap Pick the crew or Pick who goes.</p>
     </main>
   );
 }

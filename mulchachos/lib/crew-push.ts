@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import webpush from "web-push";
+import { crewOpen } from "@/lib/crew";
 import { tokenHash } from "@/lib/crew-notices";
 import type { supabaseServer } from "@/lib/supabase-server";
 import { timeLabel, todayDallas, wallParts } from "@/lib/tracker";
@@ -34,7 +35,7 @@ async function snap(sb: Sb, id: string): Promise<Snap | null> {
   };
 }
 
-const booked = (s: Snap | null, today: string) => !!s && s.status === "Scheduled" && !!s.at && wallParts(s.at).date >= today;
+const booked = (s: Snap | null, today: string) => !!s && crewOpen({ status: s.status, appointment_type: s.type }) && !!s.at && wallParts(s.at).date >= today;
 export const whenShort = (at: string) =>
   `${new Date(wallParts(at).date + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })} at ${timeLabel(at)}`;
 
@@ -44,10 +45,12 @@ export function newsFor(id: string, was: Snap | null, now: Snap | null, today: s
   const on = booked(now, today) && now!.crew.includes(id);
   // A material with a price typed into it stays out, same as on his page.
   const about = (s: Snap) => [s.where, s.material?.includes("$") ? null : s.material].filter(Boolean).join(" · ");
-  if (on && !before) return { title: `New job: ${whenShort(now!.at!)}`, body: about(now!) };
+  const kind = (s: Snap) => (s.type === "estimate" ? "estimate visit" : "job");
+  if (on && !before) return { title: `New ${kind(now!)}: ${whenShort(now!.at!)}`, body: about(now!) };
+  if (on && was!.type === "estimate" && now!.type !== "estimate") return { title: `Now a job: ${whenShort(now!.at!)}`, body: about(now!) };
   if (on && was!.at !== now!.at) return { title: `Time changed: ${whenShort(now!.at!)}`, body: about(now!) };
   if (on && now!.note && was!.note !== now!.note) return { title: `New note: ${whenShort(now!.at!)}`, body: now!.note.slice(0, 180) };
-  if (before && !on && now?.status !== "Completed") return { title: `You're off this job: ${whenShort(was!.at!)}`, body: was!.where };
+  if (before && !on && now?.status !== "Completed") return { title: `You're off this ${kind(was!)}: ${whenShort(was!.at!)}`, body: was!.where };
   return null;
 }
 

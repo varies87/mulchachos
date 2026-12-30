@@ -5,7 +5,7 @@ import CrewDone, { loadCrewDone } from "@/components/admin/CrewDone";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
 import CrewStatus from "@/components/admin/CrewStatus";
 import NotifyCard from "@/components/crew/NotifyCard";
-import { crewState, type ClockRow, type JobCrew } from "@/lib/crew";
+import { crewOpen, crewState, type ClockRow, type JobCrew } from "@/lib/crew";
 import { pushKeys } from "@/lib/crew-push";
 import {
   addDays,
@@ -80,7 +80,7 @@ export default async function TodayPage() {
   // Someone on a coming job has blocked off that time.
   const cantMake = (onJobs ?? []).flatMap((o) => {
     const x = jobs.find((j) => j.id === o.job_id);
-    if (!x?.scheduled_at || x.status !== "Scheduled" || wallParts(x.scheduled_at).date < today) return [];
+    if (!x?.scheduled_at || !crewOpen(x) || wallParts(x.scheduled_at).date < today) return [];
     const hit = clashes(((busyRows ?? []) as Busy[]).filter((b) => b.crew_id === o.crew_id), x.scheduled_at)[0];
     return hit || o.answer === "out" ? [{ job: x, said: o.answer === "out", who: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], hit }] : [];
   }).sort((a, b) => a.job.scheduled_at!.localeCompare(b.job.scheduled_at!));
@@ -199,7 +199,7 @@ export default async function TodayPage() {
                   <div className="min-w-0">
                     <Link href={`/admin/clients/${x.customer_id}`} className="font-medium hover:text-[var(--clay)]">{cu?.name}</Link>
                     <p className="truncate text-sm text-[var(--muted)]">{x.appointment_type === "estimate" ? "Estimate" : "Job"} · {cu?.address ?? "no address"}</p>
-                    {x.status === "Scheduled" && <CrewStatus team={(onJobs ?? []).filter((o) => o.job_id === x.id).map((o) => ({ first: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], state: crewState(o as unknown as JobCrew, (clockRows ?? []) as ClockRow[]) }))} />}
+                    {crewOpen(x) && <CrewStatus team={(onJobs ?? []).filter((o) => o.job_id === x.id).map((o) => ({ first: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], state: crewState(o as unknown as JobCrew, (clockRows ?? []) as ClockRow[]) }))} />}
                   </div>
                   <span className={MONO + " shrink-0 text-sm " + (dayLabel(d, today) === "Today" ? "text-[var(--clay)]" : "")}>{dayLabel(d, today) === "Today" ? "" : "Tmrw "}{timeLabel(x.scheduled_at as string)}</span>
                 </li>
