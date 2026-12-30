@@ -25,7 +25,7 @@ export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewK
     <>
       {late.filter((j) => dayOf(j) !== day).length > 0 && (
         <section className="mt-7">
-          <h2 className="mb-3">Still need your hours</h2>
+          <h2 className="mb-3">{late.some((j) => j.kind === "job") ? "Still need your hours" : "Still need your notes"}</h2>
           <div className="space-y-3">{late.filter((j) => dayOf(j) !== day).map((j) => <CrewJob key={j.id} job={j} crewKey={crewKey} me={me} when={dayLabel(dayOf(j), today)} canFinish />)}</div>
         </section>
       )}
@@ -40,21 +40,24 @@ export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewK
       </div>
       <p className="mt-2 flex items-center gap-4 text-xs text-[var(--muted)]">
         <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--clay)]" /> Job</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--amber)]" /> You&apos;re busy</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--amber)]" /> Estimate</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full border-2 border-[var(--muted)]" /> You&apos;re busy</span>
       </p>
       <div className="mt-3 grid grid-cols-7 gap-1.5">
         {week.map((d) => {
           const sel = d === day;
-          const job = on(d).length > 0;
+          const job = on(d).some((j) => j.kind === "job");
+          const est = on(d).some((j) => j.kind === "estimate");
           const out = busyOn(busy, d).length > 0;
           return (
-            <button key={d} type="button" aria-pressed={sel} aria-label={`${fmt(d, { weekday: "long", month: "long", day: "numeric" })}${job ? ", job" : ""}${out ? ", busy" : ""}`} onClick={() => setDay(d)}
+            <button key={d} type="button" aria-pressed={sel} aria-label={`${fmt(d, { weekday: "long", month: "long", day: "numeric" })}${job ? ", job" : ""}${est ? ", estimate" : ""}${out ? ", busy" : ""}`} onClick={() => setDay(d)}
               className={"flex flex-col items-center rounded-xl border px-1 py-2.5 " + (sel ? "border-[var(--clay)] bg-[var(--clay)] text-[var(--on-clay)]" : d === today ? "border-[var(--clay)]" : "border-[var(--line)] bg-[var(--paper-warm)]")}>
               <span className="text-[10px] uppercase tracking-wider opacity-80">{fmt(d, { weekday: "short" })}</span>
               <span className="mt-0.5 text-lg font-semibold">{Number(d.slice(8))}</span>
               <span className="mt-1 flex h-2 items-center gap-1">
                 {job && <i className={"inline-block h-2 w-2 rounded-full " + (sel ? "bg-[var(--on-clay)]" : "bg-[var(--clay)]")} />}
-                {out && <i className="inline-block h-2 w-2 rounded-full bg-[var(--amber)]" />}
+                {est && <i className="inline-block h-2 w-2 rounded-full bg-[var(--amber)]" />}
+                {out && <i className={"inline-block h-2 w-2 rounded-full border-2 " + (sel ? "border-[var(--on-clay)]" : "border-[var(--muted)]")} />}
               </span>
             </button>
           );
@@ -73,7 +76,7 @@ export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewK
             </div>
           ))}
           {off.map((b) => (
-            <div key={b.id} className="flex items-center justify-between gap-3 rounded-xl border border-l-4 border-[var(--line)] border-l-[var(--amber)] p-4">
+            <div key={b.id} className="flex items-center justify-between gap-3 rounded-xl border border-l-4 border-[var(--line)] border-l-[var(--muted)] p-4">
               <div>
                 <p className="font-medium">Busy {busyTime(b)}</p>
                 <p className="text-sm text-[var(--muted)]">{[b.note, b.weekdays || b.end_on !== b.start_on ? busyDays(b) : null].filter(Boolean).join(" · ")}</p>
@@ -81,7 +84,7 @@ export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewK
               <RemoveBusy crewKey={crewKey} block={b} />
             </div>
           ))}
-          {here.length === 0 && off.length === 0 && <p className="rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">No jobs.</p>}
+          {here.length === 0 && off.length === 0 && <p className="rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">Nothing booked.</p>}
         </div>
         {day >= today && <BlockTime key={day} crewKey={crewKey} day={day} jobs={jobs} />}
       </section>
@@ -93,8 +96,8 @@ export default function CrewSchedule({ crewKey, me, jobs, busy, today }: { crewK
             {next.map((j) => (
               <li key={j.id}>
                 <button type="button" onClick={() => { setDay(dayOf(j)); window.scrollTo({ top: 0 }); }} className="flex w-full items-center gap-3 rounded-xl border border-[var(--line)] px-4 py-3.5 text-left">
-                  <i className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--clay)]" />
-                  <span className="min-w-0 flex-1 truncate">{j.customer}</span>
+                  <i className={"inline-block h-2.5 w-2.5 shrink-0 rounded-full " + (j.kind === "estimate" ? "bg-[var(--amber)]" : "bg-[var(--clay)]")} />
+                  <span className="min-w-0 flex-1 truncate">{j.customer}{j.kind === "estimate" && <span className="text-[var(--muted)]"> · Estimate</span>}</span>
                   <span className="shrink-0 text-xs text-[var(--muted)]">{dayLabel(dayOf(j), today)} · {timeLabel(j.at)}</span>
                 </button>
               </li>

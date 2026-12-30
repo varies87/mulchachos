@@ -10,6 +10,7 @@ import {
   addDays,
   dayLabel,
   isActiveQuote,
+  isBooked,
   greeting,
   mapsHref,
   smsHref,
@@ -209,7 +210,7 @@ function Appt({ x, cu, crew, on, notified, busy, state }: { x: Job; cu?: Custome
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. Just confirming ${isEst ? "our estimate visit" : "your job"} for ${dayLabel(wallParts(x.scheduled_at as string).date)} at ${timeLabel(x.scheduled_at as string)}. Does that still work?`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">Confirm by text</a>}
         {cu?.phone && <a href={smsHref(cu.phone, `${greeting(cu.name)} this is Harrison with the Mulchachos. We're on our way!`) ?? undefined} className="rounded-lg border border-[var(--line-strong)] px-3.5 py-2">On our way</a>}
       </div>
-      {!isEst && x.status === "Scheduled" && <AssignCrew job={x} cu={cu} crew={crew} on={on} notified={notified} busy={busy} state={state} />}
+      {isBooked(x) && <AssignCrew job={x} cu={cu} crew={crew} on={on} notified={notified} busy={busy} state={state} />}
       {!isEst && <JobActions job={x} />}
       <details className="mt-3">
         <summary className="cursor-pointer text-sm text-[var(--clay)]">Reschedule or add the estimate price</summary>
@@ -232,7 +233,7 @@ function AddForm({ customers, date }: { customers: Customer[]; date: string }) {
       <CustomerPicker people={customers.map((x) => ({ id: x.id, name: x.name, phone: x.phone, address: x.address }))} className={input} />
       <div className="grid gap-3 sm:grid-cols-2">
         <input name="phone" type="tel" placeholder="Phone (new person)" className={input} />
-        <input name="address" placeholder="Address (new person)" className={input} />
+        <input name="address" placeholder="Address, if it isn't saved yet" className={input} />
       </div>
       <input name="material" placeholder="What for (mulch, rock, soil…)" className={input} />
       <div className="grid gap-3 sm:grid-cols-2">

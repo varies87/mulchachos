@@ -63,6 +63,7 @@ export interface Job {
   quote_anchor: string | null; // when the quote last became live again
   quote_notes: string | null; // Harrison's notes for writing this job's quote
   crew_note?: string | null; // the only notes the crew sees
+  visited_on?: string | null; // a Mulchacho has been out to measure it
   text_draft?: string | null; // a text written for this person, used once
   quote_draft: unknown; // the quote being worked on, saved as he types
   created_at: string;
@@ -70,7 +71,7 @@ export interface Job {
 
 export const LABOR_RATE = 20; // dollars per labor hour
 
-export interface Labor { id: string; job_id: string; worker: string; hours: number; rate: number }
+export interface Labor { id: string; job_id: string; worker: string; hours: number; rate: number; work_date?: string | null }
 export interface Expense {
   id: string; expense_date: string | null; vendor: string | null; amount: number;
   category: string | null; job_id: string | null; notes: string | null; receipt_path: string | null;
@@ -110,6 +111,11 @@ export const isActiveQuote = (j: Job, today = todayDallas()) => isQuote(j) && !j
 export const isLaterQuote = (j: Job) => isQuote(j) && !!j.remind_on;
 /** Over two weeks old with no answer and not snoozed. */
 export const isOlderQuote = (j: Job, today = todayDallas()) => isQuote(j) && !j.remind_on && quoteAge(j, today) > QUOTE_WINDOW_DAYS;
+
+/** On the calendar and still ahead of us: a job, or an estimate visit, which stays a quote. */
+export const isBooked = (j: Job) => !!j.scheduled_at && (j.status === "Scheduled" || (j.status === "Quoted" && j.appointment_type === "estimate"));
+/** Someone went out to measure it and it still has no price. */
+export const needsPrice = (j: Job) => j.status === "Quoted" && !!j.visited_on && j.price == null && !j.scheduled_at;
 
 export type FollowUpKind = "quote" | "48h" | "6mo" | "annual";
 

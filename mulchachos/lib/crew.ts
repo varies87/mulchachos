@@ -26,13 +26,13 @@ export const clockTime = (iso: string) => new Date(iso).toLocaleTimeString("en-U
 export const quarterHours = (seconds: number) => Math.max(0.25, Math.round(seconds / 900) / 4);
 export interface CrewReport {
   id: string; job_id: string; crew_id: string; hours: number; amount: number | null;
-  unit: "bags" | "yards" | null; note: string | null; clock_hours: number | null; sent_at: string; approved_at: string | null;
+  unit: "bags" | "yards" | null; note: string | null; clock_hours: number | null; visit: boolean; sent_at: string; approved_at: string | null;
 }
-export interface CrewPhoto { id: string; job_id: string; crew_id: string; path: string; uploaded: boolean }
+export interface CrewPhoto { id: string; job_id: string; crew_id: string; path: string; uploaded: boolean; visit: boolean }
 
 /** One job as the worker's link returns it. No prices exist here. */
 export interface CrewJobView {
-  id: string; at: string; customer: string; phone: string | null; address: string | null;
+  id: string; kind: "job" | "estimate"; at: string; customer: string; phone: string | null; address: string | null;
   material: string | null; detail: string | null; note: string | null; photos: number;
   answer: "in" | "out" | null; clock_in: string | null; clock_seconds: number;
   report: { hours: number; amount: number | null; unit: "bags" | "yards" | null; note: string | null; approved: boolean } | null;

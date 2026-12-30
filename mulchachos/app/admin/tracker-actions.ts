@@ -281,6 +281,22 @@ export async function createAppointment(formData: FormData) {
     customerId = created?.id ?? null;
   }
   if (!customerId) return;
+  const address = text(formData.get("address"));
+  if (address) await sb.from("crm_customers").update({ address }).eq("id", customerId).is("address", null);
+
+  // A visit for someone with one open quote goes on that quote, instead of starting a second one.
+  if (type === "estimate") {
+    const { data: open } = await sb.from("crm_jobs").select("id,material,detail").eq("customer_id", customerId).eq("status", "Quoted").is("scheduled_at", null).limit(2);
+    if (open?.length === 1) {
+      const price = numOrNull(formData.get("price"));
+      await sb.from("crm_jobs").update({
+        scheduled_at: when, appointment_type: "estimate", remind_on: null,
+        material: text(formData.get("material")) ?? open[0].material, detail: text(formData.get("detail")) ?? open[0].detail, ...(price != null ? { price } : {}),
+      }).eq("id", open[0].id);
+      for (const p of ["/admin/schedule", "/admin/today", "/admin/clients"]) revalidatePath(p);
+      return;
+    }
+  }
   await sb.from("crm_jobs").insert({
     customer_id: customerId,
     status: type === "job" ? "Scheduled" : "Quoted",

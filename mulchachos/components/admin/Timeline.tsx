@@ -8,6 +8,7 @@ export default function Timeline({ customer, jobs, rel }: { customer: Customer; 
   const stage = STAGES.find((s) => s.id === rel.stage)!;
   const events: { d: string; text: string; tone?: "good" | "bad" }[] = [];
   for (const j of jobs) {
+    if (j.visited_on) events.push({ d: j.visited_on, text: "Estimate visit" });
     const what = [j.material, j.price != null ? money(j.price) : null].filter(Boolean).join(", ");
     if (j.status === "Completed" && j.job_date) {
       events.push({ d: j.job_date, text: `Job done: ${what}`, tone: "good" });
@@ -15,6 +16,7 @@ export default function Timeline({ customer, jobs, rel }: { customer: Customer; 
     } else if (j.status === "Cancelled") events.push({ d: j.created_at.slice(0, 10), text: `Didn't go ahead: ${what}`, tone: "bad" });
     else if (j.status === "Quoted") events.push({ d: j.created_at.slice(0, 10), text: j.price ? `Quoted: ${what}` : "Reached out" });
     else if (j.status === "Scheduled") events.push({ d: j.scheduled_at?.slice(0, 10) ?? j.job_date ?? j.created_at.slice(0, 10), text: `Booked: ${what}` });
+    if (j.status === "Quoted" && j.scheduled_at && j.appointment_type === "estimate") events.push({ d: j.scheduled_at.slice(0, 10), text: "Estimate visit booked" });
   }
   events.sort((a, b) => b.d.localeCompare(a.d));
 

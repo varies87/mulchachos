@@ -46,7 +46,7 @@ export default async function MoneyPage() {
     const cur = pay.get(k) ?? { month: 0, all: 0, hours: 0 };
     cur.all += amt;
     cur.hours += Number(x.hours);
-    if (job?.job_date?.startsWith(month)) cur.month += amt;
+    if ((x.work_date ?? job?.job_date)?.startsWith(month)) cur.month += amt;
     pay.set(k, cur);
   }
   const crew = [...pay.entries()].sort((a, b) => b[1].all - a[1].all);
