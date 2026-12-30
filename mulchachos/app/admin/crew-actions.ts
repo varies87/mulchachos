@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
 import { LABOR_RATE, todayDallas } from "@/lib/tracker";
+import { tellCrew } from "@/lib/crew-push";
 import type { CrewReport } from "@/lib/crew";
 
 async function requireAdmin() {
@@ -43,9 +44,11 @@ export async function assignCrew(formData: FormData) {
   const want = formData.getAll("crew").map(String);
   const offered = formData.getAll("offered").map(String);
   const drop = offered.filter((id) => !want.includes(id));
-  await sb.from("crm_jobs").update({ crew_note: str(formData.get("crew_note")) }).eq("id", job);
-  if (want.length) await sb.from("crm_job_crew").upsert(want.map((crew_id) => ({ job_id: job, crew_id })), { ignoreDuplicates: true });
-  if (drop.length) await sb.from("crm_job_crew").delete().eq("job_id", job).in("crew_id", drop);
+  await tellCrew(sb, job, async () => {
+    await sb.from("crm_jobs").update({ crew_note: str(formData.get("crew_note")) }).eq("id", job);
+    if (want.length) await sb.from("crm_job_crew").upsert(want.map((crew_id) => ({ job_id: job, crew_id })), { ignoreDuplicates: true });
+    if (drop.length) await sb.from("crm_job_crew").delete().eq("job_id", job).in("crew_id", drop);
+  });
   revalidatePath("/admin/schedule");
 }
 

@@ -6,6 +6,7 @@ import { supabaseServer } from "@/lib/supabase-server";
 import { QUICK_MODEL, QUICK_SYSTEM } from "@/lib/quickupdate";
 import { answerQuestion, isQuestion, type Answer } from "@/lib/ask";
 import { pickCustomers } from "@/lib/pick";
+import { tellCrew } from "@/lib/crew-push";
 import { addDays, todayDallas, EXPENSE_CATEGORIES, type Customer, type Job } from "@/lib/tracker";
 
 export interface QuickResult { ok: boolean; text: string }
@@ -155,7 +156,7 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
         if (num(a.material_cost) != null) patch.material_cost = num(a.material_cost);
         if (num(a.other_cost) != null) patch.other_cost = num(a.other_cost);
         if (Object.keys(patch).length === 0) { say(false, "Nothing to change on that job."); continue; }
-        await sb.from("crm_jobs").update(patch).eq("id", j.id);
+        await tellCrew(sb, j.id, () => sb.from("crm_jobs").update(patch).eq("id", j.id));
         say(true, `${name(j.customer_id)}: ${Object.keys(patch).map((k) => k.replace("_", " ")).join(", ")} updated.`);
       } else if (type === "add_labor") {
         const j = jobOf(a);

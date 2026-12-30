@@ -8,6 +8,7 @@ import { sendFromHarrison } from "@/lib/notify";
 import { buildQuotePdf, quoteFileName, lineAmount, type QuoteItem } from "@/lib/quote-pdf";
 import { archiveQuote } from "@/lib/quote-store";
 import { findCustomer } from "@/lib/people";
+import { tellCrew } from "@/lib/crew-push";
 
 async function requireAdmin() {
   const sb = await supabaseServer();
@@ -123,7 +124,7 @@ export async function saveJob(formData: FormData) {
       ? String(formData.get("appointment_type"))
       : null,
   };
-  if (id) await sb.from("crm_jobs").update(row).eq("id", id);
+  if (id) await tellCrew(sb, id, () => sb.from("crm_jobs").update(row).eq("id", id));
   else await sb.from("crm_jobs").insert(row);
   refresh(customerId);
 }
@@ -145,7 +146,7 @@ export async function setAppointment(formData: FormData) {
     update.job_date = when.slice(0, 10);
     update.status = "Scheduled";
   }
-  await sb.from("crm_jobs").update(update).eq("id", id);
+  await tellCrew(sb, id, () => sb.from("crm_jobs").update(update).eq("id", id));
   refresh(customerId);
 }
 
@@ -362,7 +363,7 @@ export async function deleteJob(jobId: string, customerId: string): Promise<{ ok
   const sb = await requireAdmin();
   const { data: ph } = await sb.from("crm_job_photos").select("path").eq("job_id", jobId);
   const paths = (ph ?? []).map((p) => p.path as string);
-  const { error } = await sb.from("crm_jobs").delete().eq("id", jobId);
+  const { error } = await tellCrew(sb, jobId, () => sb.from("crm_jobs").delete().eq("id", jobId));
   if (error) return { ok: false, error: error.message };
   if (paths.length) await sb.storage.from("job-photos").remove(paths);
   revalidatePath(`/admin/clients/${customerId}`);

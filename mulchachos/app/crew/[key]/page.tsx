@@ -4,6 +4,7 @@ import { addDays, dayLabel, todayDallas, wallParts } from "@/lib/tracker";
 import type { CrewHome, CrewJobView } from "@/lib/crew";
 import CrewJob from "@/components/crew/CrewJob";
 import InstallCard from "@/components/crew/InstallCard";
+import NotifyCard from "@/components/crew/NotifyCard";
 
 // A worker's own page. The link is the key: no sign-in. The database function
 // behind it returns only his jobs, and never a price.
@@ -25,9 +26,10 @@ export const viewport: Viewport = { themeColor: "#FFFFFF" };
 
 export default async function CrewPage({ params }: { params: Promise<{ key: string }> }) {
   const { key } = await params;
-  const { data, error } = /^[0-9a-f]{32}$/.test(key)
-    ? await supabasePublic().rpc("crew_home", { k: key })
-    : { data: null, error: null };
+  const ok = /^[0-9a-f]{32}$/.test(key);
+  const [{ data, error }, { data: pushKey }] = ok
+    ? await Promise.all([supabasePublic().rpc("crew_home", { k: key }), supabasePublic().rpc("crew_push_key", { k: key })])
+    : [{ data: null, error: null }, { data: null }];
   const home = data as CrewHome | null;
 
   if (!home) {
@@ -52,6 +54,7 @@ export default async function CrewPage({ params }: { params: Promise<{ key: stri
       <p className="text-sm font-semibold text-[var(--clay)]">Mulchachos</p>
       <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Hey {first}.</h1>
       <InstallCard crewKey={key} />
+      <NotifyCard crewKey={key} pushKey={(pushKey as string | null) ?? null} />
 
       {late.length > 0 && (
         <Group title="Still need your hours">

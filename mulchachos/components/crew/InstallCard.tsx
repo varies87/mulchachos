@@ -62,7 +62,8 @@ export default function InstallCard({ crewKey }: { crewKey: string }) {
             Tap <b>Share</b>. Don&apos;t see it? Tap <b>•••</b> first.
           </Step>
           <Step n={2} icon={<Plus />}>Scroll down and tap <b>Add to Home Screen</b>.</Step>
-          <Step n={3} icon={<span className="text-sm font-semibold">Add</span>}>Tap <b>Add</b> at the top. Open it from there next time.</Step>
+          <Step n={3} icon={<span className="text-sm font-semibold">Add</span>}>Tap <b>Add</b> at the top.</Step>
+          <Step n={4} icon={<svg viewBox="0 0 24 24" className="h-5 w-5" {...stroke}><path d="M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.500h4" /></svg>}>Open it from your home screen and tap <b>Turn on notifications</b>, then <b>Allow</b>.</Step>
         </ol>
       )}
       <button onClick={hide} className="mt-3 min-h-11 text-[var(--ink-soft)] underline underline-offset-4">Not now</button>

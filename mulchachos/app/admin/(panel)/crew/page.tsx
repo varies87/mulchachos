@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { getSb } from "@/lib/admin-data";
 import { addCrew, setCrewActive } from "../../crew-actions";
 import { smsHref } from "@/lib/tracker";
+import { pushKeys } from "@/lib/crew-push";
 import type { CrewMember } from "@/lib/crew";
 import CopyLink from "@/components/admin/CopyLink";
 
@@ -12,7 +13,12 @@ const btn = "rounded-lg border border-[var(--line-strong)] px-3.5 py-2.5 text-sm
 
 export default async function CrewPage() {
   const sb = await getSb();
-  const { data } = await sb.from("crm_crew").select("*").order("active", { ascending: false }).order("name");
+  const [{ data }, { data: phones }] = await Promise.all([
+    sb.from("crm_crew").select("*").order("active", { ascending: false }).order("name"),
+    sb.from("crm_crew_push").select("crew_id"),
+    pushKeys(sb), // made the first time this page opens
+  ]);
+  const notified = new Set((phones ?? []).map((p) => p.crew_id as string));
   const crew = (data ?? []) as CrewMember[];
   const h = await headers();
   const host = h.get("host") ?? "www.prestonhollowmulchachos.com";
@@ -21,19 +27,19 @@ export default async function CrewPage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
       <h1>Crew</h1>
-      <p className="mt-1.5 text-[var(--ink-soft)]">Each guy gets his own link. No sign-in. He sees only the jobs you put him on, and never a price.</p>
+      <p className="mt-1.5 text-[var(--ink-soft)]">Each guy gets his own link. No sign-in. He sees only the jobs you put him on, and never a price. With notifications on, his phone tells him when you give him a job, change the time or take him off.</p>
 
       <ul className="mt-5 space-y-3">
         {crew.map((c) => {
           const first = c.name.split(/\s+/)[0];
           const link = `${base}/crew/${c.key}`;
-          const text = `Hey ${first}, here's your Mulchachos job link: ${link} Open it and follow the steps at the top to put it on your home screen. It's just for you, so don't share it.`;
+          const text = `Hey ${first}, here's your Mulchachos job link: ${link} Open it and follow the steps at the top to put it on your home screen. Then open it from there, tap Turn on notifications and tap Allow, so you hear about new jobs. It's just for you, so don't share it.`;
           return (
             <li key={c.id} className={"rounded-xl border border-[var(--line)] p-4 " + (c.active ? "" : "opacity-60")}>
               <div className="flex items-baseline justify-between gap-3">
                 <p className="text-lg font-semibold">{c.name}</p>
-                <span className={"text-sm " + (!c.active ? "text-[var(--muted)]" : c.opened_at ? "text-[var(--success)]" : "text-[var(--amber)]")}>
-                  {!c.active ? "Link is off" : c.installed_at ? "On his home screen" : c.opened_at ? "Opened it" : "Hasn't opened it"}
+                <span className={"text-sm " + (!c.active ? "text-[var(--muted)]" : notified.has(c.id) ? "text-[var(--success)]" : "text-[var(--amber)]")}>
+                  {!c.active ? "Link is off" : notified.has(c.id) ? "Notifications on" : c.installed_at ? "No notifications yet" : c.opened_at ? "Opened, not on home screen" : "Hasn't opened it"}
                 </span>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
