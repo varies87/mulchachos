@@ -17,6 +17,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
   const router = useRouter();
   const picker = useRef<HTMLInputElement>(null);
   const r = job.report;
+  const est = job.kind === "estimate"; // a visit: no clock, no hours, always pays one hour
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({
     hours: r ? String(r.hours) : "", amount: r?.amount != null ? String(r.amount) : "",
@@ -59,7 +60,8 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
   // Photos go first. Once the hours are in, this card moves to Done and its picked photos are gone.
   async function send() {
     setErr("");
-    if (!(Number(f.hours) > 0 && Number(f.hours) <= 24)) { setErr("Put in your hours, like 3 or 4.5."); return; }
+    if (est && !f.note.trim() && files.length === 0 && !job.photos) { setErr("Add your measurements or a photo."); return; }
+    if (!est && !(Number(f.hours) > 0 && Number(f.hours) <= 24)) { setErr("Put in your hours, like 3 or 4.5."); return; }
     const sb = supabaseBrowser();
     const left: File[] = [];
     for (const [i, file] of files.entries()) {
@@ -81,7 +83,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
     }
     setBusy("Sending…");
     try {
-      const problem = await sendReport(crewKey, job.id, f);
+      const problem = await sendReport(crewKey, job.id, f, est);
       if (problem) setErr(problem);
       else { setOpen(false); router.refresh(); }
     } catch {
@@ -92,13 +94,13 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
 
   const form = (
     <div className="mt-4 space-y-4">
-      <label className="block font-semibold">
+      {!est && <label className="block font-semibold">
         Your hours
         <input value={f.hours} onChange={(e) => { setF({ ...f, hours: e.target.value }); setErr(""); }} inputMode="decimal" placeholder="4.5" className={field + " mt-1.5 font-normal"} />
         {clocked >= 60 && <span className="mt-1.5 block text-sm font-normal text-[var(--muted)]">The clock says {worked(clocked)}. Change it if that&apos;s wrong. Harrison sees both.</span>}
-      </label>
+      </label>}
       <div>
-        <label className="font-semibold" htmlFor={"amt" + job.id}>How much you used</label>
+        <label className="font-semibold" htmlFor={"amt" + job.id}>{est ? "About how much it needs" : "How much you used"}</label>
         <div className="mt-1.5 flex gap-2">
           <input id={"amt" + job.id} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} inputMode="decimal" placeholder={f.unit === "bags" ? "50" : "2"} className={field} />
           <div className="flex shrink-0 rounded-xl bg-[var(--paper-deep)] p-1">
@@ -109,10 +111,10 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
         </div>
       </div>
       <label className="block font-semibold">
-        Anything Harrison should know?
-        <textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} rows={2} maxLength={1000} placeholder="Optional" className={field + " mt-1.5 font-normal"} />
+        {est ? "Measurements and notes" : "Anything Harrison should know?"}
+        <textarea value={f.note} onChange={(e) => { setF({ ...f, note: e.target.value }); setErr(""); }} rows={est ? 4 : 2} maxLength={1000} placeholder={est ? "Side yard is 40 ft by 6 ft. Gate is 3 ft wide." : "Optional"} className={field + " mt-1.5 font-normal"} />
       </label>
-      <input ref={picker} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])].slice(0, 12)); e.target.value = ""; }} />
+      <input ref={picker} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { setFiles([...files, ...Array.from(e.target.files ?? [])].slice(0, 12)); setErr(""); e.target.value = ""; }} />
       <button type="button" onClick={() => picker.current?.click()} className="w-full rounded-xl border-2 border-dashed border-[var(--line-strong)] px-4 py-3.5 font-semibold text-[var(--ink-soft)]">
         {files.length ? `${files.length} ${files.length === 1 ? "photo" : "photos"} picked. Add more` : "Add photos"}
       </button>
@@ -130,7 +132,7 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
         <h3 className="text-lg font-semibold">{job.customer}</h3>
         <p className="mt-1 font-medium text-[var(--success)]">{r.approved ? "All set." : "Submitted."}</p>
         <p className="mt-1 text-[var(--ink-soft)]">
-          {[`${r.hours} ${r.hours === 1 ? "hour" : "hours"}`, r.amount != null ? `${r.amount} ${r.unit}` : null, job.photos ? `${job.photos} ${job.photos === 1 ? "photo" : "photos"}` : null].filter(Boolean).join(" · ")}
+          {[est ? "Estimate" : `${r.hours} ${r.hours === 1 ? "hour" : "hours"}`, r.amount != null ? `${est ? "about " : ""}${r.amount} ${r.unit}` : null, job.photos ? `${job.photos} ${job.photos === 1 ? "photo" : "photos"}` : null].filter(Boolean).join(" · ")}
         </p>
         {!r.approved && (open ? form : <button onClick={() => setOpen(true)} className="mt-2 min-h-11 font-semibold text-[var(--clay)] underline underline-offset-4">Change it</button>)}
       </article>
@@ -138,14 +140,15 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
   }
 
   const upcoming = !canFinish || !!isToday;
-  const visit = !!job.estimate; // no hours on an estimate visit
   const map = mapsHref(job.address);
-  const sms = smsHref(job.phone, `${greeting(job.customer)} this is ${me} with the Mulchachos. We're on our way!`);
+  const sms = smsHref(job.phone, `${greeting(job.customer)} this is ${me} with the Mulchachos. ${est ? "I'm on my way to take a look at your project." : "We're on our way!"}`);
   return (
-    <article className="rounded-xl border border-l-4 border-[var(--line)] border-l-[var(--clay)] p-4">
-      <p className="text-lg font-semibold">{timeLabel(job.at)}</p>
+    <article className={"rounded-xl border border-l-4 border-[var(--line)] p-4 " + (est ? "border-l-[var(--amber)]" : "border-l-[var(--clay)]")}>
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-lg font-semibold">{timeLabel(job.at)}</p>
+        {est && <span className="rounded-full bg-[var(--amber-bg)] px-2.5 py-1 text-xs text-[var(--amber)]">Estimate</span>}
+      </div>
       {when && <p className="text-[var(--ink-soft)]">{when}</p>}
-      {visit && <p className="mt-1 font-medium text-[var(--ink-soft)]">Estimate visit</p>}
       <h3 className="mt-2 text-lg font-semibold">{job.customer}</h3>
       <p className="text-[var(--ink-soft)]">{job.address ?? "No address yet."}</p>
       {(job.material || job.detail) && (
@@ -178,15 +181,17 @@ export default function CrewJob({ job, crewKey, me, when, canFinish, isToday }: 
           )}
           <div className="mt-5 grid grid-cols-2 gap-2.5">
             {map && <a href={map} className={side + " col-span-2"}>Directions</a>}
-            {isToday && sms && <a href={sms} className={side}>On our way</a>}
+            {isToday && sms && <a href={sms} className={side}>{est ? "On my way" : "On our way"}</a>}
             {job.phone && <a href={`tel:${job.phone}`} className={side + (isToday && sms ? "" : " col-span-2")}>Call</a>}
           </div>
-          {!visit && canFinish && isToday && job.answer !== "out" && (
+          {est && canFinish && job.answer !== "out" && <button type="button" onClick={() => { setErr(""); setOpen(true); }} className="mt-2.5 w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white">Visit done</button>}
+          {est && <p className="mt-3 text-sm text-[var(--muted)]">Measure the area and take a few photos. This pays 1 hour.</p>}
+          {!est && canFinish && isToday && job.answer !== "out" && (
             <button type="button" disabled={!!busy} onClick={() => punch(!job.clock_in)} className="mt-2.5 w-full rounded-xl bg-[var(--clay)] px-5 py-3.5 font-semibold text-white disabled:opacity-60">
               {/^Clocking/.test(busy) ? busy : job.clock_in ? "Clock out" : job.clock_seconds ? "Clock back in" : "Clock in"}
             </button>
           )}
-          {!visit && canFinish && !job.clock_in && <button type="button" onClick={() => { if (job.clock_seconds && !f.hours) setF({ ...f, hours: String(quarterHours(job.clock_seconds)) }); setErr(""); setOpen(true); }} className={"mt-2.5 w-full rounded-xl px-5 py-3.5 " + (job.clock_seconds || !isToday ? "bg-[var(--clay)] font-semibold text-white" : "border border-[var(--line-strong)]")}>{job.clock_seconds ? `Submit ${worked(job.clock_seconds)}` : "Add hours yourself"}</button>}
+          {!est && canFinish && !job.clock_in && <button type="button" onClick={() => { if (job.clock_seconds && !f.hours) setF({ ...f, hours: String(quarterHours(job.clock_seconds)) }); setErr(""); setOpen(true); }} className={"mt-2.5 w-full rounded-xl px-5 py-3.5 " + (job.clock_seconds || !isToday ? "bg-[var(--clay)] font-semibold text-white" : "border border-[var(--line-strong)]")}>{job.clock_seconds ? `Submit ${worked(job.clock_seconds)}` : "Add hours yourself"}</button>}
           {err && <p role="alert" className="mt-3 text-[var(--danger)]">{err}</p>}
         </>
       )}

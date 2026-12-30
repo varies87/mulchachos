@@ -90,12 +90,20 @@ export async function approveCrew(formData: FormData) {
   })));
   if (labErr) { await undo(); return; }
 
-  const { data: photos } = await sb.from("crm_crew_photos").select("path").eq("job_id", job).in("crew_id", reports.map((r) => r.crew_id)).eq("uploaded", true);
+  const { data: photos } = await sb.from("crm_crew_photos").select("path").eq("job_id", job).eq("visit", false).in("crew_id", reports.map((r) => r.crew_id)).eq("uploaded", true);
   const { data: have } = await sb.from("crm_job_photos").select("path").eq("job_id", job);
   const fresh = (photos ?? []).filter((p) => !have?.some((h) => h.path === p.path));
   if (fresh.length) await sb.from("crm_job_photos").insert(fresh.map((p) => ({ job_id: job, path: p.path, kind: "after" })));
 
   for (const p of ["/admin/today", "/admin/schedule", "/admin/clients", "/admin/money"]) revalidatePath(p);
+}
+
+/** An estimate visit he checked: one hour of pay, and it stays an open quote. */
+export async function approveVisit(formData: FormData) {
+  const sb = await requireAdmin();
+  const { error } = await sb.rpc("approve_visit", { p_job: String(formData.get("job_id")), p_reports: formData.getAll("report").map(String), p_price: num(formData.get("price")) });
+  if (error) console.error("approve visit failed:", error.message);
+  for (const p of ["/admin/today", "/admin/schedule", "/admin/clients", "/admin/quotes", "/admin/money"]) revalidatePath(p);
 }
 
 /** Sign up one of Harrison's own devices. Only the real notification services are accepted. */

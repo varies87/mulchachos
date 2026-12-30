@@ -7,9 +7,13 @@ import { QUICK_MODEL, QUICK_SYSTEM } from "@/lib/quickupdate";
 import { answerQuestion, isQuestion, type Answer } from "@/lib/ask";
 import { pickCustomers } from "@/lib/pick";
 import { tellCrew } from "@/lib/crew-push";
-import { addDays, todayDallas, EXPENSE_CATEGORIES, type Customer, type Job } from "@/lib/tracker";
+import { busyTime, clashes, type Busy } from "@/lib/busy";
+import { getTodos } from "@/lib/todos";
+import { addDays, dayLabel, timeLabel, todayDallas, EXPENSE_CATEGORIES, type Customer, type Job } from "@/lib/tracker";
 
 export interface QuickResult { ok: boolean; text: string }
+/** What was just said in the same sitting, so a short reply makes sense. */
+export interface Turn { said: string; replied: string }
 export interface QuickResponse { results: QuickResult[]; error?: string; reply?: Answer }
 
 type Json = Record<string, unknown>;
@@ -19,21 +23,28 @@ const date = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.tes
 const when = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? (v.length === 16 ? v + ":00" : v.slice(0, 19)) : null);
 const STATUS = ["Quoted", "Scheduled", "Completed", "Cancelled"];
 const METHODS = ["Venmo", "Zelle", "Check", "Cash", "Card", "Other"];
+const clean = (h: unknown): Turn[] =>
+  (Array.isArray(h) ? h : []).slice(-4).map((t) => ({ said: String(t?.said ?? "").slice(0, 800), replied: String(t?.replied ?? "").slice(0, 800) }));
 const append = (old: string | null, add: string | null) => (add ? (old ? `${old}\n${add}` : add) : old);
 
-export async function applyUpdate(input: string): Promise<QuickResponse> {
+export async function applyUpdate(input: string, history: Turn[] = []): Promise<QuickResponse> {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return { results: [], error: "Sign in again." };
   const note = input.trim().slice(0, 2000);
-  if (note.length < 3) return { results: [], error: "Say or type an update first." };
+  const earlier = clean(history);
+  if (note.length < (earlier.length ? 1 : 3)) return { results: [], error: "Say or type an update first." };
 
   // Questions only read. They never reach the code below that saves things.
-  const ask = async (): Promise<QuickResponse> => {
+  const ask = async (question = note, done: QuickResult[] = []): Promise<QuickResponse> => {
     try {
-      return { results: [], reply: await answerQuestion(sb, note) };
+      const reply = await answerQuestion(sb, question, earlier);
+      // Kept with the updates, so what he asks for can shape what Jarvis learns next.
+      if (done.length === 0) await sb.from("crm_update_log").insert({ input: note, actions: [], results: [{ ok: true, text: reply.answer }] });
+      return { results: done, reply };
     } catch (e) {
       console.error("ask failed:", e);
+      if (done.length) return { results: [...done, { ok: false, text: "I saved that, but couldn't answer the question. Ask it again in a minute." }] };
       return { results: [], error: "Claude couldn't answer that right now. Try again in a minute." };
     }
   };
@@ -42,6 +53,12 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
   // What the model needs to know, with short references so it can't mistype an id.
   const today = todayDallas();
   const { data: cs } = await sb.from("crm_customers").select("id,name,phone,address").order("name");
+  const [{ data: ws }, { data: on }, { data: off }, todos] = await Promise.all([
+    sb.from("crm_crew").select("id,name").eq("active", true).order("name"),
+    sb.from("crm_job_crew").select("job_id,crew_id"),
+    sb.from("crm_crew_busy").select("*"),
+    getTodos(sb),
+  ]);
   const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,price,paid,scheduled_at,appointment_type,created_at").neq("status", "Cancelled").order("created_at", { ascending: false });
   const customers = cs ?? [];
   const jobs = js ?? [];
@@ -50,27 +67,35 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
   const cRefOf = new Map(customers.map((c, i) => [c.id, `C${i + 1}`]));
   const jRef = new Map(jobs.map((j, i) => [`J${i + 1}`, j]));
 
+  const crew = (ws ?? []) as { id: string; name: string }[];
+  const wRef = new Map(crew.map((w, i) => [`W${i + 1}`, w]));
+  const openTodos = todos.filter((t) => !t.done_at);
+  const tRef = new Map(openTodos.map((t, i) => [`T${i + 1}`, t]));
+  const crewOn = (job: string) => (on ?? []).filter((o) => o.job_id === job).map((o) => crew.find((w) => w.id === o.crew_id)?.name).filter(Boolean).join(", ");
+
   // Every name goes in, so nobody is added twice. Details only for the people in
   // the note, and for jobs that are open or recent.
-  const about = new Set(pickCustomers(note, customers as Customer[], jobs as unknown as Job[]).slice(0, 15).map((c) => c.id));
+  const about = new Set(pickCustomers([note, ...earlier.map((t) => t.said)].join(" "), customers as Customer[], jobs as unknown as Job[]).slice(0, 15).map((c) => c.id));
   const since = addDays(today, -30);
   const context = [
-    `Today: ${today}`,
+    `Today: ${today}, ${new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}`,
+    `Crew: ${crew.map((w, i) => `W${i + 1} ${w.name}`).join(", ") || "none"}`,
+    `Open to-dos: ${openTodos.map((t, i) => `T${i + 1} ${t.what}${t.due_on ? ` (${t.due_on})` : ""}`).join("; ") || "none"}`,
     "Customers (details only for likely matches):",
     ...customers.map((c, i) => `C${i + 1} | ${c.name}${about.has(c.id) ? ` | ${c.phone ?? ""} | ${c.address ?? ""}` : ""}`),
     "Jobs (for likely matches, plus open and recent ones):",
     ...jobs.flatMap((j, i) =>
       about.has(j.customer_id) || j.status !== "Completed" || (j.job_date ?? "") >= since
-        ? [`J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? " | at " + j.scheduled_at : ""}`]
+        ? [`J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? ` | ${j.appointment_type === "estimate" ? "estimate visit" : "job"} at ${j.scheduled_at}` : ""}${crewOn(j.id) ? ` | crew: ${crewOn(j.id)}` : ""}`]
         : []),
   ].join("\n");
 
-  let parsed: { actions?: Json[]; questions?: string[]; ask?: boolean } = {};
+  let parsed: { actions?: Json[]; questions?: string[]; ask?: boolean | string } = {};
   try {
     const { text } = await generateText({
       model: QUICK_MODEL,
       system: QUICK_SYSTEM,
-      messages: [{ role: "user", content: `${context}\n\nNote from Harrison:\n${note}` }],
+      messages: [{ role: "user", content: `${context}${earlier.length ? `\n\nEarlier:\n${earlier.map((t) => `Harrison: ${t.said}\nYou: ${t.replied}`).join("\n")}` : ""}\n\nNote from Harrison:\n${note}` }],
       maxOutputTokens: 3000,
     });
     const json = text.match(/\{[\s\S]*\}/)?.[0];
@@ -80,7 +105,7 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
     return { results: [], error: "Claude couldn't read that right now. Try again in a minute." };
   }
 
-  if (parsed.ask === true && !parsed.actions?.length) return ask();
+  if (parsed.ask && !parsed.actions?.length) return ask();
 
   const results: QuickResult[] = [];
   const made = new Map<string, string>(); // customers created in this batch, by lowercase name
@@ -101,7 +126,40 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
     if (r && jRef.has(r.toUpperCase())) return jRef.get(r.toUpperCase())!;
     return null;
   };
-  const say = (ok: boolean, text: string) => results.push({ ok, text });
+  // Codes are for the model. If one slips into a sentence, swap in the name.
+  const plain = (s: string) => s
+    .replace(/\s*\((?:[CJWT]\d+(?:,\s*)?)+\)/g, "")
+    .replace(/\bC\d+\b/g, (r) => cRef.get(r)?.name ?? "that customer")
+    .replace(/\bJ\d+\b/g, (r) => (jRef.has(r) ? `${name(jRef.get(r)!.customer_id)}'s job` : "that job"))
+    .replace(/\bW\d+\b/g, (r) => wRef.get(r)?.name ?? "that Mulchacho")
+    .replace(/\bT\d+\b/g, (r) => tRef.get(r)?.what ?? "that to-do");
+  const say = (ok: boolean, text: string) => results.push({ ok, text: plain(text) });
+  const workers = (v: unknown) => (Array.isArray(v) ? v : [v]).map((r) => wRef.get(String(r ?? "").toUpperCase())).filter((w): w is { id: string; name: string } => !!w);
+  const first = (n: string) => n.split(/\s+/)[0];
+
+  /** Put people on a job, tell their phones, and say so if one of them is busy or won't hear about it. */
+  const putCrew = async (jobId: string, whose: string, team: { id: string; name: string }[], mode: string, crewNote: string | null, at: string | null) => {
+    await tellCrew(sb, jobId, async () => {
+      if (crewNote && !crewNote.includes("$")) await sb.from("crm_jobs").update({ crew_note: crewNote }).eq("id", jobId);
+      const ids = team.map((w) => w.id);
+      if (mode === "remove") { if (ids.length) await sb.from("crm_job_crew").delete().eq("job_id", jobId).in("crew_id", ids); return; }
+      if (mode === "replace") {
+        const gone = (on ?? []).filter((o) => o.job_id === jobId && !ids.includes(o.crew_id)).map((o) => o.crew_id);
+        if (gone.length) await sb.from("crm_job_crew").delete().eq("job_id", jobId).in("crew_id", gone);
+      }
+      if (ids.length) await sb.from("crm_job_crew").upsert(ids.map((crew_id) => ({ job_id: jobId, crew_id })), { ignoreDuplicates: true });
+    });
+    const names = team.map((w) => first(w.name)).join(" and ");
+    if (mode === "remove") { say(true, `Took ${names} off ${whose}.`); return; }
+    say(true, `${names} ${team.length === 1 ? "is" : "are"} on ${whose}${at ? "" : ". It has no time yet, so it isn't on their schedule"}.`);
+    if (!at) return;
+    const { data: phones } = await sb.from("crm_crew_push").select("crew_id").in("crew_id", team.map((w) => w.id));
+    for (const w of team) {
+      const hit = clashes(((off ?? []) as Busy[]).filter((b) => b.crew_id === w.id), at)[0];
+      if (hit) say(false, `${first(w.name)} blocked off ${busyTime(hit)} that day.`);
+      if (!phones?.some((p) => p.crew_id === w.id)) say(false, `${first(w.name)} doesn't have notifications on, so text him about it.`);
+    }
+  };
 
   for (const a of (parsed.actions ?? []).slice(0, 12)) {
     try {
@@ -132,12 +190,15 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
         const sched = when(a.scheduled_at);
         const appt = a.appointment_type === "estimate" ? "estimate" : a.appointment_type === "job" ? "job" : sched ? "job" : null;
         const method = METHODS.includes(String(a.payment_method)) ? String(a.payment_method) : null;
-        await sb.from("crm_jobs").insert({
+        const { data: row } = await sb.from("crm_jobs").insert({
           customer_id: c.id, status, job_date: date(a.job_date) ?? (status === "Completed" ? today : sched ? sched.slice(0, 10) : null),
           material: str(a.material), detail: str(a.detail), price: num(a.price), paid: a.paid === true, payment_method: method,
           scheduled_at: sched, appointment_type: sched ? appt : null, notes: str(a.notes),
-        });
+        }).select("id").single();
+        if (!row) { say(false, `That job for ${c.name} didn't save.`); continue; }
         say(true, `Added a ${status.toLowerCase()} ${appt === "estimate" ? "estimate" : "job"} for ${c.name}${num(a.price) != null ? ` at $${num(a.price)}` : ""}.`);
+        const team = workers(a.crew);
+        if (team.length) await putCrew(row.id, `${c.name}'s ${appt === "estimate" ? "estimate" : "job"}`, team, "add", str(a.crew_note), sched);
       } else if (type === "update_job") {
         const j = jobOf(a);
         if (!j) { say(false, "Couldn't tell which job to update."); continue; }
@@ -158,6 +219,31 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
         if (Object.keys(patch).length === 0) { say(false, "Nothing to change on that job."); continue; }
         await tellCrew(sb, j.id, () => sb.from("crm_jobs").update(patch).eq("id", j.id));
         say(true, `${name(j.customer_id)}: ${Object.keys(patch).map((k) => k.replace("_", " ")).join(", ")} updated.`);
+      } else if (type === "set_crew") {
+        const j = jobOf(a);
+        const team = workers(a.crew);
+        if (!j || team.length === 0) { say(false, "Couldn't tell who goes on which job."); continue; }
+        // The time may have been set a moment ago, in this same note.
+        const { data: cur } = await sb.from("crm_jobs").select("scheduled_at,appointment_type").eq("id", j.id).maybeSingle();
+        await putCrew(j.id, `${name(j.customer_id)}'s ${cur?.appointment_type === "estimate" ? "estimate" : "job"}`, team, String(a.mode ?? "add"), str(a.crew_note), cur?.scheduled_at ?? null);
+      } else if (type === "texted") {
+        const j = jobOf(a);
+        if (!j || j.status !== "Quoted") { say(false, "Couldn't tell which quote that text was about."); continue; }
+        const { data: q } = await sb.from("crm_jobs").select("remind_on").eq("id", j.id).maybeSingle();
+        await sb.from("crm_jobs").update({ quote_followup_at: today, text_draft: null, ...(q?.remind_on && q.remind_on <= today ? { remind_on: null, quote_anchor: today } : {}) }).eq("id", j.id);
+        say(true, `Noted that you texted ${name(j.customer_id)}.`);
+      } else if (type === "add_todo") {
+        const what = str(a.what);
+        if (!what) { say(false, "What should I put on your list?"); continue; }
+        const due = date(a.due);
+        const time = due && typeof a.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(a.time) ? a.time : null;
+        const { error } = await sb.from("crm_todos").insert({ what: plain(what).slice(0, 300), due_on: due, due_time: time, customer_id: customerOf(a.customer)?.id ?? null, by_jarvis: true });
+        say(!error, error ? "That to-do didn't save." : `On your list: ${what}${due ? `. I'll remind you ${dayLabel(due, today).replace(/^To/, "to")}${time ? ` at ${timeLabel(`${due}T${time}`)}` : ""}` : ""}.`);
+      } else if (type === "finish_todo") {
+        const t = tRef.get(String(a.todo ?? "").toUpperCase());
+        if (!t) { say(false, "Couldn't find that on your list."); continue; }
+        await sb.from("crm_todos").update({ done_at: new Date().toISOString() }).eq("id", t.id);
+        say(true, `Crossed off: ${t.what}.`);
       } else if (type === "add_labor") {
         const j = jobOf(a);
         const hours = num(a.hours);
@@ -206,9 +292,10 @@ export async function applyUpdate(input: string): Promise<QuickResponse> {
     say(false, `What did ${who}'s job cost you? Say it like "${who}: materials $180, Luke 3 hours".`);
   }
   for (const q of (parsed.questions ?? []).slice(0, 4)) if (str(q)) say(false, String(q));
-  if (results.length === 0) say(false, "I didn't find anything to record in that.");
+  const next = typeof parsed.ask === "string" ? parsed.ask.trim() : "";
+  if (results.length === 0 && !next) say(false, "I didn't find anything to record in that.");
 
   await sb.from("crm_update_log").insert({ input: note, actions: parsed.actions ?? [], results });
   for (const p of ["today", "followups", "clients", "schedule", "quotes", "money"]) revalidatePath(`/admin/${p}`);
-  return { results };
+  return next ? ask(next, results) : { results };
 }

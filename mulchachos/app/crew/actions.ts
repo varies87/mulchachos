@@ -12,8 +12,8 @@ export async function crewOpened(key: string, fromHome: boolean) {
 }
 
 /** Send hours and what was used to Harrison. Returns a message only when it didn't work. */
-export async function sendReport(key: string, jobId: string, r: { hours: string; amount: string; unit: string; note: string }): Promise<string> {
-  const hours = Number(r.hours);
+export async function sendReport(key: string, jobId: string, r: { hours: string; amount: string; unit: string; note: string }, visit = false): Promise<string> {
+  const hours = visit ? 1 : Number(r.hours); // the database pays a visit one hour whatever is sent
   const amount = r.amount.trim() === "" ? null : Number(r.amount);
   if (!(hours > 0 && hours <= 24)) return "Put in your hours, like 3 or 4.5.";
   if (amount != null && !(amount >= 0 && amount <= 5000)) return "Check the amount you used.";

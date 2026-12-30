@@ -4,14 +4,18 @@ import { markPaid } from "../../tracker-actions";
 import CrewDone, { loadCrewDone } from "@/components/admin/CrewDone";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
 import CrewStatus from "@/components/admin/CrewStatus";
+import Todos from "@/components/admin/Todos";
+import { getTodos } from "@/lib/todos";
 import NotifyCard from "@/components/crew/NotifyCard";
-import { crewOpen, crewState, type ClockRow, type JobCrew } from "@/lib/crew";
+import { crewState, type ClockRow, type JobCrew } from "@/lib/crew";
 import { pushKeys } from "@/lib/crew-push";
 import {
   addDays,
   buildFollowUps,
   dayLabel,
   isActiveQuote,
+  isBooked,
+  needsPrice,
   isLaterQuote,
   isOlderQuote,
   quoteAge,
@@ -46,7 +50,7 @@ function ago(iso: string) {
 
 export default async function TodayPage() {
   const sb = await getSb();
-  const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }, crewDone, { data: onJobs }, { data: busyRows }, { data: clockRows }, keys] = await Promise.all([
+  const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }, crewDone, { data: onJobs }, { data: busyRows }, { data: clockRows }, keys, todos] = await Promise.all([
     getCustomers(),
     getJobs(),
     sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit").eq("status", "new").order("created_at", { ascending: false }),
@@ -58,6 +62,7 @@ export default async function TodayPage() {
     sb.from("crm_crew_busy").select("*"),
     sb.from("crm_crew_clock").select("job_id,crew_id,in_at,out_at").gte("in_at", addDays(todayDallas(), -3)),
     pushKeys(sb),
+    getTodos(sb),
   ]);
   const labor = (lab ?? []) as Labor[];
   const expenses = (exp ?? []) as Expense[];
@@ -75,12 +80,13 @@ export default async function TodayPage() {
   const quotes = jobs.filter((x) => isActiveQuote(x, today)).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const parked = jobs.filter(isLaterQuote).length + jobs.filter((x) => isOlderQuote(x, today)).length;
   const quoteValue = quotes.reduce((s, x) => s + (x.price ?? 0), 0);
+  const toPrice = jobs.filter(needsPrice).sort((a, b) => a.visited_on!.localeCompare(b.visited_on!));
   const needsTime = jobs.filter((x) => !x.scheduled_at && x.status === "Scheduled");
 
   // Someone on a coming job has blocked off that time.
   const cantMake = (onJobs ?? []).flatMap((o) => {
     const x = jobs.find((j) => j.id === o.job_id);
-    if (!x?.scheduled_at || !crewOpen(x) || wallParts(x.scheduled_at).date < today) return [];
+    if (!x?.scheduled_at || !isBooked(x) || wallParts(x.scheduled_at).date < today) return [];
     const hit = clashes(((busyRows ?? []) as Busy[]).filter((b) => b.crew_id === o.crew_id), x.scheduled_at)[0];
     return hit || o.answer === "out" ? [{ job: x, said: o.answer === "out", who: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], hit }] : [];
   }).sort((a, b) => a.job.scheduled_at!.localeCompare(b.job.scheduled_at!));
@@ -94,7 +100,7 @@ export default async function TodayPage() {
     .filter((p): p is NonNullable<ReturnType<typeof profit>> => !!p);
   const monthProfit = profits.reduce((s, p) => s + p.amount, 0);
   const monthIds = new Set(monthDone.map((x) => x.id));
-  const crewMonth = labor.filter((x) => monthIds.has(x.job_id)).reduce((t, x) => t + Number(x.hours) * Number(x.rate), 0);
+  const crewMonth = labor.filter((x) => (x.work_date ? x.work_date.startsWith(month) : monthIds.has(x.job_id))).reduce((t, x) => t + Number(x.hours) * Number(x.rate), 0);
   // Set-aside is a share of profit, never of revenue. Jobs with no costs entered use an assumed margin.
   const guessed = monthDone.filter((x) => !profit(x, labor.filter((q) => q.job_id === x.id), expenses.filter((q) => q.job_id === x.id)));
   const estProfit = monthProfit + guessed.reduce((s, x) => s + (x.price ?? 0) * ASSUMED_MARGIN, 0);
@@ -123,13 +129,15 @@ export default async function TodayPage() {
   const firstAt = first ? wallParts(first.scheduled_at as string) : null;
   const oldest = [...requests].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
   const crewNote = crewDone.length === 1
-    ? `${crewDone[0].reports.map((r) => r.who).join(" and ")} finished ${crewDone[0].job.crm_customers?.name ?? "a job"}. Check it below.`
-    : `The crew finished ${crewDone.length} jobs. Check them below.`;
+    ? `${crewDone[0].reports.map((r) => r.who).join(" and ")} finished ${crewDone[0].visit ? "the estimate for " : ""}${crewDone[0].job.crm_customers?.name ?? "a job"}. Check it below.`
+    : `The crew finished ${crewDone.length} visits and jobs. Check them below.`;
   const brief = [
     crewDone.length > 0 ? crewNote : waiting > 0
       ? waiting === 1 && oldest && oldest.name !== "No name given"
         ? `${oldest.name} is waiting to hear from you.`
         : `${waiting} ${waiting === 1 ? "person is" : "people are"} waiting to hear from you.`
+      : toPrice.length > 0
+        ? toPrice.length === 1 ? `${byId.get(toPrice[0].customer_id)?.name ?? "Someone"} is waiting on your price.` : `${toPrice.length} people are waiting on your price.`
       : due.length > 0
         ? due.length === 1 ? `${due[0].customer.name} is due for a check-in.` : `${due.length} people are due for a check-in.`
         : unpaid.length > 0
@@ -141,14 +149,16 @@ export default async function TodayPage() {
         ? `${byId.get(needsTime[0].customer_id)?.name ?? "A job"} still needs a time.`
         : "Nothing on the calendar through tomorrow.",
   ].join(" ");
-  const allClear = requests.length + (msgCount ?? 0) + due.length + unpaid.length + agenda.length + crewDone.length + cantMake.length === 0;
+  const allClear = requests.length + (msgCount ?? 0) + due.length + unpaid.length + agenda.length + crewDone.length + cantMake.length + toPrice.length + todos.filter((t) => !t.done_at).length === 0;
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
       <h1>{greeting}, Harrison.</h1>
       <p className="mt-1.5 text-[var(--ink-soft)]">{brief}</p>
 
-      <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] !bg-[var(--line)]">
+      <Todos list={todos} today={today} />
+
+      <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--line)] !bg-[var(--line)]">
         <Figure label={monthName} value={money(monthRevenue)} sub={`${monthDone.length} ${monthDone.length === 1 ? "job" : "jobs"}`} />
         <Figure label={today.slice(0, 4)} value={money(yearRevenue)} sub={`${yearDone.length} jobs`} />
       </dl>
@@ -167,7 +177,22 @@ export default async function TodayPage() {
 
       {crewDone.length > 0 && (
         <Block title="Crew finished" sub="Nothing is saved until you check it.">
-          <ul className="space-y-3">{crewDone.map((d) => <CrewDone key={d.job.id} d={d} />)}</ul>
+          <ul className="space-y-3">{crewDone.map((d) => <CrewDone key={d.job.id + d.visit} d={d} />)}</ul>
+        </Block>
+      )}
+
+      {toPrice.length > 0 && (
+        <Block title="Needs your price" sub="A Mulchacho has been out. The customer is waiting on a quote.">
+          <ul className="space-y-2">
+            {toPrice.map((x) => (
+              <li key={x.id}>
+                <Link href={`/admin/clients/${x.customer_id}`} className="block rounded-xl border border-l-4 border-[var(--line)] border-l-[var(--amber)] px-4 py-3">
+                  <p className="font-medium">{byId.get(x.customer_id)?.name}</p>
+                  <p className="line-clamp-3 whitespace-pre-line text-sm text-[var(--muted)]">{x.quote_notes ?? x.detail ?? x.material}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Block>
       )}
 
@@ -199,7 +224,7 @@ export default async function TodayPage() {
                   <div className="min-w-0">
                     <Link href={`/admin/clients/${x.customer_id}`} className="font-medium hover:text-[var(--clay)]">{cu?.name}</Link>
                     <p className="truncate text-sm text-[var(--muted)]">{x.appointment_type === "estimate" ? "Estimate" : "Job"} · {cu?.address ?? "no address"}</p>
-                    {crewOpen(x) && <CrewStatus team={(onJobs ?? []).filter((o) => o.job_id === x.id).map((o) => ({ first: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], state: crewState(o as unknown as JobCrew, (clockRows ?? []) as ClockRow[]) }))} />}
+                    {isBooked(x) && <CrewStatus team={(onJobs ?? []).filter((o) => o.job_id === x.id).map((o) => ({ first: (o.crm_crew as unknown as { name: string }).name.split(/\s+/)[0], state: crewState(o as unknown as JobCrew, (clockRows ?? []) as ClockRow[]) }))} />}
                   </div>
                   <span className={MONO + " shrink-0 text-sm " + (dayLabel(d, today) === "Today" ? "text-[var(--clay)]" : "")}>{dayLabel(d, today) === "Today" ? "" : "Tmrw "}{timeLabel(x.scheduled_at as string)}</span>
                 </li>
