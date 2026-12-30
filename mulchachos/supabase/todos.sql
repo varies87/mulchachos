@@ -1,4 +1,4 @@
--- Harrison's checklist. He adds to it, and so does Jarvis. Run after crew-clock.sql.
+-- Harrison's checklist. He adds to it, and so does Jarvis. Run after crew-visits.sql.
 create table if not exists public.crm_todos (
   id uuid primary key default gen_random_uuid(),
   what text not null check (length(trim(what)) between 1 and 300),
@@ -41,7 +41,7 @@ begin
       and j.status = 'Scheduled' and j.appointment_type is distinct from 'estimate'
       and j.scheduled_at <= local and j.scheduled_at > local - interval '30 minutes'
       and not exists (select 1 from public.crm_crew_clock x where x.job_id = a.job_id and x.crew_id = a.crew_id)
-      and not exists (select 1 from public.crm_crew_reports r where r.job_id = a.job_id and r.crew_id = a.crew_id)
+      and not exists (select 1 from public.crm_crew_reports r where r.job_id = a.job_id and r.crew_id = a.crew_id and not r.visit)
     returning a.crew_id, a.job_id)
   insert into public.crm_notices (crew_id, title, body, tag)
   select due.crew_id, 'Clock in when you get there', concat_ws(', ', replace(to_char(j.scheduled_at, 'FMHH12:MI AM'), ':00', ''), coalesce(c.address, c.name)), 'clock-' || due.job_id
