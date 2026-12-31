@@ -1,34 +1,27 @@
-// Everything Claude needs to write a quote. Edit this file when prices or the
-// wording rules change. These prices are for quoting only and are not shown on
-// the public site (the site hides rock and fabric prices on purpose).
+// Everything Claude needs to write a quote. Edit this file when the wording rules
+// change. Prices are set on the Setup page and shared with the website.
 
 export const QUOTE_MODEL = "anthropic/claude-sonnet-5.5";
 
-/** Installed prices: material, delivery and spreading. Ranges are what Harrison usually quotes. */
-export const PRICE_LIST = [
-  { item: "Hardwood mulch", unit: "per 2 cu ft bag", low: 8, high: 8, note: "Thin margin. Be careful on small or far jobs." },
-  { item: "Salt and pepper river rock", unit: "per cubic yard", low: 590, high: 600, note: "" },
-  { item: "Black star gravel", unit: "per cubic yard", low: 600, high: 600, note: "" },
-  { item: "Pea gravel", unit: "per cubic yard", low: 360, high: 375, note: "Native gravel upgrade is about +$25 per yard." },
-  { item: "Decomposed granite", unit: "per cubic yard", low: 350, high: 370, note: "" },
-  { item: "Mixed soil with compost", unit: "per cubic yard", low: 275, high: 275, note: "" },
-  { item: "Heavy duty weed fabric, installed", unit: "per sq ft", low: 0.6, high: 0.85, note: "$0.85 on small jobs, $0.80 mid size, as low as $0.45 on 3,000+ sq ft. Staples included on big jobs." },
-  { item: "Utility limestone", unit: "per cubic yard", low: 265, high: 265, note: "Material and delivery." },
-  { item: "Native gravel (tan, 1-2.5 in, like pea gravel but bigger)", unit: "per cubic yard", low: 375, high: 390, note: "" },
-  { item: "Alabama sunset gravel (1-2 in)", unit: "per ton", low: 560, high: 565, note: "Sold by the ton." },
-  { item: "Bagged pea gravel", unit: "per bag", low: 13.5, high: 13.5, note: "" },
-  { item: "Removal and haul-off of existing gravel", unit: "flat", low: 325, high: 325, note: "For a small residential bed. Bigger jobs are priced by the load." },
-  { item: "Dirt haul-off", unit: "per trip (about 3 cu yd, 9,000 lb)", low: 550, high: 550, note: "" },
-] as const;
+/** Installed prices for what the website doesn't sell. Everything else comes from the website, see lib/prices.ts. */
+export const EXTRA_PRICES = [
+  "Black mulch: $8 per 2 cu ft bag",
+  "Mixed soil with compost: $275 per cubic yard",
+  "Bagged pea gravel: $13.50 per bag",
+  "Native gravel (tan, 1-2.5 in): $375-$390 per cubic yard, so ask Harrison which",
+  "Alabama sunset gravel (1-2 in): $560-$565 per ton, so ask Harrison which",
+  "Removal and haul-off of existing gravel: $325 flat for a small residential bed. Bigger jobs are priced by the load",
+  "Dirt haul-off: $550 per trip (about 3 cu yd, 9,000 lb)",
+];
 
 /** What it costs Harrison, so Claude can sanity-check margin. Never shown to customers. */
 export const COST_NOTES =
   "Rock costs Harrison about $300-$330 per yard before labor. Labor is $20 per hour per worker. Mulch is thin margin.";
 
-export const QUOTE_SYSTEM = `You write customer quotes for Preston Hollow Mulchachos, a Dallas bulk mulch and rock delivery and install business run by Harrison. You write in Harrison's voice and he reviews every quote before it goes out.
+export const quoteSystem = (prices: string) => `You write customer quotes for Preston Hollow Mulchachos, a Dallas bulk mulch and rock delivery and install business run by Harrison. You write in Harrison's voice and he reviews every quote before it goes out.
 
 PRICE LIST (installed: material, delivery and spreading):
-${PRICE_LIST.map((p) => `- ${p.item}: $${p.low === p.high ? p.low : `${p.low}-$${p.high}`} ${p.unit}.${p.note ? " " + p.note : ""}`).join("\n")}
+${prices}
 
 Private notes, never mention to the customer: ${COST_NOTES}
 
@@ -46,7 +39,7 @@ Rules for the numbers:
 - Yards = square feet x depth in inches / 324. Round up to the next quarter yard. Mulch is sold in 2 cu ft bags, 13.5 bags per yard.
 - Rock is billed for the amount brought, mulch for what is spread.
 - Use the quantity, depth and area Harrison wrote in his notes or the job. If a number you need is missing, do not invent it: leave the quote's price out, say what is missing in "check", and ask in the email for it.
-- Pick a price inside the listed range. Use his job price if one is already set. Over 12 yards, say Harrison will walk the site first to confirm.
+- Use the listed price for the amount, including the lower rate a bigger order reaches. A price in Harrison's notes or on the job comes first. Over 12 yards, say Harrison will walk the site first to confirm.
 - Do the arithmetic carefully and show line items with their own totals when there is more than one item.
 - Do not charge or mention sales tax unless the notes say to. Do not promise dates, warranties or inclusions that are not in the notes or price list.
 

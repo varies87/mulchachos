@@ -4,10 +4,12 @@ import { relationships, STAGES } from "@/lib/lifecycle";
 import { busyDays, busyTime, type Busy } from "@/lib/busy";
 import { getTodos } from "@/lib/todos";
 import { tidyNotes } from "@/lib/people";
+import { crewSaid, type CrewReport } from "@/lib/crew";
+import { requestStage } from "@/lib/request-stage";
 import { pickCustomers } from "@/lib/pick";
 import { QUICK_MODEL } from "@/lib/quickupdate";
 import { isWinterBuyer, springList } from "@/lib/spring";
-import { buildFollowUps, draftMessage, greeting, KIND_LABEL, reorderText, smsHref, todayDallas, owedOn, type Customer, type Job, type Labor } from "@/lib/tracker";
+import { buildFollowUps, draftMessage, greeting, KIND_LABEL, nowDallas, reorderText, smsHref, todayDallas, owedOn, type Customer, type Job, type Labor } from "@/lib/tracker";
 
 export interface AskPerson { id: string; name: string; phone: string | null; sms: string | null }
 export interface Answer { answer: string; people: AskPerson[] }
@@ -110,26 +112,29 @@ export function askPeople(refs: unknown, customers: Customer[], jobs: Job[], tod
 /** Reads the tracker and answers. Never writes anything. */
 export async function answerQuestion(sb: Awaited<ReturnType<typeof supabaseServer>>, question: string, earlier: { said: string; replied: string }[] = []): Promise<Answer> {
   const today = todayDallas();
-  const [c, j, r, w, on, busy, todos, lab] = await Promise.all([
+  const [c, j, r, w, on, busy, todos, lab, sent] = await Promise.all([
     sb.from("crm_customers").select("*").order("name"),
     sb.from("crm_jobs").select("*"),
-    sb.from("estimate_requests").select("name,phone,material_name,status,created_at").neq("status", "closed").order("created_at", { ascending: false }).limit(30),
+    sb.from("estimate_requests").select("id,name,phone,email,material_name,status,created_at").neq("status", "closed").order("created_at", { ascending: false }).limit(30),
     sb.from("crm_crew").select("id,name").eq("active", true).order("name"),
     sb.from("crm_job_crew").select("job_id,crew_id,answer"),
     sb.from("crm_crew_busy").select("*"),
     getTodos(sb),
     sb.from("crm_labor").select("*").is("paid_at", null),
+    sb.from("crm_crew_reports").select("*").is("approved_at", null).order("sent_at"),
   ]);
   if (c.error || j.error) throw new Error("tracker unavailable");
   const customers = (c.data ?? []) as Customer[];
   const jobs = (j.data ?? []) as Job[];
   const byId = new Map(customers.map((x) => [x.id, x.name]));
+  const requests = (r.data ?? []).flatMap((q) => { const s = requestStage(q, customers, jobs, nowDallas()); return s?.done ? [] : [{ ...q, status: s?.label ?? q.status }]; });
   const team = [
     `Crew: ${(w.data ?? []).map((x) => {
       const jobsOn = (on.data ?? []).filter((o) => o.crew_id === x.id).flatMap((o) => { const k = jobs.find((q) => q.id === o.job_id); return k?.scheduled_at && k.scheduled_at.slice(0, 10) >= today ? [`${k.appointment_type === "estimate" ? "estimate for" : "job for"} ${byId.get(k.customer_id)} ${k.scheduled_at.slice(0, 16)}${o.answer === "in" ? " (said yes)" : o.answer === "out" ? " (said no)" : " (hasn't answered)"}`] : []; });
       const off = ((busy.data ?? []) as Busy[]).filter((b) => b.crew_id === x.id && (b.weekdays || (b.end_on ?? b.start_on) >= today)).map((b) => `busy ${busyDays(b)} ${busyTime(b)}`);
       return `${x.name}: ${[...jobsOn, ...off, ...(owedOn(((lab.data ?? []) as Labor[]).filter((l) => l.crew_id === x.id)) ? [`Harrison owes him $${owedOn(((lab.data ?? []) as Labor[]).filter((l) => l.crew_id === x.id))}`] : [])].join(", ") || "nothing booked, no busy times"}`;
     }).join("; ") || "none"}`,
+    sent.data?.length ? `Sent by the crew, waiting for Harrison to check: ${[...new Set(sent.data.map((x) => x.job_id as string))].map((id) => `${byId.get(jobs.find((k) => k.id === id)?.customer_id ?? "") ?? "a job"}: ${crewSaid(sent.data as CrewReport[], id, (k) => (w.data ?? []).find((x) => x.id === k)?.name ?? "A Mulchacho")}`).join("; ")}` : "",
     `His to-do list: ${todos.filter((t) => !t.done_at).map((t) => `${t.what}${t.due_on ? ` (due ${t.due_on})` : ""}`).join("; ") || "empty"}`,
     earlier.length ? `Just said, for context:\n${earlier.map((t) => `Harrison: ${t.said}\nYou: ${t.replied}`).join("\n")}` : "",
   ].filter(Boolean).join("\n");
@@ -138,7 +143,7 @@ export async function answerQuestion(sb: Awaited<ReturnType<typeof supabaseServe
     const { text } = await generateText({
       model: QUICK_MODEL,
       system: SYSTEM,
-      messages: [{ role: "user", content: `${askContext(customers, jobs, r.data ?? [], today, find, full, team)}\n\nHarrison asks:\n${question}` }],
+      messages: [{ role: "user", content: `${askContext(customers, jobs, requests, today, find, full, team)}\n\nHarrison asks:\n${question}` }],
       maxOutputTokens: 3000,
     });
     let out: { answer?: unknown; people?: unknown; more?: unknown } = {};

@@ -2,7 +2,8 @@
 
 import { generateText } from "ai";
 import { supabaseServer } from "@/lib/supabase-server";
-import { ADVISOR_MODEL, ADVISOR_SYSTEM } from "@/lib/advisor";
+import { priceList } from "@/lib/prices";
+import { ADVISOR_MODEL, advisorSystem } from "@/lib/advisor";
 
 export interface AdvisorResult {
   text?: string;
@@ -60,7 +61,7 @@ export async function reviewRequest(requestId: string): Promise<AdvisorResult> {
   try {
     const { text } = await generateText({
       model: ADVISOR_MODEL,
-      system: ADVISOR_SYSTEM,
+      system: advisorSystem(await priceList()),
       messages: [
         {
           role: "user",

@@ -50,8 +50,10 @@ export async function storeQuote(
  * A price already on the job is only replaced when `price` says to.
  */
 export async function openQuote(sb: Sb, jobId: string, total: number, price: "fill" | "replace" = "fill"): Promise<boolean> {
-  const { data: job } = await sb.from("crm_jobs").select("status,price,scheduled_at,appointment_type,visited_on").eq("id", jobId).maybeSingle();
+  const { data: job } = await sb.from("crm_jobs").select("request_id,status,price,scheduled_at,appointment_type,visited_on").eq("id", jobId).maybeSingle();
   if (!job) return false;
+  // Their website request has been answered.
+  if (job.request_id) await sb.from("estimate_requests").update({ status: "quoted" }).eq("id", job.request_id).in("status", ["new", "contacted", "scheduled"]);
   const patch: Record<string, unknown> = {};
   if (price === "replace" || job.price == null) patch.price = total;
   const visit = job.appointment_type === "estimate" && (job.status === "Scheduled" || job.status === "Quoted");

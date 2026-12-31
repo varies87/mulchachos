@@ -41,3 +41,6 @@ export interface CrewHome { name: string; rate: number; owed: number; jobs: Crew
 
 /** The crew link hides a detail with a price in it. */
 export const hidesDetail = (s: string | null) => !!s?.includes("$");
+/** What the crew sent that Harrison hasn't checked yet, in one line per job. */
+export const crewSaid = (reports: CrewReport[], jobId: string, name: (id: string) => string) =>
+  reports.filter((r) => r.job_id === jobId).map((r) => `${name(r.crew_id)}'s ${r.visit ? "visit" : "job"} report: ${[r.amount != null ? `${Number(r.amount)} ${r.unit}` : "", `${Number(r.hours)} hr`, r.note ?? ""].filter(Boolean).join(", ")}`.replace(/\s+/g, " ").slice(0, 900)).join(" / ");

@@ -3,7 +3,8 @@
 import { generateText } from "ai";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
-import { QUOTE_MODEL, QUOTE_SYSTEM } from "@/lib/quote";
+import { QUOTE_MODEL, quoteSystem } from "@/lib/quote";
+import { priceList } from "@/lib/prices";
 import { lineAmount, openQuote, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
 
 export interface QuoteDraft {
@@ -46,13 +47,14 @@ export async function draftQuote(jobId: string, notes: string): Promise<QuoteDra
     `Harrison's notes for this quote:\n${notes.trim() || "(none, use the job details above)"}`,
   ].join("\n");
 
+  const system = quoteSystem(await priceList());
   try {
     let j: Record<string, unknown> | null = null;
     let seen = "";
     for (let attempt = 0; attempt < 2 && !j; attempt++) {
       const { text, finishReason } = await generateText({
         model: QUOTE_MODEL,
-        system: QUOTE_SYSTEM,
+        system,
         messages: [
           {
             role: "user",

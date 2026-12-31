@@ -5,6 +5,7 @@ import CrewDone, { loadCrewDone } from "@/components/admin/CrewDone";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
 import CrewStatus from "@/components/admin/CrewStatus";
 import { getTodos } from "@/lib/todos";
+import { isNewRequest } from "@/lib/request-stage";
 import NotifyCard from "@/components/crew/NotifyCard";
 import { crewState, type ClockRow, type JobCrew } from "@/lib/crew";
 import { pushKeys } from "@/lib/crew-push";
@@ -40,7 +41,7 @@ export const dynamic = "force-dynamic";
 const MONO = "font-[family-name:var(--font-mono)]";
 const DISPLAY = "font-[family-name:var(--font-display)]";
 
-interface Req { id: string; name: string; address: string | null; material_name: string | null; estimated_total: number | null; created_at: string; site_visit: boolean | null }
+interface Req { id: string; name: string; address: string | null; material_name: string | null; estimated_total: number | null; created_at: string; site_visit: boolean | null; status: string; phone: string | null; email: string | null }
 
 function ago(iso: string) {
   const mins = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -56,7 +57,7 @@ export default async function TodayPage() {
   const [customers, jobs, { data: req }, { data: lab }, { data: exp }, { count: msgCount }, crewDone, { data: onJobs }, { data: busyRows }, { data: clockRows }, keys, todos] = await Promise.all([
     getCustomers(),
     getJobs(),
-    sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit").eq("status", "new").order("created_at", { ascending: false }),
+    sb.from("estimate_requests").select("id,name,address,material_name,estimated_total,created_at,site_visit,status,phone,email").eq("status", "new").order("created_at", { ascending: false }),
     sb.from("crm_labor").select("*"),
     sb.from("crm_expenses").select("*"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
@@ -69,7 +70,7 @@ export default async function TodayPage() {
   ]);
   const labor = (lab ?? []) as Labor[];
   const expenses = (exp ?? []) as Expense[];
-  const requests = (req ?? []) as Req[];
+  const requests = ((req ?? []) as Req[]).filter((r) => isNewRequest(r, customers, jobs));
   const byId = new Map(customers.map((x) => [x.id, x]));
   const today = todayDallas();
   const tomorrow = addDays(today, 1);
@@ -84,7 +85,10 @@ export default async function TodayPage() {
   const parked = jobs.filter(isLaterQuote).length + jobs.filter((x) => isOlderQuote(x, today)).length;
   const quoteValue = quotes.reduce((s, x) => s + (x.price ?? 0), 0);
   const crewOwed = owedOn(labor);
-  const toPrice = jobs.filter(needsPrice).sort((a, b) => a.visited_on!.localeCompare(b.visited_on!));
+  // Not the ones already shown above as a new request or as something the crew sent.
+  const shown = new Set([...crewDone.map((d) => d.job.id), ...jobs.filter((x) => requests.some((r) => r.id === x.request_id)).map((x) => x.id)]);
+  const asked = (x: (typeof jobs)[number]) => x.visited_on ?? x.scheduled_at ?? x.created_at;
+  const toPrice = jobs.filter((x) => needsPrice(x) && !shown.has(x.id)).sort((a, b) => asked(a).localeCompare(asked(b)));
   const needsTime = jobs.filter((x) => !x.scheduled_at && x.status === "Scheduled");
 
   // Someone on a coming job has blocked off that time.
@@ -168,6 +172,7 @@ export default async function TodayPage() {
       {/* Lights: red is late or unanswered, amber is waiting, green is clear. */}
       <div className="mt-3 divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)]">
         <Need label="Requests to answer" value={String(requests.length + (msgCount ?? 0))} href="/admin/requests" on={requests.length + (msgCount ?? 0) > 0} light="var(--danger)" />
+        {toPrice.length > 0 && <Need label="Needs your price" value={String(toPrice.length)} href="#price" on light="var(--danger)" />}
         <Need label="Check-ins due" value={String(due.length)} href="/admin/clients?view=due" on={due.length > 0} light="var(--amber)" />
         <Need label={unpaid.length ? `Unpaid (${unpaid.length})` : "Unpaid"} value={money(unpaidTotal)} href="#unpaid" on={unpaid.length > 0} light="var(--amber)" />
         <Need label={quotes.length ? `Quotes out (${quotes.length})` : "Quotes out"} value={money(quoteValue)} href="/admin/quotes" on={quotes.length > 0} light="var(--ink-soft)" />
@@ -204,7 +209,7 @@ export default async function TodayPage() {
       )}
 
       {toPrice.length > 0 && (
-        <Block title="Needs your price" sub="A Mulchacho has been out. The customer is waiting on a quote.">
+        <Block title="Needs your price" id="price" sub="They're waiting on a quote from you.">
           <ul className="space-y-2">
             {toPrice.map((x) => (
               <li key={x.id}>

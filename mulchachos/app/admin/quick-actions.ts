@@ -3,14 +3,16 @@
 import { generateText } from "ai";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
-import { QUICK_MODEL, QUICK_SYSTEM } from "@/lib/quickupdate";
+import { priceList } from "@/lib/prices";
+import { crewSaid, type CrewReport } from "@/lib/crew";
+import { QUICK_MODEL, quickSystem } from "@/lib/quickupdate";
 import { answerQuestion, isQuestion, type Answer } from "@/lib/ask";
 import { pickCustomers } from "@/lib/pick";
 import { tellCrew } from "@/lib/crew-push";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
 import { getTodos } from "@/lib/todos";
 import { lineAmount, openQuote, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
-import { addDays, dayLabel, exact, owedOn, timeLabel, todayDallas, EXPENSE_CATEGORIES, type Customer, firstName, smsHref, type Job, type Labor } from "@/lib/tracker";
+import { addDays, dayLabel, exact, owedOn, timeLabel, todayDallas, EXPENSE_CATEGORIES, type Customer, firstName, nowDallas, smsHref, type Job, type Labor } from "@/lib/tracker";
 
 /** A quote he can open and text from Jarvis's answer. */
 export interface MadeQuote { id: string; customerId: string; path: string; sms: string | null; first: string }
@@ -56,12 +58,14 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   // What the model needs to know, with short references so it can't mistype an id.
   const today = todayDallas();
   const { data: cs } = await sb.from("crm_customers").select("id,name,phone,address").order("name");
-  const [{ data: ws }, { data: on }, { data: off }, todos, { data: due }] = await Promise.all([
+  const [{ data: ws }, { data: on }, { data: off }, todos, { data: due }, { data: sent }, prices] = await Promise.all([
     sb.from("crm_crew").select("id,name").eq("active", true).order("name"),
     sb.from("crm_job_crew").select("job_id,crew_id"),
     sb.from("crm_crew_busy").select("*"),
     getTodos(sb),
     sb.from("crm_labor").select("*").is("paid_at", null),
+    sb.from("crm_crew_reports").select("*").is("approved_at", null).order("sent_at"),
+    priceList(),
   ]);
   const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,qty,notes,quote_notes,price,paid,scheduled_at,appointment_type,created_at").neq("status", "Cancelled").order("created_at", { ascending: false });
   const customers = cs ?? [];
@@ -78,6 +82,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   const tRef = new Map(openTodos.map((t, i) => [`T${i + 1}`, t]));
   const crewOn = (job: string) => (on ?? []).filter((o) => o.job_id === job).map((o) => crew.find((w) => w.id === o.crew_id)?.name).filter(Boolean).join(", ");
 
+  const heard = (job: string) => crewSaid((sent ?? []) as CrewReport[], job, (id) => crew.find((w) => w.id === id)?.name ?? "A Mulchacho");
   // What was measured on a visit is often only in the notes, and a quote needs it.
   const jobNotes = (j: { qty: number | null; notes: string | null; quote_notes: string | null }) => {
     const n = [j.quote_notes, j.notes].filter(Boolean).join(" / ").replace(/\s+/g, " ").slice(0, 600);
@@ -97,7 +102,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     "Jobs (for likely matches, plus open and recent ones):",
     ...jobs.flatMap((j, i) =>
       about.has(j.customer_id) || j.status !== "Completed" || (j.job_date ?? "") >= since
-        ? [`J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, about.has(j.customer_id) ? 300 : 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? ` | ${j.appointment_type === "estimate" ? "estimate visit" : "job"} at ${j.scheduled_at}` : ""}${crewOn(j.id) ? ` | crew: ${crewOn(j.id)}` : ""}${about.has(j.customer_id) && (j.status === "Quoted" || j.status === "Scheduled") ? jobNotes(j) : ""}`]
+        ? [`J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, about.has(j.customer_id) ? 300 : 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? ` | ${j.appointment_type === "estimate" ? "estimate visit" : "job"} at ${j.scheduled_at}` : ""}${crewOn(j.id) ? ` | crew: ${crewOn(j.id)}` : ""}${about.has(j.customer_id) && (j.status === "Quoted" || j.status === "Scheduled") ? jobNotes(j) : ""}${heard(j.id) ? ` | crew sent (he hasn't checked it yet): ${heard(j.id)}` : ""}`]
         : []),
   ].join("\n");
 
@@ -105,7 +110,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   try {
     const { text } = await generateText({
       model: QUICK_MODEL,
-      system: QUICK_SYSTEM,
+      system: quickSystem(prices),
       messages: [{ role: "user", content: `${context}${earlier.length ? `\n\nEarlier:\n${earlier.map((t) => `Harrison: ${t.said}\nYou: ${t.replied}`).join("\n")}` : ""}\n\nNote from Harrison:\n${note}` }],
       maxOutputTokens: 3000,
     });
@@ -266,12 +271,17 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
         for (const k of ["material", "detail"]) if (str(a[k])) patch[k] = str(a[k]);
         if (str(a.notes_append)) patch.notes = append(cur?.notes ?? null, str(a.notes_append));
         const sched = when(a.scheduled_at);
-        if (sched) { patch.scheduled_at = sched; patch.appointment_type = a.appointment_type === "estimate" ? "estimate" : "job"; }
+        if (sched) {
+          patch.scheduled_at = sched;
+          patch.appointment_type = a.appointment_type === "estimate" ? "estimate" : "job";
+          // Booking the job after a visit used to erase the visit.
+          if (patch.appointment_type === "job" && j.appointment_type === "estimate" && j.scheduled_at && j.scheduled_at <= nowDallas()) patch.visited_on = j.scheduled_at.slice(0, 10);
+        }
         if (num(a.material_cost) != null) patch.material_cost = num(a.material_cost);
         if (num(a.other_cost) != null) patch.other_cost = num(a.other_cost);
         if (Object.keys(patch).length === 0) { say(false, "Nothing to change on that job."); continue; }
         await tellCrew(sb, j.id, () => sb.from("crm_jobs").update(patch).eq("id", j.id));
-        say(true, `${name(j.customer_id)}: ${Object.keys(patch).map((k) => k.replace("_", " ")).join(", ")} updated.`);
+        say(true, `${name(j.customer_id)}: ${Object.keys(patch).filter((k) => k !== "visited_on").map((k) => k.replace("_", " ")).join(", ")} updated.`);
       } else if (type === "set_crew") {
         const j = jobOf(a);
         const team = workers(a.crew);

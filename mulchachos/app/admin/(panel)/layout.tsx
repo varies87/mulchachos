@@ -6,6 +6,8 @@ import SectionTabs from "@/components/admin/SectionTabs";
 import AdminNav, { type NavCounts } from "@/components/admin/AdminNav";
 import PinnedLists from "@/components/admin/PinnedLists";
 import Todos from "@/components/admin/Todos";
+import NewVersion from "@/components/admin/NewVersion";
+import { isNewRequest } from "@/lib/request-stage";
 import { getTodos } from "@/lib/todos";
 import { buildFollowUps, todayDallas } from "@/lib/tracker";
 
@@ -28,9 +30,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // Signed in is not the same as allowed. The allowlist is the real gate,
   // and RLS enforces it again at the database.
   // The badge counts load alongside it; RLS returns nothing to anyone else.
-  const [{ data: admin }, { count: requests }, { count: messages }, customers, jobs, todos] = await Promise.all([
+  const [{ data: admin }, { data: fresh }, { count: messages }, customers, jobs, todos] = await Promise.all([
     sb.from("admins").select("email").eq("email", email).maybeSingle(),
-    sb.from("estimate_requests").select("id", { count: "exact", head: true }).eq("status", "new"),
+    sb.from("estimate_requests").select("id,status,phone,email,created_at").eq("status", "new"),
     sb.from("inquiries").select("id", { count: "exact", head: true }).eq("handled", false),
     getCustomers(),
     getJobs(),
@@ -58,13 +60,14 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   // Counts for the badges, so what needs you is visible from any page.
   const counts: NavCounts = {
-    requests: (requests ?? 0) + (messages ?? 0),
+    requests: (fresh ?? []).filter((r) => isNewRequest(r, customers, jobs)).length + (messages ?? 0),
     followups: buildFollowUps(customers, jobs).filter((f) => f.days <= 0).length,
     unpaid: jobs.filter((x) => x.status === "Completed" && !x.paid).length,
   };
 
   return (
     <div className="admin-shell min-h-screen">
+      <NewVersion />
       <AdminNav counts={counts} signOut={signOut} />
       <div className="pb-32 pt-[env(safe-area-inset-top)] md:pb-10 md:pl-60"><PinnedLists bar={<Todos list={todos} today={todayDallas()} />} /><SectionTabs />{children}</div>
     </div>

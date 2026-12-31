@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
-import { visitQuoted, type Job, LABOR_RATE, todayDallas } from "@/lib/tracker";
+import { visitQuoted, type Job, LABOR_RATE, nowDallas, todayDallas } from "@/lib/tracker";
 import { sendFromHarrison } from "@/lib/notify";
 import { openQuote, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
 import { findCustomer } from "@/lib/people";
@@ -144,6 +144,11 @@ export async function setAppointment(formData: FormData) {
   if (when && type === "job") {
     update.job_date = when.slice(0, 10);
     update.status = "Scheduled";
+  }
+  if (when && type === "job") {
+    // Booking the job after a visit used to erase the visit.
+    const { data: was } = await sb.from("crm_jobs").select("scheduled_at,appointment_type,visited_on").eq("id", id).maybeSingle();
+    if (was?.appointment_type === "estimate" && was.scheduled_at && was.scheduled_at <= nowDallas() && !was.visited_on) update.visited_on = was.scheduled_at.slice(0, 10);
   }
   await tellCrew(sb, id, () => sb.from("crm_jobs").update(update).eq("id", id));
   refresh(customerId);

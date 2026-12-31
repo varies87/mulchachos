@@ -123,8 +123,13 @@ export const isOlderQuote = (j: Job, today = todayDallas()) => isQuote(j) && !j.
 
 /** On the calendar and still ahead of us: a job, or an estimate visit, which stays a quote. */
 export const isBooked = (j: Job) => !!j.scheduled_at && (j.status === "Scheduled" || (j.status === "Quoted" && j.appointment_type === "estimate"));
-/** Someone went out to measure it and it still has no price. */
-export const needsPrice = (j: Job) => j.status === "Quoted" && !!j.visited_on && j.price == null && !j.scheduled_at;
+/** Waiting on a price: a visit is over, or they asked and nothing else would bring them back up. */
+export const needsPrice = (j: Job, now = nowDallas()) => {
+  if (j.price != null || (j.status !== "Quoted" && j.status !== "Scheduled")) return false;
+  if (j.scheduled_at) return j.appointment_type === "estimate" && j.scheduled_at <= now;
+  if (j.status !== "Quoted" || (j.remind_on && j.remind_on > now.slice(0, 10))) return false;
+  return !!j.visited_on || (!j.remind_on && !j.quote_anchor);
+};
 
 /** One thing on Harrison's checklist. */
 export interface Todo {

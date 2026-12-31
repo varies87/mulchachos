@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Lets an open app notice that a newer version is live.
+  env: { NEXT_PUBLIC_APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
   images: {
     // Serve AVIF/WebP at the size each spot actually needs, instead of
     // shipping full-resolution JPGs to phones.

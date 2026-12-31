@@ -5,6 +5,7 @@ import Link from "next/link";
 import AskClaude from "@/components/admin/AskClaude";
 import ReplyButtons from "@/components/admin/ReplyButtons";
 import { dallasTime, findCustomer, history } from "@/lib/people";
+import { requestStage } from "@/lib/request-stage";
 import { greeting, mapsHref, smsHref } from "@/lib/tracker";
 import { addRequestToTracker } from "@/app/admin/tracker-actions";
 
@@ -53,8 +54,10 @@ export default async function RequestsPage() {
 
   const all = (data ?? []) as EstimateRequest[];
   // Open ones first, newest at the top. Closed ones sit in a fold at the bottom.
-  const rows = all.filter((r) => r.status !== "closed").sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const closed = all.filter((r) => r.status === "closed");
+  const stage = new Map(all.map((r) => [r.id, requestStage(r, customers, jobs)]));
+  const over = (r: EstimateRequest) => r.status === "closed" || !!stage.get(r.id)?.done;
+  const rows = all.filter((r) => !over(r)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const closed = all.filter(over);
   const open = rows;
 
   const messages = (msgs ?? []) as { id: string; name: string; contact: string; message: string; quote_note: string | null; handled: boolean; created_at: string }[];
@@ -74,7 +77,7 @@ export default async function RequestsPage() {
   }
 
   const card = (r: EstimateRequest) => (
-          <article key={r.id} className={"rounded-xl border p-5 " + (r.status === "closed" ? "border-[var(--line)] opacity-60" : r.status === "new" ? "border-[var(--line)] border-l-4 border-l-[var(--amber)]" : "border-[var(--line)]")}>
+          <article key={r.id} className={"rounded-xl border p-5 " + (over(r) ? "border-[var(--line)] opacity-60" : r.status === "new" && !stage.get(r.id) ? "border-[var(--line)] border-l-4 border-l-[var(--amber)]" : "border-[var(--line)]")}>
             <div className="flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="text-lg font-semibold">
                 {r.name}
@@ -157,10 +160,10 @@ export default async function RequestsPage() {
               </div>
             )}
 
-            {r.status !== "closed" && r.phone && (
+            {!over(r) && r.phone && (
               <ReplyButtons id={r.id} status={r.status} phone={r.phone} sms={smsHref(r.phone, replyDraft(r)) ?? "#"} map={mapsHref(r.address)} />
             )}
-            {r.status !== "closed" && <AskClaude id={r.id} />}
+            {!over(r) && <AskClaude id={r.id} />}
 
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--line)] pt-4">
               {inTracker.get(r.id) ? (
@@ -170,7 +173,7 @@ export default async function RequestsPage() {
                   <button className="rounded-lg bg-[var(--clay)] px-4 py-2.5 text-sm font-medium text-white">Add to tracker and quote</button>
                 </form>
               )}
-              <RequestStatus id={r.id} status={r.status} />
+              {stage.get(r.id) ? <span className="text-sm text-[var(--muted)]">Status <span className="font-medium text-[var(--ink)]">{stage.get(r.id)!.label}</span></span> : <RequestStatus id={r.id} status={r.status} />}
             </div>
           </article>
   );
