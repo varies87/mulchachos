@@ -145,7 +145,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </div>
             )}
             <JobPhotoUploader jobId={x.id} customerId={cu.id} />
-            {x.status === "Quoted" && (
+            {(x.status === "Quoted" || x.status === "Scheduled") && (
               <EmailQuote
                 customerId={cu.id}
                 jobId={x.id}

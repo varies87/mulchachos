@@ -109,7 +109,9 @@ export const ASSUMED_MARGIN = 0.4;
 export const QUOTE_WINDOW_DAYS = 14;
 
 // No price yet still counts once he has chosen to follow up on it.
-const isQuote = (j: Job) => j.status === "Quoted" && ((j.price ?? 0) > 0 || !!j.remind_on || !!j.quote_anchor) && j.appointment_type !== "estimate";
+/** The visit is over and it has a price, though the crew may still be logging it. */
+export const visitQuoted = (j: Job) => j.status === "Quoted" && j.appointment_type === "estimate" && !!j.visited_on && (j.price ?? 0) > 0;
+const isQuote = (j: Job) => j.status === "Quoted" && ((j.price ?? 0) > 0 || !!j.remind_on || !!j.quote_anchor) && (j.appointment_type !== "estimate" || visitQuoted(j));
 export const quoteStart = (j: Job) => j.quote_anchor ?? j.created_at.slice(0, 10);
 export const quoteAge = (j: Job, today = todayDallas()) => daysBetween(quoteStart(j), today);
 /** Sent in the last two weeks and not snoozed. */
@@ -291,6 +293,9 @@ export function payText(name: string, j: Job, invoice?: string | null): string {
     : `${hello} Your ${whatFor(j)} is all finished. The total is ${total}, and you can Zelle it to ${ZELLE}. If you'd rather pay another way, just let me know. Thank you!${link}`;
 }
 const whatFor = (j: Job) => (/mulch/i.test(j.material ?? "") ? "mulch" : /rock|gravel|stone/i.test(j.material ?? "") ? "rock" : "project");
+
+/** Dallas wall-clock time, written the way scheduled_at is. */
+export const nowDallas = () => new Date().toLocaleString("sv-SE", { timeZone: "America/Chicago" }).replace(" ", "T");
 
 export function smsHref(phone: string | null, body: string) {
   if (!phone) return null;

@@ -4,7 +4,7 @@ import { generateText } from "ai";
 import { revalidatePath } from "next/cache";
 import { supabaseServer } from "@/lib/supabase-server";
 import { QUOTE_MODEL, QUOTE_SYSTEM } from "@/lib/quote";
-import { lineAmount, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
+import { lineAmount, openQuote, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
 
 export interface QuoteDraft {
   ok: boolean;
@@ -132,6 +132,7 @@ export async function saveQuote(input: {
   if (!auth.user) return { ok: false, error: "Sign in again." };
   const r = await storeQuote(sb, input);
   if ("error" in r) return { ok: false, error: r.error };
+  await openQuote(sb, input.jobId, r.total);
   revalidatePath(`/admin/clients/${input.customerId}`);
   revalidatePath("/admin/quotes");
   return { ok: true, url: quoteUrl(r.key), path: `/quote/${r.key}`, logId: r.id };

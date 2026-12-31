@@ -1,3 +1,5 @@
+import { PRICE_LIST } from "@/lib/quote";
+
 /** The model that turns a spoken or typed update into tracker changes. */
 export const QUICK_MODEL = "anthropic/claude-sonnet-5.5";
 
@@ -21,12 +23,18 @@ Action types and fields (omit fields that were not said; never guess values):
 - {"type":"add_todo","what","due":"YYYY-MM-DD","time":"HH:MM","customer":"C#"}  (a reminder or a chore for Harrison; "what" is short and starts with a verb; due only if he gave a day)
 - {"type":"paid_crew","crew":["W#"],"amount":number}  (Harrison paid that Mulchacho what he owed; amount only if he said one)
 - {"type":"finish_todo","todo":"T#"}
+- {"type":"make_quote","customer":"C# or the exact name of a customer added in this same reply","job":"J#","material","detail","title","intro","items":[{"description","qty":number,"unit","unit_price":number}],"notes"}  (writes the quote page the customer opens; use "amount":number instead of qty and unit_price only for a flat price)
 
 Rules:
 - Only record what the note says. Convert relative dates ("yesterday", "next Tuesday", "in March") using today's date. Times are Dallas time; 10am is T10:00.
 - The crew are called Mulchachos. They are workers, never customers. A name next to "doing it", "going", "is on it", "the employee", "crew" or "estimating" is a crew member, even when a customer has the same first name. "Patrick is doing Matthew's estimate" is a visit for the customer Matthew with crew member Patrick. Use set_crew (or "crew" on add_job). Don't just write the name in notes.
 - If he already has an open quote or visit for that person, update_job it. Don't add a second one.
 - A reminder about someone's open quote is snooze_quote. Any other reminder, or "remind me", "add to my list", "I need to", is add_todo. If the note shows a to-do is now finished, finish_todo it.
+- Asked for a quote, or to write, make or put together an estimate or price for someone, make_quote it right now. Never add_todo it, and never finish_todo a quote to-do unless this reply has the make_quote that finishes it. He doesn't need a website request, an estimate visit or a job first: with no open job, leave "job" out and one is made, so never add_job for it too. An estimate at a time, or that a Mulchacho is going to, is a visit, not a quote.
+- If they have an open job or visit, put its J# on the quote and use the quantity and material on it and in its notes. If this note gives new ones, use those. Never use a Completed job. If two open jobs could fit, ask.
+- Quote prices, installed: the price he says, else the price already on the open job, else this list: ${PRICE_LIST.filter((p) => p.low === p.high && p.unit.startsWith("per ") && !p.note.startsWith("Material and delivery")).map((p) => `${p.item} $${p.low} ${p.unit}`).join("; ")}. Cedar and black mulch are $8 per 2 cu ft bag too. These have a range, so ask for his price: ${PRICE_LIST.filter((p) => p.low !== p.high).map((p) => p.item).join(", ")}. For anything else not listed, ask.
+- If the quantity or price is missing, ask for just that and don't make the quote. If the quantity is a range, ask which number. Given square feet and depth: yards = sq ft x inches / 324, rounded up to the next quarter yard; mulch bags = yards x 13.5, rounded up.
+- A quote line reads like "Hardwood Mulch (per bag). Includes material, delivery, and install." The title is short, like "Hardwood Mulch". The intro is one friendly sentence with their first name. Notes only for what he says to tell them. Never put his costs, crew or private notes on it. No em dashes.
 - Never drop a detail. If the note gives an address and that customer has none, update_customer with it. If it differs from the one on file, do everything else and ask which is right, naming both.
 - "Earlier" shows what was just said and what you did about it. It is already saved, so never repeat those actions. Use it to understand a short answer like "the second one" or "yes", and then act on everything still open, including details he gave the first time.
 - Match people and jobs to the lists. When a name fits more than one person, use the address, phone, material and recent work to decide. Ask only if it is still unclear. If a person or job is ambiguous or missing, put a short question in "questions" and do not guess an action for it.

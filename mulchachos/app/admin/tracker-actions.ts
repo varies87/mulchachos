@@ -3,9 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
-import { LABOR_RATE, todayDallas } from "@/lib/tracker";
+import { visitQuoted, type Job, LABOR_RATE, todayDallas } from "@/lib/tracker";
 import { sendFromHarrison } from "@/lib/notify";
-import { quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
+import { openQuote, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
 import { findCustomer } from "@/lib/people";
 import { tellCrew } from "@/lib/crew-push";
 
@@ -363,6 +363,7 @@ export async function emailQuote(input: {
   });
   if (!r.ok) return r;
   await sb.from("crm_quotes").update({ via: "email", sent_to: to }).eq("id", q.id);
+  await openQuote(sb, input.jobId, q.total);
   await sb.from("crm_jobs").update({ quote_draft: null }).eq("id", input.jobId);
   // Save the address on the customer if they had none, and note the send on the job.
   const { data: cu } = await sb.from("crm_customers").select("email").eq("id", input.customerId).maybeSingle();
@@ -557,7 +558,12 @@ function refreshJob(customerId: string) {
 /** The customer accepted. The job moves to Schedule under "Needs a time". */
 export async function acceptQuote(formData: FormData) {
   const sb = await requireAdmin();
-  await sb.from("crm_jobs").update({ status: "Scheduled", remind_on: null }).eq("id", String(formData.get("job_id"))).eq("status", "Quoted");
+  const id = String(formData.get("job_id"));
+  const { data: job } = await sb.from("crm_jobs").select("status,price,appointment_type,visited_on").eq("id", id).maybeSingle();
+  // The visit is over, so its time and its crew don't carry over to the job.
+  const over = !!job && visitQuoted(job as Job);
+  if (over) await sb.from("crm_job_crew").delete().eq("job_id", id);
+  await sb.from("crm_jobs").update({ status: "Scheduled", remind_on: null, ...(over ? { scheduled_at: null, appointment_type: null } : {}) }).eq("id", id).eq("status", "Quoted");
   refreshJob(String(formData.get("customer_id")));
 }
 

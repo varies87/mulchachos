@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { Answer } from "@/lib/ask";
 import { pinAnswer } from "@/lib/pinned";
+import { markQuoteTexted } from "@/app/admin/quote-actions";
 import { applyUpdate, type QuickResult, type Turn } from "@/app/admin/quick-actions";
 
 export default function QuickUpdate({ open, initial, heard, onClose }: { open: boolean; initial: string; heard: boolean; onClose: () => void }) {
@@ -74,7 +75,16 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
                 {results.map((r, i) => (
                   <li key={i} className={"flex gap-2 text-sm " + (r.ok ? "text-[var(--ink)]" : "text-[var(--amber)]")}>
                     <span aria-hidden="true">{r.ok ? "✓" : "?"}</span>
-                    <span>{r.text}</span>
+                    <div className="min-w-0 flex-1">
+                      <p>{r.text}</p>
+                      {r.quote && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <a href={r.quote.path} target="_blank" rel="noopener" className="rounded-lg border border-[var(--line-strong)] px-4 py-3 font-medium">See the quote</a>
+                          {r.quote.sms && <a href={r.quote.sms} onClick={() => { void markQuoteTexted(r.quote!.id, r.quote!.customerId); }} className="rounded-lg bg-[var(--clay)] px-4 py-3 font-medium text-[var(--on-clay)]">Text it to {r.quote.first}</a>}
+                          <Link href={`/admin/clients/${r.quote.customerId}`} onClick={onClose} className="px-2 py-3 underline underline-offset-4">Change or email it</Link>
+                        </div>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -104,7 +114,7 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
         ) : (
           <>
             <p className="mt-1 text-xs text-[var(--muted)]">
-              {heard ? "Here's what I heard. Fix anything, then tap Go." : "Ask a question, tell me what happened, or give me something to remember."}
+              {heard ? "Here's what I heard. Fix anything, then tap Go." : "Ask a question, tell me what happened, or have me make a quote."}
             </p>
             <textarea
               ref={box}
@@ -112,7 +122,7 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
               onChange={(e) => setText(e.target.value)}
               rows={5}
               onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); apply(); } }}
-              placeholder={"Ask: who should I text today?\nTell me: Brady is doing Arleen's estimate.\nOr: remind me Friday to order rock."}
+              placeholder={"Ask: who should I text today?\nTell me: Brady is doing Arleen's estimate.\nQuote: make Arleen a quote for 55 bags of hardwood.\nOr: remind me Friday to order rock."}
               className="mt-3 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-3 text-base focus:border-[var(--clay)] focus:outline-none"
             />
             {error && <p className="mt-2 text-sm text-[var(--danger)]">{error}</p>}

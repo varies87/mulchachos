@@ -1,4 +1,5 @@
 import type { supabaseServer } from "@/lib/supabase-server";
+import { nowDallas, todayDallas } from "@/lib/tracker";
 
 type Sb = Awaited<ReturnType<typeof supabaseServer>>;
 
@@ -40,4 +41,26 @@ export async function storeQuote(
     : await sb.from("crm_quotes").insert(row).select("id,key").single();
   if (error || !data) return { error: "Couldn't save the quote: " + (error?.message ?? "unknown error") };
   return { id: data.id as string, key: data.key as string, total };
+}
+
+/**
+ * Keep the job in step with its quote. An estimate visit that has already
+ * happened becomes an open quote. It stays on the crew's page if someone was sent,
+ * so they can still log their hours. Booked work and visits still ahead stay put.
+ * A price already on the job is only replaced when `price` says to.
+ */
+export async function openQuote(sb: Sb, jobId: string, total: number, price: "fill" | "replace" = "fill"): Promise<boolean> {
+  const { data: job } = await sb.from("crm_jobs").select("status,price,scheduled_at,appointment_type,visited_on").eq("id", jobId).maybeSingle();
+  if (!job) return false;
+  const patch: Record<string, unknown> = {};
+  if (price === "replace" || job.price == null) patch.price = total;
+  const visit = job.appointment_type === "estimate" && (job.status === "Scheduled" || job.status === "Quoted");
+  if (visit && job.scheduled_at && job.scheduled_at <= nowDallas()) {
+    const { data: sent } = await sb.from("crm_job_crew").select("crew_id").eq("job_id", jobId).limit(1);
+    Object.assign(patch, { status: "Quoted", visited_on: job.visited_on ?? job.scheduled_at.slice(0, 10), quote_anchor: todayDallas() });
+    if (!sent?.length) Object.assign(patch, { scheduled_at: null, appointment_type: null });
+  }
+  if (Object.keys(patch).length === 0) return true;
+  const { error } = await sb.from("crm_jobs").update(patch).eq("id", jobId);
+  return !error;
 }

@@ -9,9 +9,12 @@ import { pickCustomers } from "@/lib/pick";
 import { tellCrew } from "@/lib/crew-push";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
 import { getTodos } from "@/lib/todos";
-import { addDays, dayLabel, exact, owedOn, timeLabel, todayDallas, EXPENSE_CATEGORIES, type Customer, type Job, type Labor } from "@/lib/tracker";
+import { lineAmount, openQuote, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
+import { addDays, dayLabel, exact, owedOn, timeLabel, todayDallas, EXPENSE_CATEGORIES, type Customer, firstName, smsHref, type Job, type Labor } from "@/lib/tracker";
 
-export interface QuickResult { ok: boolean; text: string }
+/** A quote he can open and text from Jarvis's answer. */
+export interface MadeQuote { id: string; customerId: string; path: string; sms: string | null; first: string }
+export interface QuickResult { ok: boolean; text: string; quote?: MadeQuote }
 /** What was just said in the same sitting, so a short reply makes sense. */
 export interface Turn { said: string; replied: string }
 export interface QuickResponse { results: QuickResult[]; error?: string; reply?: Answer }
@@ -60,7 +63,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     getTodos(sb),
     sb.from("crm_labor").select("*").is("paid_at", null),
   ]);
-  const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,price,paid,scheduled_at,appointment_type,created_at").neq("status", "Cancelled").order("created_at", { ascending: false });
+  const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,qty,notes,quote_notes,price,paid,scheduled_at,appointment_type,created_at").neq("status", "Cancelled").order("created_at", { ascending: false });
   const customers = cs ?? [];
   const jobs = js ?? [];
   const cRef = new Map(customers.map((c, i) => [`C${i + 1}`, c]));
@@ -75,6 +78,12 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   const tRef = new Map(openTodos.map((t, i) => [`T${i + 1}`, t]));
   const crewOn = (job: string) => (on ?? []).filter((o) => o.job_id === job).map((o) => crew.find((w) => w.id === o.crew_id)?.name).filter(Boolean).join(", ");
 
+  // What was measured on a visit is often only in the notes, and a quote needs it.
+  const jobNotes = (j: { qty: number | null; notes: string | null; quote_notes: string | null }) => {
+    const n = [j.quote_notes, j.notes].filter(Boolean).join(" / ").replace(/\s+/g, " ").slice(0, 600);
+    return `${j.qty != null ? ` | qty ${j.qty}` : ""}${n ? ` | notes: ${n}` : ""}`;
+  };
+
   // Every name goes in, so nobody is added twice. Details only for the people in
   // the note, and for jobs that are open or recent.
   const about = new Set(pickCustomers([note, ...earlier.map((t) => t.said)].join(" "), customers as Customer[], jobs as unknown as Job[]).slice(0, 15).map((c) => c.id));
@@ -88,7 +97,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     "Jobs (for likely matches, plus open and recent ones):",
     ...jobs.flatMap((j, i) =>
       about.has(j.customer_id) || j.status !== "Completed" || (j.job_date ?? "") >= since
-        ? [`J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? ` | ${j.appointment_type === "estimate" ? "estimate visit" : "job"} at ${j.scheduled_at}` : ""}${crewOn(j.id) ? ` | crew: ${crewOn(j.id)}` : ""}`]
+        ? [`J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, about.has(j.customer_id) ? 300 : 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? ` | ${j.appointment_type === "estimate" ? "estimate visit" : "job"} at ${j.scheduled_at}` : ""}${crewOn(j.id) ? ` | crew: ${crewOn(j.id)}` : ""}${about.has(j.customer_id) && (j.status === "Quoted" || j.status === "Scheduled") ? jobNotes(j) : ""}`]
         : []),
   ].join("\n");
 
@@ -135,7 +144,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     .replace(/\bJ\d+\b/g, (r) => (jRef.has(r) ? `${name(jRef.get(r)!.customer_id)}'s job` : "that job"))
     .replace(/\bW\d+\b/g, (r) => wRef.get(r)?.name ?? "that Mulchacho")
     .replace(/\bT\d+\b/g, (r) => tRef.get(r)?.what ?? "that to-do");
-  const say = (ok: boolean, text: string) => results.push({ ok, text: plain(text) });
+  const say = (ok: boolean, text: string, quote?: MadeQuote) => results.push({ ok, text: plain(text), ...(quote ? { quote } : {}) });
   const workers = (v: unknown) => (Array.isArray(v) ? v : [v]).map((r) => wRef.get(String(r ?? "").toUpperCase())).filter((w): w is { id: string; name: string } => !!w);
   const first = (n: string) => n.split(/\s+/)[0];
 
@@ -163,7 +172,49 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     }
   };
 
-  for (const a of (parsed.actions ?? []).slice(0, 12)) {
+  /** Write the quote page. Nothing is sent: he looks it over and texts it himself. */
+  const makeQuote = async (a: Json): Promise<boolean> => {
+    const ref = jobOf(a);
+    const c = customerOf(a.customer) ?? (ref ? { id: ref.customer_id, name: name(ref.customer_id) } : null);
+    if (!c) { say(false, "Who is the quote for?"); return false; }
+    if (ref && ref.customer_id !== c.id) { say(false, `That job isn't ${c.name}'s. Which job is the quote for?`); return false; }
+    const items: QuoteItem[] = (Array.isArray(a.items) ? (a.items as Json[]) : []).flatMap((i) => {
+      const description = str(i?.description);
+      const it = { description: description ?? "", qty: num(i?.qty), unit: str(i?.unit), unitPrice: num(i?.unit_price), amount: num(i?.amount) ?? NaN };
+      const amount = lineAmount(it);
+      return description && amount > 0 ? [{ ...it, amount }] : [];
+    });
+    // One bad line would make the total wrong, so it is all or nothing.
+    if (!items.length || items.length !== (a.items as Json[]).length) { say(false, `I need an amount and a price for ${c.name}'s quote. Say it like "55 bags at $8".`); return false; }
+    // A finished job keeps its own price. New work gets a new job.
+    const open = ref && (ref.status === "Quoted" || ref.status === "Scheduled") ? ref : null;
+    let jobId = open?.id;
+    const only = items.length === 1 ? items[0] : null;
+    const facts = { material: str(a.material), detail: str(a.detail) ?? only?.description ?? null, qty: only?.qty ?? null };
+    if (!jobId) {
+      const { data: row } = await sb.from("crm_jobs").insert({ customer_id: c.id, status: "Quoted", ...facts }).select("id").single();
+      if (!row) { say(false, `${c.name}'s quote didn't save.`); return false; }
+      jobId = row.id as string;
+    }
+    const q = await storeQuote(sb, { customerId: c.id, jobId, title: str(a.title) ?? "", intro: str(a.intro) ?? "", notes: str(a.notes) ?? "", items });
+    if ("error" in q) { say(false, q.error); return false; }
+    // A booked job keeps its agreed price unless it had none.
+    const booked = open?.status === "Scheduled" && open.appointment_type !== "estimate";
+    const kept = await openQuote(sb, jobId, q.total, booked ? "fill" : "replace");
+    if (open && facts.qty != null && !booked) await sb.from("crm_jobs").update({ qty: facts.qty }).eq("id", jobId);
+    const { data: cu } = await sb.from("crm_customers").select("name,phone,no_texts").eq("id", c.id).maybeSingle();
+    const hi = firstName(cu?.name ?? c.name);
+    const sms = cu?.phone && !cu.no_texts ? smsHref(cu.phone, `Hi ${hi}, this is Harrison with the Mulchachos. Here is your quote: ${quoteUrl(q.key)}`) : null;
+    const math = items.map((i) => (i.qty != null && i.unitPrice != null ? `${i.qty} ${i.unit ?? ""} at ${exact(i.unitPrice)}`.replace(/\s+/g, " ") : exact(i.amount))).join(" + ");
+    say(true, `${c.name}'s quote is ready: ${math}, ${exact(q.total)} total. Look it over, then send it.`, { id: q.id, customerId: c.id, path: `/quote/${q.key}`, sms, first: hi });
+    if (!kept) say(false, "The quote saved, but the job's price didn't update.");
+    return true;
+  };
+  let quoteFailed = false;
+
+  // Customers and job details first, so a quote in the same note can use them. To-dos last.
+  const order = (a: Json) => (a.type === "finish_todo" ? 2 : a.type === "make_quote" ? 1 : 0);
+  for (const a of (parsed.actions ?? []).slice(0, 12).sort((x, y) => order(x) - order(y))) {
     try {
       const type = str(a.type);
       if (type === "add_customer") {
@@ -228,6 +279,8 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
         // The time may have been set a moment ago, in this same note.
         const { data: cur } = await sb.from("crm_jobs").select("scheduled_at,appointment_type").eq("id", j.id).maybeSingle();
         await putCrew(j.id, `${name(j.customer_id)}'s ${cur?.appointment_type === "estimate" ? "estimate" : "job"}`, team, String(a.mode ?? "add"), str(a.crew_note), cur?.scheduled_at ?? null);
+      } else if (type === "make_quote") {
+        if (!(await makeQuote(a))) quoteFailed = true;
       } else if (type === "texted") {
         const j = jobOf(a);
         if (!j || j.status !== "Quoted") { say(false, "Couldn't tell which quote that text was about."); continue; }
@@ -255,6 +308,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
       } else if (type === "finish_todo") {
         const t = tRef.get(String(a.todo ?? "").toUpperCase());
         if (!t) { say(false, "Couldn't find that on your list."); continue; }
+        if (quoteFailed && /quote|estimate/i.test(t.what)) continue; // it isn't done yet
         await sb.from("crm_todos").update({ done_at: new Date().toISOString() }).eq("id", t.id);
         say(true, `Crossed off: ${t.what}.`);
       } else if (type === "add_labor") {
