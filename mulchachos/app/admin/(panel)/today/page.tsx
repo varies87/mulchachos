@@ -81,7 +81,7 @@ export default async function TodayPage() {
   const due = buildFollowUps(customers, jobs, today).filter((f) => f.days <= 0).sort((a, b) => a.days - b.days);
   const unpaid = jobs.filter((x) => x.status === "Completed" && !x.paid).sort((a, b) => Number(payLate(b, today)) - Number(payLate(a, today)) || Number(!!lastAsked(a)) - Number(!!lastAsked(b)));
   const unpaidTotal = unpaid.reduce((s, x) => s + (x.price ?? 0), 0);
-  const quotes = jobs.filter((x) => isActiveQuote(x, today)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const quotes = jobs.filter((x) => isActiveQuote(x, today) && (x.price ?? 0) > 0).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const parked = jobs.filter(isLaterQuote).length + jobs.filter((x) => isOlderQuote(x, today)).length;
   const quoteValue = quotes.reduce((s, x) => s + (x.price ?? 0), 0);
   const crewOwed = owedOn(labor);
@@ -172,6 +172,7 @@ export default async function TodayPage() {
       {/* Lights: red is late or unanswered, amber is waiting, green is clear. */}
       <div className="mt-3 divide-y divide-[var(--line)] overflow-hidden rounded-xl border border-[var(--line)]">
         <Need label="Requests to answer" value={String(requests.length + (msgCount ?? 0))} href="/admin/requests" on={requests.length + (msgCount ?? 0) > 0} light="var(--danger)" />
+        {needsTime.length > 0 && <Need label="Said yes, needs a time" value={String(needsTime.length)} href="/admin/schedule#needs" on light="var(--danger)" />}
         {toPrice.length > 0 && <Need label="Needs your price" value={String(toPrice.length)} href="#price" on light="var(--danger)" />}
         <Need label="Check-ins due" value={String(due.length)} href="/admin/clients?view=due" on={due.length > 0} light="var(--amber)" />
         <Need label={unpaid.length ? `Unpaid (${unpaid.length})` : "Unpaid"} value={money(unpaidTotal)} href="#unpaid" on={unpaid.length > 0} light="var(--amber)" />
@@ -315,7 +316,7 @@ export default async function TodayPage() {
               <li key={x.id} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] px-4 py-3">
                 <div className="min-w-0">
                   <Link href={`/admin/clients/${x.customer_id}`} className="font-medium hover:text-[var(--clay)]">{byId.get(x.customer_id)?.name}</Link>
-                  <p className="truncate text-sm text-[var(--muted)]">{x.material ?? "Quote"} · sent {quoteAge(x, today)}d ago</p>
+                  <p className="truncate text-sm text-[var(--muted)]">{x.material ?? "Quote"} · quoted {quoteAge(x, today)}d ago</p>
                 </div>
                 <span className={MONO + " tnum shrink-0 text-sm"}>{money(x.price)}</span>
               </li>

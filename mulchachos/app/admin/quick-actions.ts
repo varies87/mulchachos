@@ -12,7 +12,7 @@ import { tellCrew } from "@/lib/crew-push";
 import { busyTime, clashes, type Busy } from "@/lib/busy";
 import { getTodos } from "@/lib/todos";
 import { lineAmount, openQuote, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
-import { addDays, dayLabel, exact, owedOn, timeLabel, todayDallas, EXPENSE_CATEGORIES, type Customer, firstName, nowDallas, smsHref, type Job, type Labor } from "@/lib/tracker";
+import { addDays, dayLabel, exact, owedOn, timeLabel, todayDallas, EXPENSE_CATEGORIES, type Customer, firstName, smsHref, type Job, type Labor } from "@/lib/tracker";
 
 /** A quote he can open and text from Jarvis's answer. */
 export interface MadeQuote { id: string; customerId: string; path: string; sms: string | null; first: string }
@@ -67,7 +67,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     sb.from("crm_crew_reports").select("*").is("approved_at", null).order("sent_at"),
     priceList(),
   ]);
-  const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,qty,notes,quote_notes,price,paid,scheduled_at,appointment_type,created_at").neq("status", "Cancelled").order("created_at", { ascending: false });
+  const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,qty,notes,quote_notes,price,paid,scheduled_at,appointment_type,visit_for,created_at").neq("status", "Cancelled").order("created_at", { ascending: false });
   const customers = cs ?? [];
   const jobs = js ?? [];
   const cRef = new Map(customers.map((c, i) => [`C${i + 1}`, c]));
@@ -102,7 +102,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     "Jobs (for likely matches, plus open and recent ones):",
     ...jobs.flatMap((j, i) =>
       about.has(j.customer_id) || j.status !== "Completed" || (j.job_date ?? "") >= since
-        ? [`J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, about.has(j.customer_id) ? 300 : 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? ` | ${j.appointment_type === "estimate" ? "estimate visit" : "job"} at ${j.scheduled_at}` : ""}${crewOn(j.id) ? ` | crew: ${crewOn(j.id)}` : ""}${about.has(j.customer_id) && (j.status === "Quoted" || j.status === "Scheduled") ? jobNotes(j) : ""}${heard(j.id) ? ` | crew sent (he hasn't checked it yet): ${heard(j.id)}` : ""}`]
+        ? [`J${i + 1} | ${cRefOf.get(j.customer_id) ?? "?"} | ${j.status}${j.paid ? " paid" : ""} | ${j.job_date ?? "no date"} | ${[j.material, j.detail].filter(Boolean).join(": ").slice(0, about.has(j.customer_id) ? 300 : 60)} | ${j.price != null ? "$" + j.price : "no price"}${j.scheduled_at ? ` | ${j.appointment_type === "estimate" ? "estimate visit" : "job"} at ${j.scheduled_at}${j.visit_for ? `, the visit for J${jobs.findIndex((k) => k.id === j.visit_for) + 1}` : ""}` : ""}${crewOn(j.id) ? ` | crew: ${crewOn(j.id)}` : ""}${about.has(j.customer_id) && (j.status === "Quoted" || j.status === "Scheduled") ? jobNotes(j) : ""}${heard(j.id) ? ` | crew sent (he hasn't checked it yet): ${heard(j.id)}` : ""}`]
         : []),
   ].join("\n");
 
@@ -179,7 +179,8 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
 
   /** Write the quote page. Nothing is sent: he looks it over and texts it himself. */
   const makeQuote = async (a: Json): Promise<boolean> => {
-    const ref = jobOf(a);
+    const hit = jobOf(a);
+    const ref = hit?.visit_for ? jobs.find((k) => k.id === hit.visit_for) ?? null : hit; // the quote belongs to the job, not its visit
     const c = customerOf(a.customer) ?? (ref ? { id: ref.customer_id, name: name(ref.customer_id) } : null);
     if (!c) { say(false, "Who is the quote for?"); return false; }
     if (ref && ref.customer_id !== c.id) { say(false, `That job isn't ${c.name}'s. Which job is the quote for?`); return false; }
@@ -273,15 +274,13 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
         const sched = when(a.scheduled_at);
         if (sched) {
           patch.scheduled_at = sched;
-          patch.appointment_type = a.appointment_type === "estimate" ? "estimate" : "job";
-          // Booking the job after a visit used to erase the visit.
-          if (patch.appointment_type === "job" && j.appointment_type === "estimate" && j.scheduled_at && j.scheduled_at <= nowDallas()) patch.visited_on = j.scheduled_at.slice(0, 10);
+          patch.appointment_type = a.appointment_type === "estimate" || j.visit_for ? "estimate" : "job";
         }
         if (num(a.material_cost) != null) patch.material_cost = num(a.material_cost);
         if (num(a.other_cost) != null) patch.other_cost = num(a.other_cost);
         if (Object.keys(patch).length === 0) { say(false, "Nothing to change on that job."); continue; }
         await tellCrew(sb, j.id, () => sb.from("crm_jobs").update(patch).eq("id", j.id));
-        say(true, `${name(j.customer_id)}: ${Object.keys(patch).filter((k) => k !== "visited_on").map((k) => k.replace("_", " ")).join(", ")} updated.`);
+        say(true, `${name(j.customer_id)}: ${Object.keys(patch).map((k) => k.replace("_", " ")).join(", ")} updated.`);
       } else if (type === "set_crew") {
         const j = jobOf(a);
         const team = workers(a.crew);

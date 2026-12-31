@@ -9,7 +9,7 @@ import { requestStage } from "@/lib/request-stage";
 import { pickCustomers } from "@/lib/pick";
 import { QUICK_MODEL } from "@/lib/quickupdate";
 import { isWinterBuyer, springList } from "@/lib/spring";
-import { buildFollowUps, draftMessage, greeting, KIND_LABEL, nowDallas, reorderText, smsHref, todayDallas, owedOn, type Customer, type Job, type Labor } from "@/lib/tracker";
+import { buildFollowUps, draftMessage, greeting, jobLabel, KIND_LABEL, nowDallas, reorderText, smsHref, todayDallas, owedOn, type Customer, type Job, type Labor } from "@/lib/tracker";
 
 export interface AskPerson { id: string; name: string; phone: string | null; sms: string | null }
 export interface Answer { answer: string; people: AskPerson[] }
@@ -54,7 +54,7 @@ export function askContext(customers: Customer[], jobs: Job[], requests: Request
     return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k} ${v.n} jobs ${usd(v.t)}`).join("; ");
   };
   const line = (j: Job) => [
-    j.job_date ?? "no date", j.status + (j.status === "Completed" && !j.paid ? " UNPAID" : ""), j.material, j.detail?.slice(0, 90), j.price != null ? usd(j.price) : "no price",
+    j.visit_for ? "estimate visit for their job" : j.job_date ?? "no date", (j.status === "Quoted" || j.status === "Scheduled" ? jobLabel(j) : j.status) + (j.status === "Completed" && !j.paid ? " UNPAID" : ""), j.material, j.detail?.slice(0, 90), j.price != null ? usd(j.price) : "no price",
     j.scheduled_at && `at ${j.scheduled_at.slice(0, 16)}`, j.material_cost != null && `material cost ${usd(j.material_cost)}`,
   ].filter(Boolean).join(" | ");
   const row = (c: Customer) => {

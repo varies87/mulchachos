@@ -12,6 +12,7 @@ export interface QuoteLogRow {
   sentTo: string | null;
   createdAt: string; // ISO
   url: string;
+  acceptedAt?: string | null;
 }
 
 const VIA = { email: "Emailed", text: "Texted", saved: "Saved" } as const;
@@ -34,7 +35,7 @@ export default function QuoteLog({ rows, showName }: { rows: QuoteLogRow[]; show
                 {showName && <span className="ml-2 font-normal text-[var(--ink-soft)]">{money(r.total)}</span>}
               </p>
               <p className="text-xs text-[var(--muted)]">
-                {VIA[r.via]}{r.sentTo ? ` to ${r.sentTo}` : ""} · {when(r.createdAt)}
+                {r.acceptedAt && <span className="font-medium text-[var(--success)]">Accepted {when(r.acceptedAt)} · </span>}{VIA[r.via]}{r.sentTo ? ` to ${r.sentTo}` : ""} · {when(r.createdAt)}
               </p>
             </div>
               <a href={r.url} target="_blank" rel="noopener" className="shrink-0 rounded-lg border border-[var(--line-strong)] px-3 py-2 text-sm text-[var(--clay)]">

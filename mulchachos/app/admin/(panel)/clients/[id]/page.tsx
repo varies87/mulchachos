@@ -12,7 +12,7 @@ import JobActions from "@/components/admin/JobActions";
 import { tidyNotes } from "@/lib/people";
 import QuoteLog, { type QuoteLogRow } from "@/components/admin/QuoteLog";
 import { deleteJob, deleteClient, saveCustomer, saveJob, addLabor, saveLabor, deleteLabor, deleteJobPhoto } from "../../../tracker-actions";
-import { firstName, greeting, money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
+import { firstName, greeting, jobLabel, money, profit, type Customer, type Expense, type Job, type Labor } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +66,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     sentTo: (r.sent_to as string | null) ?? null,
     createdAt: r.created_at as string,
     url: `/quote/${r.key}`,
+    acceptedAt: (r.accepted_at as string | null) ?? null,
   }));
 
   return (
@@ -102,7 +103,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             </div>
             <p className="mt-1 text-sm text-[var(--ink-soft)]">{x.detail}</p>
             <p className="mt-2 text-xs">
-              <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[var(--clay-deep)]">{x.status}</span>
+              <span className="rounded-full bg-[var(--paper-deep)] px-2.5 py-1 text-[var(--clay-deep)]">{jobLabel(x, (ql ?? []).find((r) => r.job_id === x.id) as { via: string } | undefined)}</span>
               {x.status === "Completed" && (
                 <span className={"ml-2 " + (x.paid ? "text-[var(--success)]" : "text-[var(--danger)]")}>
                   {x.paid ? "Paid" : "Not paid yet"}
@@ -121,7 +122,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
             {x.visited_on && x.quote_notes && <p className="mt-3 whitespace-pre-line rounded-lg bg-[var(--paper-deep)] p-3 text-sm">{x.quote_notes}</p>}
             {crewDone.some((d) => d.job.id === x.id)
               ? <ul className="mt-3 space-y-3">{crewDone.filter((d) => d.job.id === x.id).map((d) => <CrewDone key={d.job.id + d.visit} d={d} />)}</ul>
-              : <JobActions job={x} />}
+              : !x.visit_for && <JobActions job={x} />}
             {x.status === "Completed" && x.paid && (x.price ?? 0) > 0 && x.invoice_key && <a href={`/invoice/${x.invoice_key}`} target="_blank" className="mt-2 inline-block py-1 text-sm underline underline-offset-4">Invoice</a>}
             {x.status === "Completed" && !x.paid && <div className="mt-3"><PayText job={x} customer={{ id: cu.id, name: cu.name, phone: cu.phone, no_texts: cu.no_texts }} /></div>}
             <Crew job={x} customerId={cu.id} lines={labor.filter((q) => q.job_id === x.id)} workers={workerNames} />
@@ -145,7 +146,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               </div>
             )}
             <JobPhotoUploader jobId={x.id} customerId={cu.id} />
-            {(x.status === "Quoted" || x.status === "Scheduled") && (
+            {!x.visit_for && (x.status === "Quoted" || x.status === "Scheduled") && (
               <EmailQuote
                 customerId={cu.id}
                 jobId={x.id}

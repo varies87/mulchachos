@@ -8,6 +8,7 @@ export default function Timeline({ customer, jobs, rel }: { customer: Customer; 
   const stage = STAGES.find((s) => s.id === rel.stage)!;
   const events: { d: string; text: string; tone?: "good" | "bad" }[] = [];
   for (const j of jobs) {
+    if (j.visit_for) { if (j.scheduled_at) events.push({ d: j.scheduled_at.slice(0, 10), text: "Estimate visit" }); continue; }
     if (j.visited_on) events.push({ d: j.visited_on, text: "Estimate visit" });
     const what = [j.material, j.price != null ? money(j.price) : null].filter(Boolean).join(", ");
     if (j.status === "Completed" && j.job_date) {

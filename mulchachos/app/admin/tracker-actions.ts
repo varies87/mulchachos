@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase-server";
-import { visitQuoted, type Job, LABOR_RATE, nowDallas, todayDallas } from "@/lib/tracker";
+import { LABOR_RATE, todayDallas } from "@/lib/tracker";
 import { sendFromHarrison } from "@/lib/notify";
 import { openQuote, quoteUrl, storeQuote, type QuoteItem } from "@/lib/quote-store";
 import { findCustomer } from "@/lib/people";
@@ -134,8 +134,10 @@ export async function setAppointment(formData: FormData) {
   const id = String(formData.get("job_id"));
   const customerId = String(formData.get("customer_id"));
   const when = normalizeWhen(formData.get("scheduled_at"));
-  const type = String(formData.get("appointment_type")) === "job" ? "job" : "estimate";
-  const price = numOrNull(formData.get("price"));
+  const { data: was } = await sb.from("crm_jobs").select("*").eq("id", id).maybeSingle();
+  // A visit's own row is never the job. The job has a row of its own.
+  const type = String(formData.get("appointment_type")) === "job" && !was?.visit_for ? "job" : "estimate";
+  const price = was?.visit_for ? null : numOrNull(formData.get("price"));
 
   const update: Record<string, unknown> = when
     ? { scheduled_at: when, appointment_type: type }
@@ -144,11 +146,6 @@ export async function setAppointment(formData: FormData) {
   if (when && type === "job") {
     update.job_date = when.slice(0, 10);
     update.status = "Scheduled";
-  }
-  if (when && type === "job") {
-    // Booking the job after a visit used to erase the visit.
-    const { data: was } = await sb.from("crm_jobs").select("scheduled_at,appointment_type,visited_on").eq("id", id).maybeSingle();
-    if (was?.appointment_type === "estimate" && was.scheduled_at && was.scheduled_at <= nowDallas() && !was.visited_on) update.visited_on = was.scheduled_at.slice(0, 10);
   }
   await tellCrew(sb, id, () => sb.from("crm_jobs").update(update).eq("id", id));
   refresh(customerId);
@@ -564,11 +561,10 @@ function refreshJob(customerId: string) {
 export async function acceptQuote(formData: FormData) {
   const sb = await requireAdmin();
   const id = String(formData.get("job_id"));
-  const { data: job } = await sb.from("crm_jobs").select("status,price,appointment_type,visited_on").eq("id", id).maybeSingle();
-  // The visit is over, so its time and its crew don't carry over to the job.
-  const over = !!job && visitQuoted(job as Job);
-  if (over) await sb.from("crm_job_crew").delete().eq("job_id", id);
-  await sb.from("crm_jobs").update({ status: "Scheduled", remind_on: null, ...(over ? { scheduled_at: null, appointment_type: null } : {}) }).eq("id", id).eq("status", "Quoted");
+  const { data: job } = await sb.from("crm_jobs").select("appointment_type").eq("id", id).maybeSingle();
+  // A visit's time isn't the job's time. The database keeps the visit, and its crew, on a row of its own.
+  const visit = job?.appointment_type === "estimate" ? { scheduled_at: null, appointment_type: null } : {};
+  await sb.from("crm_jobs").update({ status: "Scheduled", remind_on: null, ...visit }).eq("id", id).eq("status", "Quoted");
   refreshJob(String(formData.get("customer_id")));
 }
 

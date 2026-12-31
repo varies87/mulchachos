@@ -35,8 +35,8 @@ export async function storeQuote(
     customer_id: q.customerId, job_id: q.jobId, total, items, via: "saved",
     title: q.title?.trim() || null, intro: q.intro?.trim() || null, notes: q.notes?.trim() || null,
   };
-  const { data: last } = await sb.from("crm_quotes").select("id,via").eq("job_id", q.jobId).order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const { data, error } = last?.via === "saved"
+  const { data: last } = await sb.from("crm_quotes").select("*").eq("job_id", q.jobId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = last?.via === "saved" && !last.accepted_at
     ? await sb.from("crm_quotes").update({ ...row, created_at: new Date().toISOString() }).eq("id", last.id).select("id,key").single()
     : await sb.from("crm_quotes").insert(row).select("id,key").single();
   if (error || !data) return { error: "Couldn't save the quote: " + (error?.message ?? "unknown error") };

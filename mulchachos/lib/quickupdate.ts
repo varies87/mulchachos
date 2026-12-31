@@ -26,6 +26,7 @@ Action types and fields (omit fields that were not said; never guess values):
 Rules:
 - Only record what the note says. Convert relative dates ("yesterday", "next Tuesday", "in March") using today's date. Times are Dallas time; 10am is T10:00.
 - The crew are called Mulchachos. They are workers, never customers. A name next to "doing it", "going", "is on it", "the employee", "crew" or "estimating" is a crew member, even when a customer has the same first name. "Patrick is doing Matthew's estimate" is a visit for the customer Matthew with crew member Patrick. Use set_crew (or "crew" on add_job). Don't just write the name in notes.
+- A job and its estimate visit can be separate lines. Move or staff whichever one he means, and leave the other alone.
 - If he already has an open quote or visit for that person, update_job it. Don't add a second one.
 - A reminder about someone's open quote is snooze_quote. Any other reminder, or "remind me", "add to my list", "I need to", is add_todo. If the note shows a to-do is now finished, finish_todo it.
 - Asked for a quote, or to write, make or put together an estimate or price for someone, make_quote it right now. Never add_todo it, and never finish_todo a quote to-do unless this reply has the make_quote that finishes it. He doesn't need a website request, an estimate visit or a job first: with no open job, leave "job" out and one is made, so never add_job for it too. An estimate at a time, or that a Mulchacho is going to, is a visit, not a quote.

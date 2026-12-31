@@ -7,6 +7,7 @@ export interface Stage { status: string; label: string; done: boolean }
 /** Where a request really is, from its job. Null means the job doesn't say, so his own status stands. */
 export function requestStage(r: Req, customers: Customer[], jobs: Job[], now = nowDallas()): Stage | null {
   if (r.status === "closed") return null;
+  jobs = jobs.filter((j) => !j.visit_for);
   const linked = jobs.filter((j) => j.request_id === r.id);
   const who = linked[0]?.customer_id ?? findCustomer(customers, r.phone, r.email)?.id;
   if (!who) return null;

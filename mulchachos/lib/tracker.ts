@@ -69,6 +69,7 @@ export interface Job {
   invoice_key?: string; // the private link to their invoice
   invoice?: boolean | null; // send one with the payment text; null is automatic
   invoice_line?: string | null; // his wording for it
+  visit_for?: string | null; // this row is only the estimate visit for that job
   quote_draft: unknown; // the quote being worked on, saved as he types
   created_at: string;
 }
@@ -111,9 +112,20 @@ export const QUOTE_WINDOW_DAYS = 14;
 // No price yet still counts once he has chosen to follow up on it.
 /** The visit is over and it has a price, though the crew may still be logging it. */
 export const visitQuoted = (j: Job) => j.status === "Quoted" && j.appointment_type === "estimate" && !!j.visited_on && (j.price ?? 0) > 0;
-const isQuote = (j: Job) => j.status === "Quoted" && ((j.price ?? 0) > 0 || !!j.remind_on || !!j.quote_anchor) && (j.appointment_type !== "estimate" || visitQuoted(j));
+const isQuote = (j: Job) => j.status === "Quoted" && !j.visit_for && ((j.price ?? 0) > 0 || !!j.remind_on || !!j.quote_anchor) && (j.appointment_type !== "estimate" || visitQuoted(j));
 export const quoteStart = (j: Job) => j.quote_anchor ?? j.created_at.slice(0, 10);
 export const quoteAge = (j: Job, today = todayDallas()) => daysBetween(quoteStart(j), today);
+/** Asked, but never got a number. Not a quote yet. */
+export const isLead = (j: Job, now = nowDallas()) => j.status === "Quoted" && !j.visit_for && !((j.price ?? 0) > 0) && !(j.scheduled_at && j.scheduled_at > now);
+/** What to call an open job on his screens. `made` is its newest quote page, if it has one. */
+export function jobLabel(j: Job, made?: { via: string } | null, now = nowDallas()): string {
+  if (j.visit_for) return "Estimate visit";
+  if (j.status === "Scheduled" && j.appointment_type !== "estimate") return j.scheduled_at ? "Booked" : "Said yes, needs a time";
+  if (j.status !== "Quoted" && j.status !== "Scheduled") return j.status === "Cancelled" ? "Lost" : "Done";
+  if (j.scheduled_at && j.appointment_type === "estimate" && j.scheduled_at > now) return "Visit set";
+  if (!((j.price ?? 0) > 0)) return "Lead, needs a price";
+  return made?.via === "saved" ? "Quote made, not sent" : "Quoted";
+}
 /** Sent in the last two weeks and not snoozed. */
 export const isActiveQuote = (j: Job, today = todayDallas()) => isQuote(j) && !j.remind_on && quoteAge(j, today) <= QUOTE_WINDOW_DAYS;
 /** Saved to ask again later, such as spring mulch. */
@@ -125,7 +137,7 @@ export const isOlderQuote = (j: Job, today = todayDallas()) => isQuote(j) && !j.
 export const isBooked = (j: Job) => !!j.scheduled_at && (j.status === "Scheduled" || (j.status === "Quoted" && j.appointment_type === "estimate"));
 /** Waiting on a price: a visit is over, or they asked and nothing else would bring them back up. */
 export const needsPrice = (j: Job, now = nowDallas()) => {
-  if (j.price != null || (j.status !== "Quoted" && j.status !== "Scheduled")) return false;
+  if (j.visit_for || j.price != null || (j.status !== "Quoted" && j.status !== "Scheduled")) return false;
   if (j.scheduled_at) return j.appointment_type === "estimate" && j.scheduled_at <= now;
   if (j.status !== "Quoted" || (j.remind_on && j.remind_on > now.slice(0, 10))) return false;
   return !!j.visited_on || (!j.remind_on && !j.quote_anchor);

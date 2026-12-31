@@ -11,6 +11,7 @@ import {
   dayLabel,
   isActiveQuote,
   isBooked,
+  jobLabel,
   greeting,
   mapsHref,
   smsHref,
@@ -78,7 +79,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   // Things that still need a time: scheduled jobs with no slot, and open quotes from the last two weeks.
   const needs = jobs
     .filter((x) => !x.scheduled_at && (x.status === "Scheduled" || isActiveQuote(x, today)))
-    .sort((a, b) => (b.price ? 1 : 0) - (a.price ? 1 : 0));
+    .sort((a, b) => Number(b.status === "Scheduled") - Number(a.status === "Scheduled") || (b.price ? 1 : 0) - (a.price ? 1 : 0));
 
   return (
     <main className="mx-auto max-w-2xl px-5 py-8">
@@ -184,9 +185,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         </section>
       )}
 
-      <section className="mt-12">
+      <section id="needs" className="mt-12 scroll-mt-20">
         <h2 className={DISPLAY + " text-lg font-extrabold"}>Needs a time</h2>
-        <p className="mt-1 text-sm text-[var(--muted)]">Scheduled jobs with no slot, and quotes from the last two weeks.</p>
+        <p className="mt-1 text-sm text-[var(--muted)]">People who said yes come first, then quotes from the last two weeks.</p>
         {needs.length === 0 ? (
           <p className="mt-3 rounded-xl border border-dashed border-[var(--line-strong)] p-6 text-center text-[var(--muted)]">Everything has a time.</p>
         ) : (
@@ -199,6 +200,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                     <Link href={`/admin/clients/${x.customer_id}`} className="font-semibold hover:text-[var(--clay)]">{cu?.name ?? "Unknown"}</Link>
                     <span className={MONO + " tnum text-sm text-[var(--muted)]"}>{x.price ? money(x.price) : "no price yet"}</span>
                   </div>
+                  <p className={"mt-1 text-xs font-medium " + (x.status === "Scheduled" ? "text-[var(--success)]" : "text-[var(--muted)]")}>{x.status === "Scheduled" ? "Said yes" : jobLabel(x)}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-[var(--ink-soft)]">{[x.material, x.detail].filter(Boolean).join(": ")}</p>
                   <details className="mt-2">
                     <summary className="cursor-pointer text-sm text-[var(--clay)]">Schedule it</summary>
@@ -245,7 +247,7 @@ function Appt({ x, cu, crew, on, notified, busy, state, sent }: { x: Job; cu?: C
       {isBooked(x) && <AssignCrew job={x} cu={cu} crew={crew} on={on} notified={notified} busy={busy} state={state} />}
       {!isEst && sent.length === 0 && <JobActions job={x} />}
       <details className="mt-3">
-        <summary className="cursor-pointer text-sm text-[var(--clay)]">Reschedule or add the estimate price</summary>
+        <summary className="cursor-pointer text-sm text-[var(--clay)]">{x.visit_for ? "Reschedule the visit" : isEst ? "Reschedule, or book the job" : "Reschedule"}</summary>
         <Slot job={x} />
       </details>
     </li>
@@ -284,12 +286,12 @@ function Slot({ job }: { job: Job }) {
       <input type="hidden" name="customer_id" value={job.customer_id} />
       <div className="grid gap-3 sm:grid-cols-2">
         <input name="scheduled_at" type="datetime-local" defaultValue={job.scheduled_at?.slice(0, 16) ?? ""} className={input} />
-        <select name="appointment_type" defaultValue={job.appointment_type ?? (job.price ? "job" : "estimate")} className={input}>
+        {job.visit_for ? <input type="hidden" name="appointment_type" value="estimate" /> : <select name="appointment_type" defaultValue={job.appointment_type ?? (job.price ? "job" : "estimate")} className={input}>
           <option value="estimate">Estimate visit</option>
           <option value="job">Job</option>
-        </select>
+        </select>}
       </div>
-      <input name="price" type="number" step="0.01" min="0" placeholder={job.price ? `Price (now ${job.price})` : "Estimate price, if you have it"} className={input} />
+      {!job.visit_for && <input name="price" type="number" step="0.01" min="0" placeholder={job.price ? `Price (now ${job.price})` : "Estimate price, if you have it"} className={input} />}
       <div className="flex items-center gap-4">
         <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">Save</button>
         {job.scheduled_at && <span className="text-xs text-[var(--muted)]">Clear the time and save to take it off the calendar.</span>}

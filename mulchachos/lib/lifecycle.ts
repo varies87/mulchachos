@@ -30,7 +30,7 @@ const isMulch = (j: Job) => /mulch/i.test(j.material ?? "");
 
 export function relationships(customers: Customer[], jobs: Job[], today = todayDallas()): Map<string, Relationship> {
   const mine = new Map<string, Job[]>();
-  for (const j of jobs) mine.set(j.customer_id, [...(mine.get(j.customer_id) ?? []), j]);
+  for (const j of jobs) if (!j.visit_for) mine.set(j.customer_id, [...(mine.get(j.customer_id) ?? []), j]);
   const touches = new Map<string, ReturnType<typeof buildFollowUps>[number]>();
   for (const f of buildFollowUps(customers, jobs, today)) if (!touches.has(f.customer.id)) touches.set(f.customer.id, f); // soonest first
 

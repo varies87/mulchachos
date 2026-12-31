@@ -49,6 +49,8 @@ export function newsFor(id: string, was: Snap | null, now: Snap | null, today: s
   if (on && kind(was!) !== kind(now!)) return { title: `Now ${kind(now!) === "job" ? "a job" : "an estimate"}: ${whenShort(now!.at!)}`, body: about(now!) };
   if (on && was!.at !== now!.at) return { title: `Time changed: ${whenShort(now!.at!)}`, body: about(now!) };
   if (on && now!.note && was!.note !== now!.note) return { title: `New note: ${whenShort(now!.at!)}`, body: now!.note.slice(0, 180) };
+  // Booking the job leaves the estimate visit with whoever was sent, on its own row. He isn't off it.
+  if (before && was!.type === "estimate" && now && now.type !== "estimate" && now.status === "Scheduled") return null;
   if (before && !on && now?.status !== "Completed") return { title: `You're off this ${kind(was!)}: ${whenShort(was!.at!)}`, body: was!.where };
   return null;
 }

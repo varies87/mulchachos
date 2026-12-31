@@ -5,6 +5,7 @@ import { markQuoteLost, reviveQuote, snoozeQuote } from "../../tracker-actions";
 import {
   isActiveQuote,
   isLaterQuote,
+  isLead,
   isOlderQuote,
   money,
   quoteAge,
@@ -38,7 +39,7 @@ export default async function QuotesPage() {
   const [list, jobs, { data: ql }] = await Promise.all([
     getCustomers(),
     getJobs(),
-    sb.from("crm_quotes").select("*").order("created_at", { ascending: false }).limit(30),
+    sb.from("crm_quotes").select("*").order("created_at", { ascending: false }).limit(200),
   ]);
   const customers = new Map(list.map((x) => [x.id, x]));
   const logRows: QuoteLogRow[] = (ql ?? []).map((r) => ({
@@ -50,23 +51,42 @@ export default async function QuotesPage() {
       sentTo: (r.sent_to as string | null) ?? null,
       createdAt: r.created_at as string,
       url: `/quote/${r.key}`,
+    acceptedAt: (r.accepted_at as string | null) ?? null,
   }));
   const today = todayDallas();
   const choices = reminderChoices(today);
 
-  const active = jobs.filter((x) => isActiveQuote(x, today)).sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const later = jobs.filter(isLaterQuote).sort((a, b) => (a.remind_on as string).localeCompare(b.remind_on as string));
-  const older = jobs.filter((x) => isOlderQuote(x, today)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  // The newest page made for each job says whether its quote actually went out.
+  const made = new Map<string, string>();
+  for (const r of (ql ?? [])) if (r.job_id && !made.has(r.job_id)) made.set(r.job_id, r.via);
+  const leads = jobs.filter((x) => isLead(x) && !(x.remind_on && x.remind_on > today)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const isUp = new Set(leads.map((x) => x.id));
+  const unsent = jobs.filter((x) => !isUp.has(x.id) && x.status === "Quoted" && !x.visit_for && (x.price ?? 0) > 0 && made.get(x.id) === "saved" && !(x.remind_on && x.remind_on > today));
+  for (const x of unsent) isUp.add(x.id);
+  const active = jobs.filter((x) => isActiveQuote(x, today) && !isUp.has(x.id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const later = jobs.filter((x) => isLaterQuote(x) && !isUp.has(x.id)).sort((a, b) => (a.remind_on as string).localeCompare(b.remind_on as string));
+  const older = jobs.filter((x) => isOlderQuote(x, today) && !isUp.has(x.id)).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const sum = (l: Job[]) => l.reduce((t, x) => t + (x.price ?? 0), 0);
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-8">
       <h1 className={DISPLAY + " text-3xl font-extrabold tracking-tight"}>Quotes</h1>
       <p className="mt-1 text-sm text-[var(--muted)]">
-        Open means sent in the last two weeks. Save the rest for later, like spring mulch, and they come back on the date you pick.
+        Leads don’t have a price yet. Quotes do. Waiting on them means priced in the last two weeks. Save the rest for later, like spring mulch, and they come back on the date you pick.
       </p>
 
-      <Section title="Open" sub={`Last 2 weeks · ${active.length} · ${money(sum(active))}`}>
+      {leads.length > 0 && (
+        <Section title="Leads, need a price" sub={`${leads.length} ${leads.length === 1 ? "person" : "people"}. Longest wait first.`}>
+          {leads.map((x) => <Card key={x.id} job={x} cu={customers.get(x.customer_id)} choices={choices} today={today} kind="lead" />)}
+        </Section>
+      )}
+      {unsent.length > 0 && (
+        <Section title="Made, not sent" sub={`${unsent.length} · ${money(sum(unsent))}`}>
+          {unsent.map((x) => <Card key={x.id} job={x} cu={customers.get(x.customer_id)} choices={choices} today={today} kind="unsent" />)}
+        </Section>
+      )}
+
+      <Section title="Waiting on them" sub={`Last 2 weeks · ${active.length} · ${money(sum(active))}`}>
         {active.length === 0 ? <Empty>No open quotes from the last two weeks.</Empty> : active.map((x) => <Card key={x.id} job={x} cu={customers.get(x.customer_id)} choices={choices} today={today} />)}
       </Section>
 
@@ -89,7 +109,7 @@ export default async function QuotesPage() {
           </div>
         </details>
       )}
-      <QuoteLog rows={logRows} showName />
+      <QuoteLog rows={logRows.slice(0, 30)} showName />
     </main>
   );
 }
@@ -110,7 +130,7 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="rounded-xl border border-dashed border-[var(--line-strong)] p-5 text-center text-[var(--muted)]">{children}</p>;
 }
 
-function Card({ job, cu, choices, today, saved }: { job: Job; cu?: Customer; choices: { value: string; label: string }[]; today: string; saved?: boolean }) {
+function Card({ job, cu, choices, today, saved, kind }: { job: Job; cu?: Customer; choices: { value: string; label: string }[]; today: string; saved?: boolean; kind?: "lead" | "unsent" }) {
   const age = quoteAge(job, today);
   return (
     <article className="rounded-xl border border-[var(--line)] p-4">
@@ -120,9 +140,10 @@ function Card({ job, cu, choices, today, saved }: { job: Job; cu?: Customer; cho
       </div>
       <p className="mt-1 line-clamp-2 text-sm text-[var(--ink-soft)]">{[job.material, job.detail].filter(Boolean).join(": ")}</p>
       <p className="mt-1 text-xs text-[var(--muted)]">
-        {saved ? <span className="text-[var(--amber)]">Remind {prettyDate(job.remind_on as string)}</span> : `Sent ${age} ${age === 1 ? "day" : "days"} ago`}
+        {saved ? <span className="text-[var(--amber)]">Remind {prettyDate(job.remind_on as string)}</span> : kind === "lead" ? `Asked ${age} ${age === 1 ? "day" : "days"} ago` : kind === "unsent" ? "They haven't seen this yet" : `Quoted ${age} ${age === 1 ? "day" : "days"} ago`}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        {kind && <Link href={`/admin/clients/${job.customer_id}`} className="rounded-lg bg-[var(--clay)] px-3 py-2 font-medium text-[var(--on-clay)]">{kind === "lead" ? "Price it" : "Open it"}</Link>}
         {cu?.phone && <a href={`tel:${cu.phone}`} className="rounded-lg border border-[var(--line-strong)] px-3 py-2">Call</a>}
         {cu?.phone && <a href={`sms:${cu.phone}`} className="rounded-lg border border-[var(--line-strong)] px-3 py-2">Text</a>}
         {saved && (
