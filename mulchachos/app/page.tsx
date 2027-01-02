@@ -13,5 +13,5 @@ export const revalidate = 300;
 
 export default async function Home() {
   const [materials, settings, testimonials] = await Promise.all([getActiveMaterials(), getPricingSettings(), getTestimonials()]);
-  return <Fresh start="mulch" materials={materials} settings={settings} testimonials={testimonials} />;
+  return <Fresh start="rock" materials={materials} settings={settings} testimonials={testimonials} />;
 }

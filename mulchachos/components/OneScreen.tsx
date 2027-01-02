@@ -29,7 +29,8 @@ const ROUND =
   "text-3xl leading-none font-medium select-none active:bg-[var(--ink)] active:text-white disabled:opacity-30";
 
 export default function OneScreen({
-  start,
+  mode,
+  onMode,
   bagPrice,
   minBags,
   sizes,
@@ -37,7 +38,8 @@ export default function OneScreen({
   mulchName,
   months,
 }: {
-  start: Mode;
+  mode: Mode;
+  onMode: (m: Mode) => void;
   /** Dollars for one bag, delivered and spread. From the price list. */
   bagPrice: number;
   minBags: number;
@@ -48,7 +50,6 @@ export default function OneScreen({
   /** "ASAP" and the next few months, worked out on the server. */
   months: string[];
 }) {
-  const [mode, setMode] = useState<Mode>(start);
   const [bags, setBags] = useState(sizes[0]);
   // What is showing in the box while someone types a number in.
   const [typing, setTyping] = useState<string | null>(null);
@@ -64,12 +65,9 @@ export default function OneScreen({
   const touched = useRef(false);
   const hold = useRef<{ wait?: number; tick?: number; skipClick?: boolean }>({});
 
-  // An ad can open the page on rock (?for=rock), and a returning visitor gets
-  // their bag count back.
+  // A returning visitor gets their bag count back.
   useEffect(() => {
     try {
-      const q = new URLSearchParams(window.location.search).get("for");
-      if (q === "rock" || q === "mulch") setMode(q);
       const saved = Number(window.localStorage.getItem("phm_bags"));
       if (saved >= minBags && saved <= 400) setBags(saved);
     } catch { /* private browsing: start fresh */ }
@@ -197,16 +195,16 @@ export default function OneScreen({
     <form data-estimate-form action={send} className="rounded-3xl border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-7">
       {/* Mulch or rock. */}
       <div role="tablist" aria-label="What do you need?" className="grid grid-cols-2 rounded-full bg-[var(--paper-deep)] p-1 text-lg font-semibold">
-        {(["mulch", "rock"] as const).map((m) => (
+        {(["rock", "mulch"] as const).map((m) => (
           <button
             key={m}
             type="button"
             role="tab"
             aria-selected={mode === m}
-            onClick={() => { setMode(m); setError(""); count(m === "rock" ? "Rock picked" : "Mulch picked"); }}
-            className={"rounded-full py-2.5 capitalize " + (mode === m ? "bg-[var(--ink)] text-white" : "text-[var(--ink-soft)]")}
+            onClick={() => { onMode(m); setError(""); count(m === "rock" ? "Rock picked" : "Mulch picked"); }}
+            className={"rounded-full py-2.5 " + (mode === m ? "bg-[var(--ink)] text-white" : "text-[var(--ink-soft)]")}
           >
-            {m}
+            {m === "rock" ? "Rock" : <>Mulch <span className="text-base font-medium opacity-80">{usd(bagPrice)}/bag</span></>}
           </button>
         ))}
       </div>

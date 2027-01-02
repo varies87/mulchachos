@@ -13,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/materials",
     "/about",
     "/request-estimate",
+    "/past-jobs",
   ].map((path) => ({
     url: BASE + path,
     changeFrequency: "weekly",

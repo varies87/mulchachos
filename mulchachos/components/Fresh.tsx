@@ -1,4 +1,4 @@
-import OneScreen from "./OneScreen";
+import Pitch from "./Pitch";
 import SiteHeader from "./SiteHeader";
 import SiteFooter from "./SiteFooter";
 import { BAGS_PER_YARD } from "@/lib/pricing";
@@ -7,7 +7,8 @@ import { GOOGLE_REVIEWS_URL, type Testimonial } from "@/lib/content";
 
 /**
  * The whole public pitch: who we are, what it costs, and one card to order.
- * The home page opens it on mulch; the page rock ads point to opens it on rock.
+ * Both the home page and the page rock ads point to open it on rock, the
+ * bigger job. Mulch is one tap away, with its price on the switch.
  *
  * Bag sizes are the amounts Harrison set (Jan 2027): jobs big enough to be
  * worth the trip. Past mulch jobs ran smaller (20, 32 and 56 bags at the low,
@@ -56,36 +57,8 @@ export default function Fresh({
       <SiteHeader />
 
       <section className="mx-auto grid max-w-5xl gap-6 px-4 pb-12 pt-4 sm:px-6 sm:pt-8 lg:grid-cols-2 lg:items-start lg:gap-12 lg:pt-12">
-        <div>
-          {/* Cut to size ahead of time: the phone gets a small strip instead of the whole portrait. */}
-          <picture>
-            <source media="(min-width: 1024px)" srcSet="/crew-wide.webp" width={880} height={660} />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/crew-strip.webp"
-              alt="The Mulchachos crew in uniform with rakes, shovels, and a wheelbarrow"
-              width={660}
-              height={264}
-              fetchPriority="high"
-              decoding="async"
-              className="w-full rounded-2xl bg-[var(--paper-deep)]"
-            />
-          </picture>
-          <h1 className="mt-4 text-[min(2.5rem,10.2vw)] font-extrabold leading-[1.02] sm:text-6xl lg:text-[3.4rem]">
-            {mulch && start === "mulch" ? (
-              <>Mulch, spread for <span className="whitespace-nowrap text-[var(--clay-deep)]">{price} a bag.</span></>
-            ) : (
-              <>Rock, delivered and spread.</>
-            )}
-          </h1>
-          <p className="mt-2 text-lg text-[var(--ink-soft)]">
-            By the Mulchachos, a crew of Dallas high schoolers.{" "}
-            <a href="#reviews" className="whitespace-nowrap font-medium text-[var(--ink)]"><span aria-hidden="true" className="text-[var(--clay)]">★★★★★</span> on Google</a>
-          </p>
-        </div>
-
         {mulch ? (
-          <OneScreen start={start} bagPrice={bagPrice} minBags={minBags} sizes={sizes} mulchSlug={mulch.slug} mulchName={mulch.name} months={months()} />
+          <Pitch start={start} price={price} card={{ bagPrice, minBags, sizes, mulchSlug: mulch.slug, mulchName: mulch.name, months: months() }} />
         ) : null}
       </section>
 

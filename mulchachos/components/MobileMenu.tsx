@@ -36,6 +36,9 @@ export default function MobileMenu({ phone }: { phone: string }) {
               <a href="/estimate" onClick={() => setOpen(false)} className="block border-b border-[var(--line)] py-3.5 text-lg font-medium text-[var(--clay)]">
                 Get my estimate
               </a>
+              <a href="/past-jobs" onClick={() => setOpen(false)} className="block border-b border-[var(--line)] py-3.5 text-lg text-[var(--ink)]">
+                Past jobs
+              </a>
               <a href="/materials" onClick={() => setOpen(false)} className="block border-b border-[var(--line)] py-3.5 text-lg text-[var(--ink)]">
                 Materials
               </a>
