@@ -30,16 +30,16 @@ export default function CrewHero({ children }: { children: React.ReactNode }) {
             <p className="mt-3 max-w-md text-lg leading-snug text-white/90">
               We&apos;re the Mulchachos of Dallas. We deliver it and spread it in one visit.
             </p>
-            <p className="mt-2 font-medium">
+            <p className="mt-2 whitespace-nowrap text-[min(1rem,4.1vw)] font-medium">
               <span aria-hidden="true" className="tracking-wide">★★★★★</span>{" "}
-              <a href="#reviews" className="underline underline-offset-4">Rated 5 stars on Google</a> · Insured
+              <a href="#reviews" className="underline underline-offset-4">on Google</a> · 350+ jobs · Insured
             </p>
           </div>
         </div>
 
         <div className="px-4 pb-8 pt-5 sm:px-6 lg:p-0">
           <div id="quote" className="scroll-mt-4 rounded-2xl bg-[var(--paper)] p-5 text-[var(--ink)] sm:p-7">
-            <h2 className="mb-3 text-2xl font-extrabold">Get a free price.</h2>
+            <h2 className="mb-3 text-2xl font-extrabold">Get a free estimate.</h2>
             {children}
           </div>
         </div>

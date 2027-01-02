@@ -146,18 +146,22 @@ export default function RequestEstimateForm({
   }
 
   if (sent) {
+    const noPhotos = shots.length === 0;
     return (
-      <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-warm)] p-8">
-        <h2 className="text-2xl font-extrabold">Request sent.</h2>
+      <div className="rounded-xl border border-[var(--line)] bg-[var(--paper-warm)] p-6">
+        <h2 className="text-2xl font-extrabold">Got it. Thanks!</h2>
         <p className="mt-3 text-[var(--ink-soft)]">
           {visit
-            ? "Thanks. We'll text you to set a time for a Mulchacho to come out. Nothing is booked or charged. Want to talk now? "
-            : "Thanks. We'll call or text you with a price. Nothing is booked or charged. Want to talk now? "}
-          <a href={"tel:" + PHONE} className="font-medium text-[var(--clay)]">
-            {PHONE}
-          </a>
-          .
+            ? "We'll text you within a day to set a time for a Mulchacho to come measure. "
+            : "We'll text you within a day. "}
+          It&apos;ll come from {PHONE}. Nothing is booked or charged.
         </p>
+        {noPhotos && !visit && (
+          <>
+            <p className="mt-4 font-medium">Want a price faster? Text us a few photos of your beds.</p>
+            <TextUs className="mt-3 inline-block rounded-full bg-[var(--clay)] px-6 py-3 font-medium text-white">Text us photos</TextUs>
+          </>
+        )}
       </div>
     );
   }
@@ -306,7 +310,7 @@ export default function RequestEstimateForm({
           <fieldset>
             <legend className={LABEL}>What do you need?</legend>
             <div className="grid grid-cols-3 gap-2">
-              {["Mulch", "Rock", "Not sure"].map((n) => (
+              {["Rock", "Mulch", "Not sure"].map((n) => (
                 <label key={n} className="cursor-pointer rounded-lg border border-[var(--line-strong)] py-2.5 text-center font-medium has-checked:border-[var(--clay-deep)] has-checked:bg-[var(--clay-deep)] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--clay)]">
                   <input type="radio" name="need" checked={need === n} onChange={() => setNeed(n)} className="sr-only" />
                   {n}
@@ -332,14 +336,14 @@ export default function RequestEstimateForm({
 
       <label className="flex items-center gap-3">
         <input type="checkbox" checked={visit} onChange={(e) => setVisit(e.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--clay)]" />
-        <span>Have a Mulchacho out for an estimate</span>
+        <span>Come measure it for me (free)</span>
       </label>
 
       {!quick && reminders}
 
       <div className="flex flex-wrap items-center gap-4">
         <button disabled={pending || uploading} className={BTN + (quick ? " w-full py-4 text-lg" : "")}>
-          {pending ? "Sending…" : uploading ? "Photos uploading…" : quick ? "Get my price" : "Send my request"}
+          {pending ? "Sending…" : uploading ? "Photos uploading…" : quick ? "Get my free estimate" : "Send my request"}
         </button>
         <a href={"tel:" + PHONE} className={"text-sm font-medium text-[var(--clay)]" + (quick ? " w-full text-center" : "")}>
           or call {PHONE}

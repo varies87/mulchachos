@@ -3,6 +3,7 @@ import SpringReminder from "@/components/SpringReminder";
 import JobGallery from "@/components/JobGallery";
 import CrewStory from "@/components/CrewStory";
 import CrewHero from "@/components/CrewHero";
+import StickyBar from "@/components/StickyBar";
 import MulchachoPromise from "@/components/Promise";
 import Testimonials from "@/components/Testimonials";
 import SiteHeader from "@/components/SiteHeader";
@@ -48,6 +49,7 @@ export default async function Home() {
       <SpringReminder />
 
       <SiteFooter />
+      <StickyBar />
     </main>
   );
 }

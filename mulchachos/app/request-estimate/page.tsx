@@ -3,6 +3,7 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import CrewStory from "@/components/CrewStory";
 import CrewHero from "@/components/CrewHero";
+import StickyBar from "@/components/StickyBar";
 import MulchachoPromise from "@/components/Promise";
 import Testimonials from "@/components/Testimonials";
 import JobGallery from "@/components/JobGallery";
@@ -109,6 +110,7 @@ export default async function RequestEstimatePage({
         </section>
         <CrewStory />
         <SiteFooter />
+        <StickyBar />
       </main>
     );
   }
