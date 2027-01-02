@@ -221,6 +221,19 @@ export default function RequestEstimateForm({
     </>
   );
 
+  // Never pre-ticked. The wording is the permission, so keep the whole sentence.
+  const reminders = (
+      <label className="flex items-start gap-3">
+        <input type="checkbox" name="text_ok" value="1" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--clay)]" />
+        <span>
+          Text me mulch reminders (optional)
+          <span className="mt-0.5 block text-xs leading-relaxed text-[var(--muted)]">
+            Preston Hollow Mulchachos may send up to 4 automated marketing texts a year to this number. You don&apos;t need to agree to buy anything. Message and data rates may apply. Reply STOP to end.
+          </span>
+        </span>
+      </label>
+  );
+
   return (
     <form data-estimate-form action={submit} className={quick ? "space-y-5" : "space-y-8"}>
       {/* Carried-forward estimate, shown back to the customer and sent along. */}
@@ -289,8 +302,8 @@ export default function RequestEstimateForm({
           </div>
           {photoPicker}
           <details>
-            <summary className="cursor-pointer text-sm font-medium text-[var(--clay)]">Add your name, address, or notes (optional)</summary>
-            <div className="mt-4 space-y-4">{extras}</div>
+            <summary className="cursor-pointer text-sm font-medium text-[var(--clay)]">Add your name, address, or a note</summary>
+            <div className="mt-4 space-y-4">{extras}{reminders}</div>
           </details>
         </>
       ) : (
@@ -308,16 +321,7 @@ export default function RequestEstimateForm({
         <span>Have a Mulchacho out for an estimate</span>
       </label>
 
-      {/* Never pre-ticked. The wording is the permission, so keep the whole sentence. */}
-      <label className="flex items-start gap-3">
-        <input type="checkbox" name="text_ok" value="1" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--clay)]" />
-        <span>
-          Text me mulch reminders (optional)
-          <span className="mt-0.5 block text-xs leading-relaxed text-[var(--muted)]">
-            Preston Hollow Mulchachos may send up to 4 automated marketing texts a year to this number. You don&apos;t need to agree to buy anything. Message and data rates may apply. Reply STOP to end.
-          </span>
-        </span>
-      </label>
+      {!quick && reminders}
 
       <div className="flex flex-wrap items-center gap-4">
         <button disabled={pending || uploading} className={BTN}>

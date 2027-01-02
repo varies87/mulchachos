@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
-import CrewStory from "@/components/CrewStory";
-import Testimonials, { TopReview, pickTop } from "@/components/Testimonials";
+import CrewStory, { CrewPhoto } from "@/components/CrewStory";
+import Testimonials from "@/components/Testimonials";
 import { getTestimonials } from "@/lib/content";
 import RequestEstimateForm from "@/components/RequestEstimateForm";
 import {
@@ -38,7 +38,6 @@ export default async function RequestEstimatePage({
     getFabricTiers(),
     getTestimonials(),
   ]);
-  const top = pickTop(testimonials);
 
   const state = decodeQuote(params);
   const material =
@@ -90,13 +89,15 @@ export default async function RequestEstimatePage({
     return (
       <main>
         <SiteHeader />
-        <section className="mx-auto grid max-w-6xl gap-8 px-6 pb-12 pt-8 sm:pb-16 sm:pt-14 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-14">
+        <section className="mx-auto grid max-w-6xl gap-7 px-6 pb-12 pt-5 sm:pb-16 sm:pt-10 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-14">
           <div>
-            <h1 className="text-[min(2.6rem,10.6vw)] font-extrabold leading-[1.02] sm:text-6xl">Get a free estimate.</h1>
-            <p className="mt-4 max-w-md text-lg text-[var(--ink-soft)]">Rock and mulch, delivered and spread across Dallas. No commitment.</p>
-            {top && <TopReview t={top} />}
+            <CrewPhoto />
+            <h1 className="mt-5 text-[min(2rem,7.7vw)] font-extrabold leading-tight sm:text-5xl">We&apos;re the Mulchachos.</h1>
+            <p className="mt-2 max-w-md text-lg text-[var(--ink-soft)]">Dallas high schoolers who deliver and spread rock and mulch.</p>
           </div>
-          <div className="rounded-2xl border border-[var(--line)] p-5 shadow-lg shadow-[#453738]/5 sm:p-7">
+          <div className="rounded-2xl border border-[var(--line)] p-5 sm:p-7">
+            <h2 className="text-2xl font-extrabold">Want a price?</h2>
+            <p className="mb-5 mt-1 text-[var(--ink-soft)]">Leave your number and we&apos;ll text you. Photos help.</p>
             <RequestEstimateForm
               quick
               summary={null}
@@ -104,7 +105,7 @@ export default async function RequestEstimatePage({
             />
           </div>
         </section>
-        <Testimonials items={testimonials.filter((t) => t !== top)} />
+        <Testimonials items={testimonials} />
         <CrewStory />
         <SiteFooter />
       </main>

@@ -9,26 +9,11 @@ export function Stars({ n }: { n: number }) {
   );
 }
 
-/** One short five-star review for the very top of a page. */
-export const pickTop = (items: Testimonial[]) => items.find((t) => t.rating === 5 && t.quote.length <= 130) ?? null;
-
-export function TopReview({ t }: { t: Testimonial }) {
-  return (
-    <figure className="mt-8 max-w-md">
-      <Stars n={t.rating} />
-      <blockquote className="mt-1.5 text-lg leading-snug">“{t.quote}”</blockquote>
-      <figcaption className="mt-2 text-sm text-[var(--ink-soft)]">
-        <span className="font-semibold text-[var(--ink)]">{t.author}</span> · <a href="#reviews" className="underline underline-offset-4">Rated 5 stars on Google</a> · Insured
-      </figcaption>
-    </figure>
-  );
-}
-
 /** A long review gets a double-wide card so the row stays even. */
 const LONG = 350;
 
 /**
- * Real customer reviews, right under the top of the page. Shortest first, so
+ * Real customer reviews, right under the form. Shortest first, so
  * the rows line up. A swipe row on a phone, a grid on a computer. Renders
  * nothing until there are some. On a phone a long one trails off; Google has it all.
  */
