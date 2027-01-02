@@ -1,3 +1,4 @@
+import Link from "next/link";
 import ClientList from "@/components/admin/ClientList";
 import { getCustomers, getJobs } from "@/lib/admin-data";
 import { saveCustomer } from "../../tracker-actions";
@@ -56,7 +57,9 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
 
       <ClientList key={view ?? "all"} rows={rows} checkIns={checkIns} startDue={view === "due"} />
 
-      <details className="mt-8 rounded-xl border border-dashed border-[var(--line-strong)] p-4">
+      <Link href="/admin/map" className="mt-6 inline-block py-2 text-sm text-[var(--muted)] underline underline-offset-4">See everyone on a map</Link>
+
+      <details className="mt-4 rounded-xl border border-dashed border-[var(--line-strong)] p-4">
         <summary className="cursor-pointer text-sm text-[var(--muted)]">Add someone</summary>
         <form action={saveCustomer} className="mt-4 grid gap-3">
           <input name="name" required placeholder="Name" className={input} />

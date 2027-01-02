@@ -91,7 +91,7 @@ export default function EmailQuote({
       <summary className="cursor-pointer text-sm text-[var(--clay)]">Make a quote</summary>
       <div className="mt-2 grid gap-2">
         {draftNote && <p className="text-xs text-[var(--success)]">{draftNote}. Your quote is kept on this job until you send it.</p>}
-        <label className="text-xs text-[var(--muted)]">Notes for Claude (size, material, depth, what they said, price you have in mind)</label>
+        <label className="text-xs text-[var(--muted)]">Notes for Jarvis (size, material, depth, what they said, price you have in mind)</label>
         <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="e.g. front beds, about 400 sq ft, 3 inches of hardwood mulch, dog in back yard, wants it before the 10th" className={field} />
         <button
           disabled={writing}
@@ -112,7 +112,7 @@ export default function EmailQuote({
           }
           className="rounded-lg border border-[var(--clay)] px-4 py-2.5 text-sm font-medium text-[var(--clay)] disabled:opacity-50"
         >
-          {writing ? "Claude is writing…" : "Write it with Claude"}
+          {writing ? "Jarvis is writing…" : "Write it with Jarvis"}
         </button>
         {check && <p className="rounded-lg bg-[var(--paper-warm)] p-3 text-xs text-[var(--ink-soft)]">Check: {check}</p>}
 

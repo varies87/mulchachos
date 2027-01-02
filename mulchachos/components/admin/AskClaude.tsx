@@ -25,7 +25,7 @@ export default function AskClaude({ id }: { id: string }) {
           disabled={pending}
           className="rounded-lg border border-[var(--clay)] px-4 py-2.5 text-sm font-medium text-[var(--clay)] disabled:opacity-60"
         >
-          {pending ? "Claude is reading it…" : "Ask Claude"}
+          {pending ? "Jarvis is reading it…" : "Ask Jarvis"}
         </button>
       )}
       {error && <p className="mt-2 text-sm text-[var(--danger)]">{error}</p>}

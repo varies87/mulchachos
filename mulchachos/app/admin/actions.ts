@@ -16,7 +16,7 @@ async function requireAdmin() {
 function refreshPublicPages() {
   revalidatePath("/", "layout");
   revalidatePath("/estimate");
-  revalidatePath("/admin");
+  revalidatePath("/admin/setup");
 }
 
 const num = (v: FormDataEntryValue | null, fallback = 0) => {

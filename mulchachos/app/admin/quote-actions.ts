@@ -25,6 +25,7 @@ export async function draftQuote(jobId: string, notes: string): Promise<QuoteDra
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return { ok: false, error: "Sign in again." };
+  if (!(await sb.rpc("is_admin")).data) return { ok: false, error: "This account can't do that." };
 
   const { data: job } = await sb.from("crm_jobs").select("*").eq("id", jobId).maybeSingle();
   if (!job) return { ok: false, error: "Job not found." };
@@ -132,6 +133,7 @@ export async function saveQuote(input: {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return { ok: false, error: "Sign in again." };
+  if (!(await sb.rpc("is_admin")).data) return { ok: false, error: "This account can't do that." };
   const r = await storeQuote(sb, input);
   if ("error" in r) return { ok: false, error: r.error };
   await openQuote(sb, input.jobId, r.total);

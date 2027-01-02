@@ -42,15 +42,16 @@ export default function JobPhotoEditor({
 
     setUploading(true);
     const sb = supabaseBrowser();
-    const path = `${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
+    // These are for the public site, so they go in the public bucket. The job-photos bucket is private (customer houses).
+    const path = `jobs/${Date.now()}-${file.name.replace(/[^\w.-]/g, "_")}`;
     const { error: upErr } = await sb.storage
-      .from("job-photos")
+      .from("material-photos")
       .upload(path, file, { upsert: true });
 
     if (upErr) {
       setError(upErr.message);
     } else {
-      const { data } = sb.storage.from("job-photos").getPublicUrl(path);
+      const { data } = sb.storage.from("material-photos").getPublicUrl(path);
       setImageUrl(data.publicUrl);
     }
     setUploading(false);

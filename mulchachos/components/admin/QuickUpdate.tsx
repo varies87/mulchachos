@@ -40,8 +40,8 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
 
   if (!open) return null;
 
-  async function apply() {
-    const said = text.trim();
+  async function apply(pick?: string) {
+    const said = (pick ?? text).trim();
     if (busy || said.length < (turns.length ? 1 : 3)) return;
     setBusy(true);
     setError("");
@@ -49,7 +49,7 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
     setBusy(false);
     if (!res) return setError("No connection. Try again.");
     if (res.error) return setError(res.error);
-    setTurns([...turns, { said, replied: [...res.results.map((r) => (r.ok ? "Saved: " : "Asked: ") + r.text), res.reply?.answer].filter(Boolean).join(" ") }].slice(-4));
+    setTurns([...turns, { said, replied: [...res.results.map((r) => (r.note ? "Note: " : r.ok ? "Saved: " : "Asked: ") + r.text), res.reply?.answer].filter(Boolean).join(" ") }].slice(-4));
     setAsked(said);
     setResults(res.results);
     setReply(res.reply ?? null);
@@ -73,10 +73,15 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
             {results && results.length > 0 && (
               <ul aria-live="polite" className="mt-3 space-y-2">
                 {results.map((r, i) => (
-                  <li key={i} className={"flex gap-2 text-sm " + (r.ok ? "text-[var(--ink)]" : "text-[var(--amber)]")}>
-                    <span aria-hidden="true">{r.ok ? "✓" : "?"}</span>
+                  <li key={i} className={"flex gap-2 text-sm " + (r.note ? "text-[var(--ink-soft)]" : r.ok ? "text-[var(--ink)]" : "text-[var(--amber)]")}>
+                    <span aria-hidden="true">{r.note ? "!" : r.ok ? "✓" : "?"}</span>
                     <div className="min-w-0 flex-1">
                       <p>{r.text}</p>
+                      {r.choices && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {r.choices.map((c) => <button key={c} type="button" disabled={busy} onClick={() => apply(c)} className="min-h-11 rounded-lg border border-[var(--line-strong)] px-4 py-2.5 font-medium text-[var(--ink)] disabled:opacity-50">{c}</button>)}
+                        </div>
+                      )}
                       {r.quote && (
                         <div className="mt-3 flex flex-wrap gap-2">
                           <a href={r.quote.path} target="_blank" rel="noopener" className="rounded-lg border border-[var(--line-strong)] px-4 py-3 font-medium">See the quote</a>
@@ -126,7 +131,7 @@ export default function QuickUpdate({ open, initial, heard, onClose }: { open: b
               className="mt-3 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 py-3 text-base focus:border-[var(--clay)] focus:outline-none"
             />
             {error && <p className="mt-2 text-sm text-[var(--danger)]">{error}</p>}
-            <button onClick={apply} disabled={busy || text.trim().length < 3} className="mt-3 w-full rounded-lg bg-[var(--clay)] px-5 py-3.5 font-medium text-white disabled:opacity-50">
+            <button onClick={() => apply()} disabled={busy || text.trim().length < 3} className="mt-3 w-full rounded-lg bg-[var(--clay)] px-5 py-3.5 font-medium text-white disabled:opacity-50">
               {busy ? "Working on it…" : "Go"}
             </button>
           </>

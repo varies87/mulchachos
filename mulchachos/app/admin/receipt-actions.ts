@@ -17,6 +17,7 @@ export async function extractReceipt(path: string): Promise<ReceiptResult> {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return { error: "Sign in again." };
+  if (!(await sb.rpc("is_admin")).data) return { error: "This account can't do that." };
 
   const { data: signed } = await sb.storage.from("receipts").createSignedUrl(path, 300);
   if (!signed?.signedUrl) return { error: "Couldn't open the photo." };

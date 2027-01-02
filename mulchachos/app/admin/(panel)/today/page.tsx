@@ -25,8 +25,8 @@ import {
   quoteAge,
   KIND_LABEL,
   money,
-  ASSUMED_MARGIN,
   profit,
+  costed,
   TAX_SET_ASIDE,
   timeLabel,
   todayDallas,
@@ -103,16 +103,18 @@ export default async function TodayPage() {
   const month = today.slice(0, 7);
   const monthDone = jobs.filter((x) => x.status === "Completed" && x.job_date?.startsWith(month));
   const monthRevenue = monthDone.reduce((s, x) => s + (x.price ?? 0), 0);
-  const profits = monthDone
+  // Profit only counts jobs where he entered what the materials cost. Nothing is guessed.
+  const priced = monthDone.filter((x) => (x.price ?? 0) > 0);
+  const real = priced.filter((x) => costed(x, expenses.filter((q) => q.job_id === x.id)));
+  const missing = priced.length - real.length;
+  const profits = real
     .map((x) => profit(x, labor.filter((q) => q.job_id === x.id), expenses.filter((q) => q.job_id === x.id)))
     .filter((p): p is NonNullable<ReturnType<typeof profit>> => !!p);
   const monthProfit = profits.reduce((s, p) => s + p.amount, 0);
   const monthIds = new Set(monthDone.map((x) => x.id));
   const crewMonth = labor.filter((x) => (x.work_date ? x.work_date.startsWith(month) : monthIds.has(x.job_id))).reduce((t, x) => t + Number(x.hours) * Number(x.rate), 0);
-  // Set-aside is a share of profit, never of revenue. Jobs with no costs entered use an assumed margin.
-  const guessed = monthDone.filter((x) => !profit(x, labor.filter((q) => q.job_id === x.id), expenses.filter((q) => q.job_id === x.id)));
-  const estProfit = monthProfit + guessed.reduce((s, x) => s + (x.price ?? 0) * ASSUMED_MARGIN, 0);
-  const setAside = Math.max(0, estProfit) * TAX_SET_ASIDE;
+  // Set-aside is a share of real profit, never of revenue.
+  const setAside = Math.max(0, monthProfit) * TAX_SET_ASIDE;
 
   // Revenue by week, last 8 weeks, for the chart.
   const weeks = Array.from({ length: 8 }, (_, i) => {
@@ -330,9 +332,9 @@ export default async function TodayPage() {
       <Block title="This month">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Stat label="Revenue" value={money(monthRevenue)} sub={`${monthDone.length} ${monthDone.length === 1 ? "job" : "jobs"} done`} />
-          <Stat label="Profit" value={profits.length ? money(monthProfit) : "—"} sub={profits.length ? `on ${profits.length} costed` : "add job costs"} />
+          <Stat label="Profit" value={real.length ? money(monthProfit) : "—"} sub={missing ? `Add costs to ${missing} ${missing === 1 ? "job" : "jobs"}` : real.length ? `${real.length} ${real.length === 1 ? "job" : "jobs"}, real costs` : "No jobs yet"} href={missing ? "/admin/money#costs" : undefined} />
           <Stat label="Crew pay" value={money(crewMonth)} href="/admin/money" />
-          <Stat label="Tax set-aside" value={money(setAside)} sub={`${Math.round(TAX_SET_ASIDE * 100)}% of profit${guessed.length ? `, ${Math.round(ASSUMED_MARGIN * 100)}% margin assumed on ${guessed.length}` : ""}`} />
+          <Stat label="Tax set-aside" value={real.length && !missing ? money(setAside) : "—"} sub={missing ? "Needs the job costs first" : `${Math.round(TAX_SET_ASIDE * 100)}% of profit`} />
         </div>
         <div className="mt-3 rounded-xl border border-[var(--line)] p-4">
           <p className="text-xs text-[var(--muted)]">Revenue by week</p>

@@ -15,6 +15,7 @@ export async function reviewRequest(requestId: string): Promise<AdvisorResult> {
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return { error: "Sign in again." };
+  if (!(await sb.rpc("is_admin")).data) return { error: "This account can't use this." };
 
   // RLS limits this to admins, so a non-admin simply gets no row.
   const { data: r } = await sb.from("estimate_requests").select("*").eq("id", requestId).maybeSingle();

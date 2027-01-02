@@ -100,11 +100,17 @@ export function profit(j: Job, lines: Labor[] = [], expenses: Expense[] = []): {
   return { amount: j.price - cost, margin: j.price > 0 ? (j.price - cost) / j.price : 0 };
 }
 
+/** True once he has said what the materials cost (0 counts). Without it any profit figure is a guess, so none is shown. */
+export const costed = (j: Job, expenses: Expense[] = []) => j.material_cost != null || expenses.length > 0;
+
+/** Finished, priced jobs since `since` that still have no material cost, newest first. */
+export const needCosts = (jobs: Job[], expenses: Expense[], since: string) =>
+  jobs.filter((j) => j.status === "Completed" && !j.visit_for && (j.price ?? 0) > 0 && (j.job_date ?? "") >= since && !costed(j, expenses.filter((e) => e.job_id === j.id)))
+    .sort((a, b) => (b.job_date ?? "").localeCompare(a.job_date ?? ""));
+
 export const REVIEW_URL = process.env.NEXT_PUBLIC_REVIEW_URL || "https://g.page/r/CQ01tyl1MmVbEBM/review";
 /** Share of profit to set aside for income and self-employment tax. An estimate; change it if your accountant says otherwise. */
 export const TAX_SET_ASIDE = 0.25;
-/** Margin assumed on jobs with no costs entered yet. Your jobs run about 30 to 50 percent. */
-export const ASSUMED_MARGIN = 0.4;
 
 /** Quotes count as "open" for this many days. After that they are older, unless snoozed. */
 export const QUOTE_WINDOW_DAYS = 14;

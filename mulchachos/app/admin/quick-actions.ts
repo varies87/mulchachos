@@ -16,7 +16,8 @@ import { addDays, dayLabel, exact, owedOn, timeLabel, todayDallas, EXPENSE_CATEG
 
 /** A quote he can open and text from Jarvis's answer. */
 export interface MadeQuote { id: string; customerId: string; path: string; sms: string | null; first: string }
-export interface QuickResult { ok: boolean; text: string; quote?: MadeQuote }
+/** ok false is a question he has to answer. note is a heads-up: nothing failed. choices are answers he can tap. */
+export interface QuickResult { ok: boolean; text: string; quote?: MadeQuote; note?: boolean; choices?: string[] }
 /** What was just said in the same sitting, so a short reply makes sense. */
 export interface Turn { said: string; replied: string }
 export interface QuickResponse { results: QuickResult[]; error?: string; reply?: Answer }
@@ -36,6 +37,8 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   const sb = await supabaseServer();
   const { data: auth } = await sb.auth.getUser();
   if (!auth.user) return { results: [], error: "Sign in again." };
+  // Only the owner spends money on the AI. The database already keeps everyone else out of the records.
+  if (!(await sb.rpc("is_admin")).data) return { results: [], error: "This account can't use Jarvis." };
   const note = input.trim().slice(0, 2000);
   const earlier = clean(history);
   if (note.length < (earlier.length ? 1 : 3)) return { results: [], error: "Say or type an update first." };
@@ -58,7 +61,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   // What the model needs to know, with short references so it can't mistype an id.
   const today = todayDallas();
   const { data: cs } = await sb.from("crm_customers").select("id,name,phone,address").order("name");
-  const [{ data: ws }, { data: on }, { data: off }, todos, { data: due }, { data: sent }, prices] = await Promise.all([
+  const [{ data: ws }, { data: on }, { data: off }, todos, { data: due }, { data: sent }, prices, { data: rq }] = await Promise.all([
     sb.from("crm_crew").select("id,name").eq("active", true).order("name"),
     sb.from("crm_job_crew").select("job_id,crew_id"),
     sb.from("crm_crew_busy").select("*"),
@@ -66,7 +69,10 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     sb.from("crm_labor").select("*").is("paid_at", null),
     sb.from("crm_crew_reports").select("*").is("approved_at", null).order("sent_at"),
     priceList(),
+    sb.from("estimate_requests").select("id,name,address,material_name,created_at,status").neq("status", "closed").order("created_at", { ascending: false }).limit(30),
   ]);
+  const requests = (rq ?? []) as { id: string; name: string | null; address: string | null; material_name: string | null; created_at: string }[];
+  const rRef = new Map(requests.map((r, i) => [`R${i + 1}`, r]));
   const { data: js } = await sb.from("crm_jobs").select("id,customer_id,status,job_date,material,detail,qty,notes,quote_notes,price,paid,scheduled_at,appointment_type,visit_for,created_at").neq("status", "Cancelled").order("created_at", { ascending: false });
   const customers = cs ?? [];
   const jobs = js ?? [];
@@ -96,6 +102,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
   const context = [
     `Today: ${today}, ${new Date(today + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" })}`,
     `Crew: ${crew.map((w, i) => `W${i + 1} ${w.name}${owes(w.id) ? ` (owed ${exact(owes(w.id))})` : ""}`).join(", ") || "none"}`,
+    `Open website requests: ${requests.map((r, i) => `R${i + 1} ${r.name ?? "No name"}${r.material_name ? `, ${r.material_name}` : ""}${r.address ? `, ${r.address}` : ""} (${r.created_at.slice(0, 10)})`).join("; ") || "none"}`,
     `Open to-dos: ${openTodos.map((t, i) => `T${i + 1} ${t.what}${t.due_on ? ` (${t.due_on})` : ""}`).join("; ") || "none"}`,
     "Customers (details only for likely matches):",
     ...customers.map((c, i) => `C${i + 1} | ${c.name}${about.has(c.id) ? ` | ${c.phone ?? ""} | ${c.address ?? ""}` : ""}`),
@@ -106,7 +113,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
         : []),
   ].join("\n");
 
-  let parsed: { actions?: Json[]; questions?: string[]; ask?: boolean | string } = {};
+  let parsed: { actions?: Json[]; questions?: (string | { q?: string; choices?: unknown })[]; ask?: boolean | string } = {};
   try {
     const { text } = await generateText({
       model: QUICK_MODEL,
@@ -148,7 +155,10 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     .replace(/\bC\d+\b/g, (r) => cRef.get(r)?.name ?? "that customer")
     .replace(/\bJ\d+\b/g, (r) => (jRef.has(r) ? `${name(jRef.get(r)!.customer_id)}'s job` : "that job"))
     .replace(/\bW\d+\b/g, (r) => wRef.get(r)?.name ?? "that Mulchacho")
-    .replace(/\bT\d+\b/g, (r) => tRef.get(r)?.what ?? "that to-do");
+    .replace(/\bT\d+\b/g, (r) => tRef.get(r)?.what ?? "that to-do")
+    .replace(/\bR\d+\b/g, (r) => (rRef.has(r) ? `${rRef.get(r)!.name ?? "that"}'s request` : "that request"));
+  /** A heads-up. Nothing failed and nothing needs an answer. */
+  const heads = (text: string) => results.push({ ok: true, note: true, text: plain(text) });
   const say = (ok: boolean, text: string, quote?: MadeQuote) => results.push({ ok, text: plain(text), ...(quote ? { quote } : {}) });
   const workers = (v: unknown) => (Array.isArray(v) ? v : [v]).map((r) => wRef.get(String(r ?? "").toUpperCase())).filter((w): w is { id: string; name: string } => !!w);
   const first = (n: string) => n.split(/\s+/)[0];
@@ -172,8 +182,8 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     const { data: phones } = await sb.from("crm_crew_push").select("crew_id").in("crew_id", team.map((w) => w.id));
     for (const w of team) {
       const hit = clashes(((off ?? []) as Busy[]).filter((b) => b.crew_id === w.id), at)[0];
-      if (hit) say(false, `${first(w.name)} blocked off ${busyTime(hit)} that day.`);
-      if (!phones?.some((p) => p.crew_id === w.id)) say(false, `${first(w.name)} doesn't have notifications on, so text him about it.`);
+      if (hit) heads(`${first(w.name)} blocked off ${busyTime(hit)} that day.`);
+      if (!phones?.some((p) => p.crew_id === w.id)) heads(`${first(w.name)} doesn't have notifications on, so text him about it.`);
     }
   };
 
@@ -239,7 +249,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
         if (str(a.future_projects_append)) patch.future_projects = append(cur?.future_projects ?? null, str(a.future_projects_append));
         if (a.left_review === true) patch.left_review = true;
         if (a.no_texts === true) patch.no_texts = true;
-        if (Object.keys(patch).length === 0) { say(false, `Nothing to change for ${c.name}.`); continue; }
+        if (Object.keys(patch).length === 0) { heads(`${c.name} already had that.`); continue; }
         await sb.from("crm_customers").update(patch).eq("id", c.id);
         say(true, `Updated ${c.name}: ${Object.keys(patch).join(", ")}.`);
       } else if (type === "add_job") {
@@ -278,7 +288,7 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
         }
         if (num(a.material_cost) != null) patch.material_cost = num(a.material_cost);
         if (num(a.other_cost) != null) patch.other_cost = num(a.other_cost);
-        if (Object.keys(patch).length === 0) { say(false, "Nothing to change on that job."); continue; }
+        if (Object.keys(patch).length === 0) { heads(`${name(j.customer_id)}'s job already had that.`); continue; }
         await tellCrew(sb, j.id, () => sb.from("crm_jobs").update(patch).eq("id", j.id));
         say(true, `${name(j.customer_id)}: ${Object.keys(patch).map((k) => k.replace("_", " ")).join(", ")} updated.`);
       } else if (type === "set_crew") {
@@ -351,6 +361,12 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
           await sb.from("crm_jobs").update({ [kind === "48h" ? "checkin_48h" : "checkin_6mo"]: result }).eq("id", j.id);
         }
         say(true, `Marked ${c.name}'s ${kind} check-in ${result}.`);
+      } else if (type === "close_request") {
+        const r = rRef.get(String(a.request ?? "").toUpperCase());
+        if (!r) { say(false, "Which request should I close?"); continue; }
+        const { error } = await sb.from("estimate_requests").update({ status: "closed" }).eq("id", r.id);
+        if (error) { console.error("close request failed:", error.message); say(false, `${r.name ?? "That"}'s request didn't close.`); continue; }
+        say(true, `Closed ${r.name ?? "that"}'s request. It's off your list but still on file.`);
       } else {
         say(false, "Skipped something I didn't understand.");
       }
@@ -367,11 +383,16 @@ export async function applyUpdate(input: string, history: Turn[] = []): Promise<
     const who = name(j.customer_id);
     say(false, `What did ${who}'s job cost you? Say it like "${who}: materials $180, Luke 3 hours".`);
   }
-  for (const q of (parsed.questions ?? []).slice(0, 4)) if (str(q)) say(false, String(q));
+  for (const q of (parsed.questions ?? []).slice(0, 4)) {
+    const text = typeof q === "string" ? str(q) : str(q?.q);
+    if (!text) continue;
+    const choices = typeof q === "object" && Array.isArray(q?.choices) ? q.choices.map((c) => plain(String(c ?? "").trim()).slice(0, 60)).filter(Boolean).slice(0, 4) : [];
+    results.push({ ok: false, text: plain(text), ...(choices.length > 1 ? { choices } : {}) });
+  }
   const next = typeof parsed.ask === "string" ? parsed.ask.trim() : "";
   if (results.length === 0 && !next) say(false, "I didn't find anything to record in that.");
 
   await sb.from("crm_update_log").insert({ input: note, actions: parsed.actions ?? [], results });
-  for (const p of ["today", "followups", "clients", "schedule", "quotes", "money", "crew"]) revalidatePath(`/admin/${p}`);
+  for (const p of ["today", "followups", "clients", "schedule", "quotes", "money", "crew", "requests"]) revalidatePath(`/admin/${p}`);
   return next ? ask(next, results) : { results };
 }

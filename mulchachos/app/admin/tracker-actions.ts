@@ -569,6 +569,15 @@ export async function acceptQuote(formData: FormData) {
 }
 
 /** Finished, with the final price, how they paid (or not yet), and what it cost if he has it. */
+/** What the materials cost on a finished job, typed straight into Money. 0 means there were none. */
+export async function saveJobCost(formData: FormData) {
+  const sb = await requireAdmin();
+  const cost = numOrNull(formData.get("material_cost"));
+  if (cost == null || cost < 0) return;
+  await sb.from("crm_jobs").update({ material_cost: cost }).eq("id", String(formData.get("id")));
+  for (const p of ["money", "today", "clients"]) revalidatePath(`/admin/${p}`, "layout");
+}
+
 export async function finishJob(formData: FormData) {
   const sb = await requireAdmin();
   const id = String(formData.get("job_id"));

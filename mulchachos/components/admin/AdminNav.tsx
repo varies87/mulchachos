@@ -19,11 +19,11 @@ const MAIN: Item[] = [
   { href: "/admin/schedule", label: "Schedule", icon: "schedule" },
   { href: "/admin/clients", label: "People", icon: "clients", badge: "followups" },
   { href: "/admin/money", label: "Money", icon: "money", badge: "unpaid" },
-  { href: "/admin", label: "Setup", icon: "tools" },
+  { href: "/admin/setup", label: "Setup", icon: "tools" },
 ];
 
 function active(path: string, href: string) {
-  const inside = (p: string) => (p === "/admin" ? path === p : path === p || path.startsWith(p + "/"));
+  const inside = (p: string) => path === p || path.startsWith(p + "/");
   const group = Object.values(SECTIONS).find((g) => g[0].href === href);
   return group ? group.some((t) => inside(t.href)) : inside(href);
 }

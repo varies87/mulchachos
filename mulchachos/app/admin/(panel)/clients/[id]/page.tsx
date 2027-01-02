@@ -69,33 +69,11 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
     acceptedAt: (r.accepted_at as string | null) ?? null,
   }));
 
-  return (
-    <main className="mx-auto max-w-2xl px-5 py-8">
-      <Link href="/admin/clients" className="text-sm text-[var(--muted)] hover:text-[var(--ink)]">
-        ← People
-      </Link>
-      <h1 className={DISPLAY + " mt-3 text-3xl font-extrabold tracking-tight"}>{cu.name}</h1>
-      <p className={MONO + " mt-1 text-sm"}>
-        {cu.phone && (
-          <a href={`tel:${cu.phone}`} className="text-[var(--clay)]">
-            {cu.phone}
-          </a>
-        )}
-        {cu.phone && cu.email && <span className="text-[var(--muted)]"> · </span>}
-        {cu.email && (
-          <a href={`mailto:${cu.email}`} className="text-[var(--clay)]">
-            {cu.email}
-          </a>
-        )}
-      </p>
-      {cu.address && <p className="mt-1 text-sm text-[var(--ink-soft)]">{cu.address}</p>}
-      <Timeline customer={cu} jobs={jobs} rel={relationships([cu], jobs).get(cu.id)!} />
-
-      <QuoteLog rows={quoteRows} />
-
-      <h2 className={DISPLAY + " mt-8 text-lg font-extrabold"}>Jobs</h2>
-      <ul className="mt-3 space-y-3">
-        {jobs.map((x) => (
+  // Work in motion first and always in full. Finished jobs fold their extras away, and old ones fold away whole.
+  const isOpen = (x: Job) => x.status === "Quoted" || x.status === "Scheduled";
+  const active = jobs.filter(isOpen);
+  const past = jobs.filter((x) => !isOpen(x));
+  const card = (x: Job) => (
           <li key={x.id} className="rounded-xl border border-[var(--line)] p-4">
             <div className="flex items-baseline justify-between gap-3">
               <p className="font-semibold">{x.material ?? "Job"}{x.job_date ? ` · ${new Date(x.job_date + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : ""}</p>
@@ -125,6 +103,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               : !x.visit_for && <JobActions job={x} />}
             {x.status === "Completed" && x.paid && (x.price ?? 0) > 0 && x.invoice_key && <a href={`/invoice/${x.invoice_key}`} target="_blank" className="mt-2 inline-block py-1 text-sm underline underline-offset-4">Invoice</a>}
             {x.status === "Completed" && !x.paid && <div className="mt-3"><PayText job={x} customer={{ id: cu.id, name: cu.name, phone: cu.phone, no_texts: cu.no_texts }} /></div>}
+            {isOpen(x) ? (
+              <>
             <Crew job={x} customerId={cu.id} lines={labor.filter((q) => q.job_id === x.id)} workers={workerNames} />
             {photos.filter((p) => p.job_id === x.id).length > 0 && (
               <div className="mt-3 grid grid-cols-3 gap-2">
@@ -170,17 +150,92 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               warning="Delete this job along with its crew lines and photos? This can't be undone."
               onDelete={deleteJob.bind(null, x.id, cu.id)}
             />
+              </>
+            ) : (
+              <details className="mt-3">
+                <summary className="flex min-h-11 cursor-pointer items-center text-sm text-[var(--clay)]">Crew, photos and edit</summary>
+            <Crew job={x} customerId={cu.id} lines={labor.filter((q) => q.job_id === x.id)} workers={workerNames} />
+            {photos.filter((p) => p.job_id === x.id).length > 0 && (
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {photos.filter((p) => p.job_id === x.id).map((p) => (
+                  <div key={p.id} className="relative">
+                    <a href={photoUrls.get(p.path)} target="_blank">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={photoUrls.get(p.path)} alt={p.kind} className="aspect-square w-full rounded-lg object-cover" />
+                    </a>
+                    <span className="absolute left-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] uppercase text-white">{p.kind}</span>
+                    <form action={deleteJobPhoto} className="absolute right-1 top-1">
+                      <input type="hidden" name="id" value={p.id} />
+                      <input type="hidden" name="path" value={p.path} />
+                      <input type="hidden" name="customer_id" value={cu.id} />
+                      <button aria-label="Delete photo" className="rounded bg-black/60 px-1.5 text-xs text-white">✕</button>
+                    </form>
+                  </div>
+                ))}
+              </div>
+            )}
+            <JobPhotoUploader jobId={x.id} customerId={cu.id} />
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm text-[var(--clay)]">Edit</summary>
+              <JobForm customerId={cu.id} job={x} />
+            </details>
+            <ConfirmDelete
+              label="Delete this job"
+              warning="Delete this job along with its crew lines and photos? This can't be undone."
+              onDelete={deleteJob.bind(null, x.id, cu.id)}
+            />
+              </details>
+            )}
           </li>
-        ))}
-      </ul>
+  );
+  const about = [cu.preferences, cu.future_projects ? `Wants next: ${cu.future_projects}` : null, tidyNotes(cu.notes)].filter(Boolean) as string[];
+
+  return (
+    <main className="mx-auto max-w-2xl px-5 py-8">
+      <Link href="/admin/clients" className="text-sm text-[var(--muted)] hover:text-[var(--ink)]">
+        ← People
+      </Link>
+      <h1 className={DISPLAY + " mt-3 text-3xl font-extrabold tracking-tight"}>{cu.name}</h1>
+      <p className={MONO + " mt-1 text-sm"}>
+        {cu.phone && (
+          <a href={`tel:${cu.phone}`} className="text-[var(--clay)]">
+            {cu.phone}
+          </a>
+        )}
+        {cu.phone && cu.email && <span className="text-[var(--muted)]"> · </span>}
+        {cu.email && (
+          <a href={`mailto:${cu.email}`} className="text-[var(--clay)]">
+            {cu.email}
+          </a>
+        )}
+      </p>
+      {cu.address && <p className="mt-1 text-sm text-[var(--ink-soft)]">{cu.address}</p>}
+      {about.length > 0 && <p className="mt-3 whitespace-pre-line rounded-lg bg-[var(--paper-deep)] p-3 text-sm">{about.join("\n")}</p>}
+      <Timeline customer={cu} jobs={jobs} rel={relationships([cu], jobs).get(cu.id)!} />
+
+      <QuoteLog rows={quoteRows} />
+
+      <h2 className={DISPLAY + " mt-8 text-lg font-extrabold"}>Jobs</h2>
+      <ul className="mt-3 space-y-3">{[...active, ...past.slice(0, 3)].map(card)}</ul>
+      {past.length > 3 && (
+        <details className="mt-3">
+          <summary className="flex min-h-12 cursor-pointer items-center rounded-xl border border-[var(--line)] px-4 text-sm text-[var(--ink-soft)]">{past.length - 3} older {past.length - 3 === 1 ? "job" : "jobs"}</summary>
+          <ul className="mt-3 space-y-3">{past.slice(3).map(card)}</ul>
+        </details>
+      )}
 
       <details className="mt-4 rounded-xl border border-dashed border-[var(--line-strong)] p-4">
         <summary className="cursor-pointer text-sm text-[var(--muted)]">Add a job or quote</summary>
         <JobForm customerId={cu.id} />
       </details>
 
-      <h2 className={DISPLAY + " mt-10 text-lg font-extrabold"}>About {cu.name.split(" ")[0]}</h2>
-      <form action={saveCustomer} className="mt-3 grid gap-3">
+      <details className="mt-8 rounded-xl border border-[var(--line)]" open={!cu.phone || !cu.address}>
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+          About {cu.name.split(" ")[0]}
+          <span className="text-sm font-normal text-[var(--muted)]">{!cu.phone ? "No phone yet" : !cu.address ? "No address yet" : "Contact info and notes"}</span>
+        </summary>
+        <div className="border-t border-[var(--line)] p-4">
+      <form action={saveCustomer} className="grid gap-3">
         <input type="hidden" name="id" value={cu.id} />
         <div><label className={label}>Name</label><input name="name" required defaultValue={cu.name} className={input} /></div>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -202,6 +257,8 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
         </div>
         <button className="rounded-lg bg-[var(--clay)] px-5 py-3 font-medium text-white">Save</button>
       </form>
+        </div>
+      </details>
       <ConfirmDelete
         label={`Delete ${cu.name}`}
         warning={`Delete ${cu.name} and all ${jobs.length} of their job${jobs.length === 1 ? "" : "s"}, crew lines and photos? This can't be undone.`}

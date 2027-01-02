@@ -1,8 +1,8 @@
 import { getCustomers, getJobs, getSb } from "@/lib/admin-data";
 import CrewPay from "@/components/admin/CrewPay";
 import ReceiptUploader from "@/components/admin/ReceiptUploader";
-import { saveExpense, deleteExpense, saveLabor } from "../../tracker-actions";
-import { EXPENSE_CATEGORIES, money, todayDallas, type Expense, type Job, type Labor } from "@/lib/tracker";
+import { saveExpense, deleteExpense, saveLabor, saveJobCost } from "../../tracker-actions";
+import { EXPENSE_CATEGORIES, addDays, money, needCosts, todayDallas, type Expense, type Job, type Labor } from "@/lib/tracker";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +28,7 @@ export default async function MoneyPage() {
   const jobLabel = (x: Job) => `${names.get(x.customer_id) ?? "?"} · ${x.material ?? "Job"}${x.job_date ? " · " + x.job_date.slice(5) : ""}`;
 
   const month = todayDallas().slice(0, 7);
+  const noCost = needCosts(jobs, expenses, addDays(todayDallas(), -90));
   const monthExpenses = expenses.filter((x) => x.expense_date?.startsWith(month));
   const monthSpend = monthExpenses.reduce((s, x) => s + Number(x.amount), 0);
 
@@ -107,6 +108,26 @@ export default async function MoneyPage() {
             })}
           </ul>
         </details>
+      )}
+
+      {noCost.length > 0 && (
+        <section id="costs" className="mt-10 scroll-mt-6">
+          <h2 className={DISPLAY + " text-lg font-extrabold"}>What did these cost you?</h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">{noCost.length} finished {noCost.length === 1 ? "job has" : "jobs have"} no material cost, so profit can&apos;t be worked out. Type what you paid for mulch or rock. Put 0 if they bought it themselves.</p>
+          <ul className="mt-3 space-y-2">
+            {noCost.slice(0, 8).map((x) => (
+              <li key={x.id} className="rounded-xl border border-[var(--line)] p-3">
+                <p className="text-sm font-semibold">{names.get(x.customer_id) ?? "Job"} <span className="font-normal text-[var(--muted)]">· {x.material ?? "Job"} · {money(x.price)}{x.job_date ? ` · ${x.job_date.slice(5).replace("-", "/")}` : ""}</span></p>
+                <form action={saveJobCost} className="mt-2 flex gap-2">
+                  <input type="hidden" name="id" value={x.id} />
+                  <input name="material_cost" required inputMode="decimal" placeholder="Materials $" aria-label={`Material cost for ${names.get(x.customer_id) ?? "this job"}`} className={input} />
+                  <button className="min-h-11 shrink-0 rounded-lg border border-[var(--ink)] px-5 text-sm font-medium">Save</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+          {noCost.length > 8 && <p className="mt-2 text-sm text-[var(--muted)]">{noCost.length - 8} more after these.</p>}
+        </section>
       )}
 
       <h2 className={DISPLAY + " mt-10 text-lg font-extrabold"}>Receipts</h2>
