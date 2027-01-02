@@ -324,10 +324,10 @@ export default function RequestEstimateForm({
       {!quick && reminders}
 
       <div className="flex flex-wrap items-center gap-4">
-        <button disabled={pending || uploading} className={BTN}>
+        <button disabled={pending || uploading} className={BTN + (quick ? " w-full py-4 text-lg" : "")}>
           {pending ? "Sending…" : uploading ? "Photos uploading…" : quick ? "Get my price" : "Send my request"}
         </button>
-        <a href={"tel:" + PHONE} className="text-sm font-medium text-[var(--clay)]">
+        <a href={"tel:" + PHONE} className={"text-sm font-medium text-[var(--clay)]" + (quick ? " w-full text-center" : "")}>
           or call {PHONE}
         </a>
         {error && <span className="text-sm text-[var(--danger)]">{error}</span>}

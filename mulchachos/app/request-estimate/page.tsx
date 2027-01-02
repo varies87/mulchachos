@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
-import CrewStory, { CrewPhoto } from "@/components/CrewStory";
+import CrewStory from "@/components/CrewStory";
+import CrewHero from "@/components/CrewHero";
+import MulchachoPromise from "@/components/Promise";
 import Testimonials from "@/components/Testimonials";
-import { getTestimonials } from "@/lib/content";
+import JobGallery from "@/components/JobGallery";
+import { getJobPhotos, getTestimonials } from "@/lib/content";
 import RequestEstimateForm from "@/components/RequestEstimateForm";
 import {
   getActiveMaterials,
@@ -30,13 +33,14 @@ export default async function RequestEstimatePage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const [params, materials, settings, tiers, fabricTiers, testimonials] = await Promise.all([
+  const [params, materials, settings, tiers, fabricTiers, testimonials, photos] = await Promise.all([
     searchParams,
     getActiveMaterials(),
     getPricingSettings(),
     getDiscountTiers(),
     getFabricTiers(),
     getTestimonials(),
+    getJobPhotos(),
   ]);
 
   const state = decodeQuote(params);
@@ -89,21 +93,17 @@ export default async function RequestEstimatePage({
     return (
       <main>
         <SiteHeader />
-        <section className="mx-auto grid max-w-6xl gap-7 px-6 pb-12 pt-5 sm:pb-16 sm:pt-10 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-14">
-          <div>
-            <CrewPhoto />
-            <h1 className="mt-5 text-[min(2rem,7.7vw)] font-extrabold leading-tight sm:text-5xl">We&apos;re the Mulchachos.</h1>
-            <p className="mt-2 max-w-md text-lg text-[var(--ink-soft)]">Dallas high schoolers who deliver and spread rock and mulch.</p>
-          </div>
-          <div className="rounded-2xl border border-[var(--line)] p-5 sm:p-7">
-            <h2 className="text-2xl font-extrabold">Want a price?</h2>
-            <p className="mb-5 mt-1 text-[var(--ink-soft)]">Leave your number and we&apos;ll text you. Photos help.</p>
-            <RequestEstimateForm
-              quick
-              summary={null}
-              record={{ material_slug: "", material_name: "", square_feet: 0, depth_inches: state.depth, weed_fabric: false, limited_access: false, estimated_total: 0, quote_note: "", zip: state.zip, beds: "" }}
-            />
-          </div>
+        <CrewHero>
+          <RequestEstimateForm
+            quick
+            summary={null}
+            record={{ material_slug: "", material_name: "", square_feet: 0, depth_inches: state.depth, weed_fabric: false, limited_access: false, estimated_total: 0, quote_note: "", zip: state.zip, beds: "" }}
+          />
+        </CrewHero>
+        <MulchachoPromise />
+        <section id="work" className="mx-auto max-w-6xl px-6 pb-12 sm:pb-16">
+          <h2 className="mb-5 text-3xl font-extrabold">On the job</h2>
+          <JobGallery photos={photos} />
         </section>
         <Testimonials items={testimonials} />
         <CrewStory />
