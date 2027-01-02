@@ -9,10 +9,11 @@ import { GOOGLE_REVIEWS_URL, type Testimonial } from "@/lib/content";
  * The whole public pitch: who we are, what it costs, and one card to order.
  * The home page opens it on mulch; the page rock ads point to opens it on rock.
  *
- * Bag sizes are the 25th, 50th and 75th percentile of finished mulch jobs in
- * the tracker (167 jobs, Jan 2027). Re-check them once a year.
+ * Bag sizes are the amounts Harrison set (Jan 2027): jobs big enough to be
+ * worth the trip. Past mulch jobs ran smaller (20, 32 and 56 bags at the low,
+ * middle and high end), so these nudge people up.
  */
-const SIZES: [number, number, number] = [20, 32, 56];
+const SIZES: [number, number, number] = [40, 60, 80];
 
 /** "ASAP" plus the next three months, on Dallas time. */
 function months(): string[] {

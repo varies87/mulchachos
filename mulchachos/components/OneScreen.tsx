@@ -18,7 +18,6 @@ type Shot = { id: string; preview: string; path?: string; state: "uploading" | "
 
 const MAX_PHOTOS = 8;
 const MAX_BYTES = 15 * 1024 * 1024;
-const STEP_FEET = 2.5; // one normal walking step
 const SQFT_PER_BAG = 8; // a 2 cu ft bag, spread 3 inches deep
 
 const usd = (n: number) => "$" + (Number.isInteger(n) ? n : n.toFixed(2)).toLocaleString();
@@ -42,7 +41,7 @@ export default function OneScreen({
   /** Dollars for one bag, delivered and spread. From the price list. */
   bagPrice: number;
   minBags: number;
-  /** Small, typical and big, in bags. From real past jobs. */
+  /** Small, medium and large, in bags. */
   sizes: [number, number, number];
   mulchSlug: string;
   mulchName: string;
@@ -50,7 +49,9 @@ export default function OneScreen({
   months: string[];
 }) {
   const [mode, setMode] = useState<Mode>(start);
-  const [bags, setBags] = useState(sizes[1]);
+  const [bags, setBags] = useState(sizes[0]);
+  // What is showing in the box while someone types a number in.
+  const [typing, setTyping] = useState<string | null>(null);
   const [when, setWhen] = useState(months[0]);
   const [long, setLong] = useState("");
   const [wide, setWide] = useState("");
@@ -61,6 +62,7 @@ export default function OneScreen({
   const [pending, startSend] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
   const touched = useRef(false);
+  const hold = useRef<{ wait?: number; tick?: number; skipClick?: boolean }>({});
 
   // An ad can open the page on rock (?for=rock), and a returning visitor gets
   // their bag count back.
@@ -73,17 +75,49 @@ export default function OneScreen({
     } catch { /* private browsing: start fresh */ }
   }, [minBags]);
 
-  function pick(n: number) {
-    const next = Math.min(400, Math.max(minBags, Math.round(n)));
-    setBags(next);
-    try { window.localStorage.setItem("phm_bags", String(next)); } catch { /* fine */ }
+  const clamp = (n: number) => Math.min(400, Math.max(minBags, Math.round(n)));
+
+  function pick(n: number | ((now: number) => number)) {
+    setBags((now) => {
+      const next = clamp(typeof n === "function" ? n(now) : n);
+      try { window.localStorage.setItem("phm_bags", String(next)); } catch { /* fine */ }
+      return next;
+    });
     if (!touched.current) { touched.current = true; count("Bags changed"); }
   }
 
-  // "Walk it off": nobody has a tape measure, everybody has feet.
-  function walk(l: string, w: string) {
+  // One tap is one bag. Holding the button keeps counting, so 40 to 60 is a
+  // short press and not twenty taps.
+  function press(by: 1 | -1) {
+    release();
+    hold.current.skipClick = true;
+    pick((now) => now + by);
+    hold.current.wait = window.setTimeout(() => {
+      hold.current.tick = window.setInterval(() => pick((now) => now + by), 70);
+    }, 350);
+  }
+  function release() {
+    window.clearTimeout(hold.current.wait);
+    window.clearInterval(hold.current.tick);
+  }
+  // Keyboard and screen readers fire a click with no press before it.
+  function click(by: 1 | -1) {
+    if (hold.current.skipClick) { hold.current.skipClick = false; return; }
+    pick((now) => now + by);
+  }
+  const stepper = (by: 1 | -1) => ({
+    onPointerDown: () => press(by),
+    onPointerUp: release,
+    onPointerLeave: release,
+    onPointerCancel: release,
+    onClick: () => click(by),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+
+  // Length times width in feet. One bag covers 8 square feet, 3 inches deep.
+  function measure(l: string, w: string) {
     setLong(l); setWide(w);
-    const area = Number(l) * STEP_FEET * Number(w) * STEP_FEET;
+    const area = Number(l) * Number(w);
     if (area > 0) pick(Math.ceil(area / SQFT_PER_BAG));
   }
 
@@ -181,33 +215,46 @@ export default function OneScreen({
         <>
           <p className="mt-6 text-center font-medium text-[var(--ink-soft)]">How many bags?</p>
           <div className="mt-2 flex items-center justify-between gap-3">
-            <button type="button" aria-label="Fewer bags" disabled={bags <= minBags} onClick={() => pick(bags - (bags > 60 ? 10 : 4))} className={ROUND}>−</button>
-            <output aria-live="polite" className="tnum text-center font-[family-name:var(--font-display)] text-6xl font-extrabold leading-none">
-              {bags}
+            <button type="button" aria-label="One bag fewer" disabled={bags <= minBags} {...stepper(-1)} className={ROUND + " touch-none"}>−</button>
+            <label className="text-center">
+              <input
+                aria-label="Bags"
+                inputMode="numeric"
+                value={typing ?? String(bags)}
+                onFocus={(e) => { setTyping(String(bags)); e.target.select(); }}
+                onChange={(e) => {
+                  const t = e.target.value.replace(/\D/g, "").slice(0, 3);
+                  setTyping(t);
+                  if (Number(t) >= minBags) pick(Number(t));
+                }}
+                onBlur={() => { if (typing && Number(typing) < minBags) pick(minBags); setTyping(null); }}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
+                className="tnum w-[3.2ch] rounded-xl bg-transparent text-center font-[family-name:var(--font-display)] !text-6xl font-extrabold leading-none focus:bg-[var(--paper-warm)] focus:outline-none"
+              />
               <span className="mt-1 block text-base font-medium text-[var(--ink-soft)]">bags</span>
-            </output>
-            <button type="button" aria-label="More bags" onClick={() => pick(bags + (bags >= 60 ? 10 : 4))} className={ROUND}>+</button>
+            </label>
+            <button type="button" aria-label="One bag more" {...stepper(1)} className={ROUND + " touch-none"}>+</button>
           </div>
 
           <div className="mt-4 flex justify-center gap-2">
-            {([["Small", sizes[0]], ["Typical", sizes[1]], ["Big", sizes[2]]] as const).map(([label, n]) => (
-              <label key={label} className={CHIP}>
+            {([["Small", sizes[0]], ["Medium", sizes[1]], ["Large", sizes[2]]] as const).map(([label, n]) => (
+              <label key={label} className={CHIP + " whitespace-nowrap px-3!"}>
                 <input type="radio" name="size" className="sr-only" checked={bags === n} onChange={() => pick(n)} />
-                {label} · {n}
+                {label} {n}
               </label>
             ))}
           </div>
 
           <details className="mt-3 text-center">
-            <summary className="cursor-pointer text-sm font-medium text-[var(--clay-deep)] underline underline-offset-4">Not sure? Walk it off</summary>
+            <summary className="cursor-pointer text-sm font-medium text-[var(--clay-deep)] underline underline-offset-4">Not sure? Measure it</summary>
             <div className="mt-3 rounded-2xl bg-[var(--paper-warm)] p-4 text-left">
-              <p className="text-sm text-[var(--ink-soft)]">Walk along your beds and count your steps. We&apos;ll do the math.</p>
+              <p className="text-sm text-[var(--ink-soft)]">Measure a bed in feet. We&apos;ll do the math.</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <label className="text-sm text-[var(--muted)]">Steps long
-                  <input inputMode="numeric" value={long} onChange={(e) => walk(e.target.value.replace(/\D/g, ""), wide)} className="mt-1 w-full rounded-lg border border-[var(--line-strong)] px-3 py-2 text-[var(--ink)]" />
+                <label className="text-sm text-[var(--muted)]">Feet long
+                  <input inputMode="numeric" value={long} onChange={(e) => measure(e.target.value.replace(/\D/g, ""), wide)} className="mt-1 w-full rounded-lg border border-[var(--line-strong)] px-3 py-2 text-[var(--ink)]" />
                 </label>
-                <label className="text-sm text-[var(--muted)]">Steps wide
-                  <input inputMode="numeric" value={wide} onChange={(e) => walk(long, e.target.value.replace(/\D/g, ""))} className="mt-1 w-full rounded-lg border border-[var(--line-strong)] px-3 py-2 text-[var(--ink)]" />
+                <label className="text-sm text-[var(--muted)]">Feet wide
+                  <input inputMode="numeric" value={wide} onChange={(e) => measure(long, e.target.value.replace(/\D/g, ""))} className="mt-1 w-full rounded-lg border border-[var(--line-strong)] px-3 py-2 text-[var(--ink)]" />
                 </label>
               </div>
               <p className="mt-3 text-sm text-[var(--ink-soft)]">
