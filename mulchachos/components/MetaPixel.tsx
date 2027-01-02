@@ -22,7 +22,8 @@ export default function MetaPixel() {
     if (!pathname.startsWith("/admin")) track("PageView");
   }, [pathname]);
 
-  if (pathname.startsWith("/admin")) return null;
+  // Not on the admin panel, and not on preview links.
+  if (pathname.startsWith("/admin") || process.env.NEXT_PUBLIC_VERCEL_ENV === "preview") return null;
 
   return (
     <>

@@ -89,6 +89,11 @@ export async function submitEstimateRequest(formData: FormData) {
     source = "website";
   }
 
+  // A preview link is for trying things out. Requests from one are labeled as
+  // tests, and Meta is never told about them.
+  const test = process.env.VERCEL_ENV === "preview";
+  if (test) source = "TEST (preview)";
+
   const sb = await supabaseServer();
   const { error } = await sb.from("estimate_requests").insert({
     source,
@@ -142,9 +147,9 @@ export async function submitEstimateRequest(formData: FormData) {
     : materialName || "no estimate";
 
   await notifyOwner({
-    subject: siteVisit
+    subject: (test ? "TEST: " : "") + (siteVisit
       ? `On-site estimate request: ${name} (${headline})`
-      : `New job request: ${name} (${headline})`,
+      : `New job request: ${name} (${headline})`),
     html,
     replyTo: email && looksLikeEmail(email) ? email : undefined,
   });
@@ -169,7 +174,7 @@ export async function submitEstimateRequest(formData: FormData) {
 
   // Report the lead to Meta from the server too (see lib/meta-capi.ts).
   const eventId = s("event_id");
-  if (eventId) {
+  if (eventId && !test) {
     const [h, jar] = await Promise.all([headers(), cookies()]);
     await sendLeadToMeta({
       eventId,

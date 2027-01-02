@@ -17,6 +17,8 @@ export function count(event: string) {
  */
 export function track(event: string, params?: Record<string, string | number>, eventId?: string) {
   if (typeof window === "undefined") return;
+  // Only the real site reports to Meta. Preview links and local copies stay quiet.
+  if (!/(^|\.)prestonhollowmulchachos\.com$/.test(window.location.hostname)) return;
   const fbq = (window as unknown as { fbq?: Fbq }).fbq;
   if (!fbq) return;
   // eventID lets Meta pair this with the same event sent from the server.
