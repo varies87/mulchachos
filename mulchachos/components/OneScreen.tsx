@@ -1,0 +1,276 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { submitEstimateRequest } from "@/app/request-estimate/actions";
+import { count, track } from "@/lib/pixel";
+import { PHONE } from "./SiteHeader";
+import TextUs from "./TextUs";
+
+/**
+ * The whole sales page in one card. Mulch has a price, so people count bags
+ * and see the total before they give us anything. Rock is priced per job, so
+ * people send a photo or ask us to come measure. Either way the only thing
+ * they must type is a phone number.
+ */
+
+type Mode = "mulch" | "rock";
+type Shot = { id: string; preview: string; path?: string; state: "uploading" | "done" | "error" };
+
+const MAX_PHOTOS = 8;
+const MAX_BYTES = 15 * 1024 * 1024;
+const STEP_FEET = 2.5; // one normal walking step
+const SQFT_PER_BAG = 8; // a 2 cu ft bag, spread 3 inches deep
+
+const usd = (n: number) => "$" + (Number.isInteger(n) ? n : n.toFixed(2)).toLocaleString();
+const CHIP =
+  "cursor-pointer rounded-full border border-[var(--line-strong)] px-3.5 py-1.5 text-sm font-medium " +
+  "has-checked:border-[var(--ink)] has-checked:bg-[var(--ink)] has-checked:text-white";
+const ROUND =
+  "flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[var(--ink)] " +
+  "text-3xl leading-none font-medium select-none active:bg-[var(--ink)] active:text-white disabled:opacity-30";
+
+export default function OneScreen({
+  start,
+  bagPrice,
+  minBags,
+  sizes,
+  mulchSlug,
+  mulchName,
+  months,
+}: {
+  start: Mode;
+  /** Dollars for one bag, delivered and spread. From the price list. */
+  bagPrice: number;
+  minBags: number;
+  /** Small, typical and big, in bags. From real past jobs. */
+  sizes: [number, number, number];
+  mulchSlug: string;
+  mulchName: string;
+  /** "ASAP" and the next few months, worked out on the server. */
+  months: string[];
+}) {
+  const [mode, setMode] = useState<Mode>(start);
+  const [bags, setBags] = useState(sizes[1]);
+  const [when, setWhen] = useState(months[0]);
+  const [long, setLong] = useState("");
+  const [wide, setWide] = useState("");
+  const [visit, setVisit] = useState(false);
+  const [shots, setShots] = useState<Shot[]>([]);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState("");
+  const [pending, startSend] = useTransition();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const touched = useRef(false);
+
+  // An ad can open the page on rock (?for=rock), and a returning visitor gets
+  // their bag count back.
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get("for");
+      if (q === "rock" || q === "mulch") setMode(q);
+      const saved = Number(window.localStorage.getItem("phm_bags"));
+      if (saved >= minBags && saved <= 400) setBags(saved);
+    } catch { /* private browsing: start fresh */ }
+  }, [minBags]);
+
+  function pick(n: number) {
+    const next = Math.min(400, Math.max(minBags, Math.round(n)));
+    setBags(next);
+    try { window.localStorage.setItem("phm_bags", String(next)); } catch { /* fine */ }
+    if (!touched.current) { touched.current = true; count("Bags changed"); }
+  }
+
+  // "Walk it off": nobody has a tape measure, everybody has feet.
+  function walk(l: string, w: string) {
+    setLong(l); setWide(w);
+    const area = Number(l) * STEP_FEET * Number(w) * STEP_FEET;
+    if (area > 0) pick(Math.ceil(area / SQFT_PER_BAG));
+  }
+
+  async function addFiles(list: FileList | null) {
+    if (!list) return;
+    const files = Array.from(list).slice(0, Math.max(0, MAX_PHOTOS - shots.length));
+    // Loaded only when someone adds a photo, so the page itself stays light.
+    const { supabaseBrowser } = await import("@/lib/supabase-browser");
+    for (const file of files) {
+      if (!file.type.startsWith("image/") || file.size > MAX_BYTES) { setError("Photos only, up to 15 MB each."); continue; }
+      const id = crypto.randomUUID();
+      setShots((p) => [...p, { id, preview: URL.createObjectURL(file), state: "uploading" }]);
+      const path = `requests/${id}.${file.name.split(".").pop()?.toLowerCase() ?? "jpg"}`;
+      const { error: upErr } = await supabaseBrowser().storage.from("estimate-photos").upload(path, file, { contentType: file.type, upsert: false });
+      setShots((p) => p.map((s) => (s.id === id ? { ...s, state: upErr ? "error" : "done", path: upErr ? undefined : path } : s)));
+    }
+    if (fileInput.current) fileInput.current.value = "";
+  }
+
+  const total = Math.round(bags * bagPrice * 100) / 100;
+  const uploading = shots.some((s) => s.state === "uploading");
+
+  function send(formData: FormData) {
+    const mulch = mode === "mulch";
+    const eventId = crypto.randomUUID();
+    const set = (k: string, v: string) => formData.set(k, v);
+    set("event_id", eventId);
+    set("page_url", window.location.href);
+    set("depth_inches", "3");
+    set("site_visit", visit && !mulch ? "1" : "0");
+    set("photo_paths", JSON.stringify(shots.filter((s) => s.path).map((s) => s.path)));
+    if (mulch) {
+      set("material_slug", mulchSlug);
+      set("material_name", mulchName);
+      set("square_feet", String(bags * SQFT_PER_BAG));
+      set("estimated_total", String(total));
+      set("quote_note", `${bags} bags of ${mulchName}, about ${usd(total)}`);
+      set("preferred_time", when);
+      set("notes", `Wants ${bags} bags of mulch. When: ${when}.`);
+    } else {
+      set("notes", "Needs: Rock");
+    }
+    startSend(async () => {
+      const res = await submitEstimateRequest(formData);
+      if (res?.error) return setError(res.error);
+      setError("");
+      setSent(true);
+      // Tells Meta what the request is worth, so ads can chase bigger jobs.
+      track("Lead", mulch ? { content_category: "mulch", value: total, currency: "USD" } : { content_category: "rock" }, eventId);
+      count("Request sent");
+    });
+  }
+
+  if (sent) {
+    return (
+      <div className="rounded-3xl border-2 border-[var(--ink)] bg-[var(--paper)] p-6 sm:p-8">
+        <h2 className="text-3xl font-extrabold">Got it. Thanks!</h2>
+        <p className="mt-3 text-lg text-[var(--ink-soft)]">
+          {mode === "mulch"
+            ? `${bags} bags, about ${usd(total)}. We'll text you within a day to set the day.`
+            : visit
+              ? "We'll text you within a day to set a time to come measure."
+              : "We'll text you a price within a day."}{" "}
+          It&apos;ll come from {PHONE}. No payment now.
+        </p>
+        {shots.length === 0 && !visit && (
+          <>
+            <p className="mt-5 font-medium">Want to speed it up? Text us a photo of your beds.</p>
+            <TextUs className="mt-3 inline-block rounded-full bg-[var(--ink)] px-6 py-3 font-medium text-white">Text us a photo</TextUs>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <form data-estimate-form action={send} className="rounded-3xl border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-7">
+      {/* Mulch or rock. */}
+      <div role="tablist" aria-label="What do you need?" className="grid grid-cols-2 rounded-full bg-[var(--paper-deep)] p-1 text-lg font-semibold">
+        {(["mulch", "rock"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={mode === m}
+            onClick={() => { setMode(m); setError(""); count(m === "rock" ? "Rock picked" : "Mulch picked"); }}
+            className={"rounded-full py-2.5 capitalize " + (mode === m ? "bg-[var(--ink)] text-white" : "text-[var(--ink-soft)]")}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+
+      {mode === "mulch" ? (
+        <>
+          <p className="mt-6 text-center font-medium text-[var(--ink-soft)]">How many bags?</p>
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <button type="button" aria-label="Fewer bags" disabled={bags <= minBags} onClick={() => pick(bags - (bags > 60 ? 10 : 4))} className={ROUND}>−</button>
+            <output aria-live="polite" className="tnum text-center font-[family-name:var(--font-display)] text-6xl font-extrabold leading-none">
+              {bags}
+              <span className="mt-1 block text-base font-medium text-[var(--ink-soft)]">bags</span>
+            </output>
+            <button type="button" aria-label="More bags" onClick={() => pick(bags + (bags >= 60 ? 10 : 4))} className={ROUND}>+</button>
+          </div>
+
+          <div className="mt-4 flex justify-center gap-2">
+            {([["Small", sizes[0]], ["Typical", sizes[1]], ["Big", sizes[2]]] as const).map(([label, n]) => (
+              <label key={label} className={CHIP}>
+                <input type="radio" name="size" className="sr-only" checked={bags === n} onChange={() => pick(n)} />
+                {label} · {n}
+              </label>
+            ))}
+          </div>
+
+          <details className="mt-3 text-center">
+            <summary className="cursor-pointer text-sm font-medium text-[var(--clay-deep)] underline underline-offset-4">Not sure? Walk it off</summary>
+            <div className="mt-3 rounded-2xl bg-[var(--paper-warm)] p-4 text-left">
+              <p className="text-sm text-[var(--ink-soft)]">Walk along your beds and count your steps. We&apos;ll do the math.</p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <label className="text-sm text-[var(--muted)]">Steps long
+                  <input inputMode="numeric" value={long} onChange={(e) => walk(e.target.value.replace(/\D/g, ""), wide)} className="mt-1 w-full rounded-lg border border-[var(--line-strong)] px-3 py-2 text-[var(--ink)]" />
+                </label>
+                <label className="text-sm text-[var(--muted)]">Steps wide
+                  <input inputMode="numeric" value={wide} onChange={(e) => walk(long, e.target.value.replace(/\D/g, ""))} className="mt-1 w-full rounded-lg border border-[var(--line-strong)] px-3 py-2 text-[var(--ink)]" />
+                </label>
+              </div>
+              <p className="mt-3 text-sm text-[var(--ink-soft)]">
+                More than one bed? Add them up, or <TextUs className="font-medium text-[var(--clay-deep)] underline underline-offset-4">text us a photo</TextUs> and we&apos;ll count for you.
+              </p>
+            </div>
+          </details>
+
+          <p className="mt-5 border-t border-[var(--line)] pt-5 text-center">
+            <span className="tnum font-[family-name:var(--font-display)] text-5xl font-extrabold text-[var(--clay-deep)]">{usd(total)}</span>
+            <span className="mt-1 block text-[var(--ink-soft)]">delivered and spread. That&apos;s everything.</span>
+          </p>
+
+          <fieldset className="mt-5">
+            <legend className="mb-2 text-sm text-[var(--muted)]">When do you want it?</legend>
+            <div className="flex flex-wrap gap-2">
+              {months.map((m) => (
+                <label key={m} className={CHIP}>
+                  <input type="radio" name="when" className="sr-only" checked={when === m} onChange={() => setWhen(m)} />
+                  {m}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      ) : (
+        <>
+          <p className="mt-6 text-lg font-medium">Rock is priced by the job.</p>
+          <p className="mt-1 text-[var(--ink-soft)]">Show us the spot and we&apos;ll text you a price. Gravel, river rock, decomposed granite, all of it.</p>
+
+          <div className="mt-4 flex flex-wrap gap-3">
+            {shots.map((s) => (
+              <div key={s.id} className="relative h-20 w-20 overflow-hidden rounded-xl border border-[var(--line)]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={s.preview} alt="Your photo" className="h-full w-full object-cover" />
+                {s.state !== "done" && <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-xs text-white">{s.state === "uploading" ? "…" : "failed"}</span>}
+              </div>
+            ))}
+            {shots.length < MAX_PHOTOS && (
+              <button type="button" onClick={() => fileInput.current?.click()} className={"rounded-xl border-2 border-dashed border-[var(--ink)] font-medium " + (shots.length ? "h-20 w-20 text-2xl" : "w-full py-4 text-lg")}>
+                {shots.length ? "+" : "+ Add a photo"}
+              </button>
+            )}
+          </div>
+          <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
+
+          <label className="mt-4 flex items-center gap-3">
+            <input type="checkbox" checked={visit} onChange={(e) => setVisit(e.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--ink)]" />
+            <span>Or come measure it for me (free)</span>
+          </label>
+        </>
+      )}
+
+      <label htmlFor="os-phone" className="mb-1.5 mt-5 block text-sm text-[var(--muted)]">Your phone number</label>
+      <input id="os-phone" name="phone" type="tel" required autoComplete="tel" placeholder="214-555-0100" className="w-full rounded-xl border-2 border-[var(--line-strong)] px-4 py-3 text-lg focus:border-[var(--ink)] focus:outline-none" />
+
+      <button disabled={pending || uploading} className="mt-3 w-full rounded-full bg-[var(--clay-deep)] py-4 text-lg font-semibold text-white disabled:opacity-50">
+        {pending ? "Sending…" : uploading ? "Photo uploading…" : mode === "mulch" ? "Text me to set it up" : "Text me a price"}
+      </button>
+      {error && <p role="alert" className="mt-2 text-center text-sm text-[var(--danger)]">{error}</p>}
+      <p className="mt-3 text-center text-sm text-[var(--muted)]">
+        No payment now.{mode === "mulch" ? ` ${minBags} bag minimum.` : ""} Or call <a href={"tel:" + PHONE} className="whitespace-nowrap underline underline-offset-2">{PHONE}</a>.
+      </p>
+    </form>
+  );
+}

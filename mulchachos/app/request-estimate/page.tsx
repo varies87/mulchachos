@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
-import CrewStory from "@/components/CrewStory";
-import Testimonials, { TopReview, pickTop } from "@/components/Testimonials";
+import Fresh from "@/components/Fresh";
 import { getTestimonials } from "@/lib/content";
 import RequestEstimateForm from "@/components/RequestEstimateForm";
 import {
@@ -38,7 +37,6 @@ export default async function RequestEstimatePage({
     getFabricTiers(),
     getTestimonials(),
   ]);
-  const top = pickTop(testimonials);
 
   const state = decodeQuote(params);
   const material =
@@ -84,31 +82,9 @@ export default async function RequestEstimatePage({
       }
     : null;
 
-  // Ads land here, from people who have never heard of us: a short form, then
-  // the same proof as the home page.
+  // Rock ads land here: the same one-card page as the home page, opened on rock.
   if (photoFirst) {
-    return (
-      <main>
-        <SiteHeader />
-        <section className="mx-auto grid max-w-6xl gap-8 px-6 pb-12 pt-8 sm:pb-16 sm:pt-14 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-14">
-          <div>
-            <h1 className="text-[min(2.6rem,10.6vw)] font-extrabold leading-[1.02] sm:text-6xl">Get a free estimate.</h1>
-            <p className="mt-4 max-w-md text-lg text-[var(--ink-soft)]">Rock and mulch, delivered and spread across Dallas. No commitment.</p>
-            {top && <TopReview t={top} />}
-          </div>
-          <div className="rounded-2xl border border-[var(--line)] p-5 shadow-lg shadow-[#453738]/5 sm:p-7">
-            <RequestEstimateForm
-              quick
-              summary={null}
-              record={{ material_slug: "", material_name: "", square_feet: 0, depth_inches: state.depth, weed_fabric: false, limited_access: false, estimated_total: 0, quote_note: "", zip: state.zip, beds: "" }}
-            />
-          </div>
-        </section>
-        <Testimonials items={testimonials.filter((t) => t !== top)} />
-        <CrewStory />
-        <SiteFooter />
-      </main>
-    );
+    return <Fresh start="rock" materials={materials} settings={settings} testimonials={testimonials} />;
   }
 
   return (
