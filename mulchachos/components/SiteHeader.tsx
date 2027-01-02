@@ -7,8 +7,8 @@ export const PHONE = "214-708-7503";
 const LINK = "text-[var(--ink-soft)] hover:text-[var(--clay)]";
 
 const CALL =
-  "rounded-full bg-[var(--clay)] px-3.5 py-2 text-sm font-medium " +
-  "text-white hover:bg-[var(--clay-deep)] sm:px-4";
+  "rounded-full bg-[var(--clay-deep)] px-4 py-2.5 text-base font-semibold " +
+  "text-white sm:px-5";
 
 export default function SiteHeader() {
   return (
@@ -20,7 +20,7 @@ export default function SiteHeader() {
         </a>
 
         {/* Wide screens: full text nav. */}
-        <nav className="ml-auto hidden items-center gap-5 text-sm sm:flex">
+        <nav className="ml-auto hidden items-center gap-6 text-base sm:flex">
           <a href="/estimate" className={LINK}>Get an estimate</a>
           <a href="/past-jobs" className={LINK}>Past jobs</a>
           <a href="/materials" className={LINK}>Materials</a>
@@ -28,8 +28,8 @@ export default function SiteHeader() {
         </nav>
 
         {/* Phones: text and call buttons plus the menu. */}
-        <div className="ml-auto flex items-center gap-2 sm:hidden">
-          <TextUs className="rounded-full border border-[var(--clay)] px-3.5 py-2 text-sm font-medium text-[var(--clay)]">Text</TextUs>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 sm:hidden">
+          <TextUs className="rounded-full border-2 border-[var(--clay-deep)] px-4 py-2 text-base font-semibold text-[var(--clay-deep)]">Text</TextUs>
           <a href={"tel:" + PHONE} className={CALL} aria-label={"Call " + PHONE}>
             Call
           </a>

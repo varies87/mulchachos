@@ -69,12 +69,12 @@ export default function Fresh({
               {quotes.map((t) => (
                 <li key={t.id}>
                   <span aria-label="5 out of 5 stars" role="img" className="text-[var(--clay)]">★★★★★</span>
-                  <p className="mt-1 leading-relaxed">“{short(t.quote)}”</p>
-                  <p className="mt-1 text-sm text-[var(--muted)]">{t.author}, on Google</p>
+                  <p className="mt-1 text-lg leading-relaxed">“{short(t.quote)}”</p>
+                  <p className="mt-1 text-base text-[var(--ink-soft)]">{t.author}, on Google</p>
                 </li>
               ))}
             </ul>
-            <p className="mt-6 text-[var(--ink-soft)]">
+            <p className="mt-6 text-lg text-[var(--ink-soft)]">
               350+ jobs done. Insured. If it&apos;s not right, we come back.{" "}
               {GOOGLE_REVIEWS_URL && <a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--clay-deep)] underline underline-offset-4">Read our reviews</a>}
             </p>

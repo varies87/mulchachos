@@ -42,7 +42,7 @@ export default function JobClips() {
       {CLIPS.map((c) => (
         <li key={c.src}>
           <video data-src={`/video/${c.src}.mp4`} poster={`/video/${c.src}.jpg`} muted loop playsInline preload="none" aria-label={c.caption} className="aspect-[9/16] w-full rounded-xl bg-[var(--paper-deep)] object-cover" />
-          <p className="mt-1.5 text-sm text-[var(--ink-soft)]">{c.caption}</p>
+          <p className="mt-1.5 text-base text-[var(--ink-soft)]">{c.caption}</p>
         </li>
       ))}
     </ul>

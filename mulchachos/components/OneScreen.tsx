@@ -22,7 +22,7 @@ const SQFT_PER_BAG = 8; // a 2 cu ft bag, spread 3 inches deep
 
 const usd = (n: number) => "$" + (Number.isInteger(n) ? n : n.toFixed(2)).toLocaleString();
 const CHIP =
-  "cursor-pointer rounded-full border border-[var(--line-strong)] px-3.5 py-1.5 text-sm font-medium " +
+  "cursor-pointer rounded-full border-2 border-[var(--line-strong)] px-1 py-2.5 text-center text-base font-medium " +
   "has-checked:border-[var(--ink)] has-checked:bg-[var(--ink)] has-checked:text-white";
 const ROUND =
   "flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-[var(--ink)] " +
@@ -183,8 +183,8 @@ export default function OneScreen({
         </p>
         {shots.length === 0 && !visit && (
           <>
-            <p className="mt-5 font-medium">Want to speed it up? Text us a photo of your beds.</p>
-            <TextUs className="mt-3 inline-block rounded-full bg-[var(--ink)] px-6 py-3 font-medium text-white">Text us a photo</TextUs>
+            <p className="mt-5 text-lg font-medium">Want to speed it up? Text us a photo of your beds.</p>
+            <TextUs className="mt-3 inline-block rounded-full bg-[var(--ink)] px-7 py-3.5 text-lg font-medium text-white">Text us a photo</TextUs>
           </>
         )}
       </div>
@@ -194,7 +194,8 @@ export default function OneScreen({
   return (
     <form data-estimate-form action={send} className="rounded-3xl border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-7">
       {/* Mulch or rock. */}
-      <div role="tablist" aria-label="What do you need?" className="grid grid-cols-2 rounded-full bg-[var(--paper-deep)] p-1 text-lg font-semibold">
+      <p className="mb-2 text-center text-lg font-medium">What do you need?</p>
+      <div role="tablist" aria-label="What do you need?" className="grid grid-cols-2 rounded-full bg-[var(--paper-deep)] p-1 text-xl font-semibold">
         {(["rock", "mulch"] as const).map((m) => (
           <button
             key={m}
@@ -202,17 +203,17 @@ export default function OneScreen({
             role="tab"
             aria-selected={mode === m}
             onClick={() => { onMode(m); setError(""); count(m === "rock" ? "Rock picked" : "Mulch picked"); }}
-            className={"rounded-full py-2.5 " + (mode === m ? "bg-[var(--ink)] text-white" : "text-[var(--ink-soft)]")}
+            className={"flex min-h-14 flex-wrap items-center justify-center gap-x-1.5 rounded-full px-2 py-2 leading-tight " + (mode === m ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]")}
           >
-            {m === "rock" ? "Rock" : <>Mulch <span className="text-base font-medium opacity-80">{usd(bagPrice)}/bag</span></>}
+            {m === "rock" ? "Rock" : <>Mulch <span className="whitespace-nowrap text-base font-medium opacity-80">{usd(bagPrice)}/bag</span></>}
           </button>
         ))}
       </div>
 
       {mode === "mulch" ? (
         <>
-          <p className="mt-6 text-center font-medium text-[var(--ink-soft)]">How many bags?</p>
-          <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="mt-6 text-center text-lg font-medium">How many bags?</p>
+          <div className="mt-2 flex items-center justify-between gap-2">
             <button type="button" aria-label="One bag fewer" disabled={bags <= minBags} {...stepper(-1)} className={ROUND + " touch-none"}>−</button>
             <label className="text-center">
               <input
@@ -227,35 +228,36 @@ export default function OneScreen({
                 }}
                 onBlur={() => { if (typing && Number(typing) < minBags) pick(minBags); setTyping(null); }}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
-                className="tnum w-[3.2ch] rounded-xl bg-transparent text-center font-[family-name:var(--font-display)] !text-6xl font-extrabold leading-none focus:bg-[var(--paper-warm)] focus:outline-none"
+                className="tnum w-[3.4ch] rounded-2xl border-2 border-[var(--line-strong)] bg-transparent py-1 text-center font-[family-name:var(--font-display)] !text-[min(3.75rem,15vw)] font-extrabold leading-none focus:border-[var(--ink)] focus:outline-none"
               />
-              <span className="mt-1 block text-base font-medium text-[var(--ink-soft)]">bags</span>
+              <span className="mt-1 block text-lg font-medium text-[var(--ink-soft)]">bags</span>
             </label>
             <button type="button" aria-label="One bag more" {...stepper(1)} className={ROUND + " touch-none"}>+</button>
           </div>
 
-          <div className="mt-4 flex justify-center gap-2">
+          <div className="mt-4 grid grid-cols-3 gap-2">
             {([["Small", sizes[0]], ["Medium", sizes[1]], ["Large", sizes[2]]] as const).map(([label, n]) => (
-              <label key={label} className={CHIP + " whitespace-nowrap px-3!"}>
+              <label key={label} className={CHIP + " rounded-2xl! leading-tight"}>
                 <input type="radio" name="size" className="sr-only" checked={bags === n} onChange={() => pick(n)} />
-                {label} {n}
+                <span className="block">{label}</span>
+                <span className="block text-lg font-bold">{n}</span>
               </label>
             ))}
           </div>
 
-          <details className="mt-3 text-center">
-            <summary className="cursor-pointer text-sm font-medium text-[var(--clay-deep)] underline underline-offset-4">Not sure? Measure it</summary>
+          <details className="mt-3">
+            <summary className="cursor-pointer rounded-full border-2 border-[var(--line-strong)] py-2.5 text-center text-base font-medium text-[var(--clay-deep)]">Not sure how many? Measure it</summary>
             <div className="mt-3 rounded-2xl bg-[var(--paper-warm)] p-4 text-left">
-              <p className="text-sm text-[var(--ink-soft)]">Measure a bed in feet. We&apos;ll do the math.</p>
+              <p className="text-base text-[var(--ink-soft)]">Measure a bed in feet. We&apos;ll do the math.</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <label className="text-sm text-[var(--muted)]">Feet long
-                  <input inputMode="numeric" value={long} onChange={(e) => measure(e.target.value.replace(/\D/g, ""), wide)} className="mt-1 w-full rounded-lg border border-[var(--line-strong)] px-3 py-2 text-[var(--ink)]" />
+                <label className="text-base text-[var(--ink-soft)]">Feet long
+                  <input inputMode="numeric" value={long} onChange={(e) => measure(e.target.value.replace(/\D/g, ""), wide)} className="mt-1 w-full rounded-lg border-2 border-[var(--line-strong)] px-3 py-2.5 !text-lg text-[var(--ink)]" />
                 </label>
-                <label className="text-sm text-[var(--muted)]">Feet wide
-                  <input inputMode="numeric" value={wide} onChange={(e) => measure(long, e.target.value.replace(/\D/g, ""))} className="mt-1 w-full rounded-lg border border-[var(--line-strong)] px-3 py-2 text-[var(--ink)]" />
+                <label className="text-base text-[var(--ink-soft)]">Feet wide
+                  <input inputMode="numeric" value={wide} onChange={(e) => measure(long, e.target.value.replace(/\D/g, ""))} className="mt-1 w-full rounded-lg border-2 border-[var(--line-strong)] px-3 py-2.5 !text-lg text-[var(--ink)]" />
                 </label>
               </div>
-              <p className="mt-3 text-sm text-[var(--ink-soft)]">
+              <p className="mt-3 text-base text-[var(--ink-soft)]">
                 More than one bed? Add them up, or <TextUs className="font-medium text-[var(--clay-deep)] underline underline-offset-4">text us a photo</TextUs> and we&apos;ll count for you.
               </p>
             </div>
@@ -263,12 +265,12 @@ export default function OneScreen({
 
           <p className="mt-5 border-t border-[var(--line)] pt-5 text-center">
             <span className="tnum font-[family-name:var(--font-display)] text-5xl font-extrabold text-[var(--clay-deep)]">{usd(total)}</span>
-            <span className="mt-1 block text-[var(--ink-soft)]">delivered and spread. That&apos;s everything.</span>
+            <span className="mt-1 block text-lg text-[var(--ink-soft)]">delivered and spread. That&apos;s everything.</span>
           </p>
 
           <fieldset className="mt-5">
-            <legend className="mb-2 text-sm text-[var(--muted)]">When do you want it?</legend>
-            <div className="flex flex-wrap gap-2">
+            <legend className="mb-2 text-lg font-medium">When do you want it?</legend>
+            <div className="grid grid-cols-4 gap-2">
               {months.map((m) => (
                 <label key={m} className={CHIP}>
                   <input type="radio" name="when" className="sr-only" checked={when === m} onChange={() => setWhen(m)} />
@@ -280,8 +282,8 @@ export default function OneScreen({
         </>
       ) : (
         <>
-          <p className="mt-6 text-lg font-medium">Rock is priced by the job.</p>
-          <p className="mt-1 text-[var(--ink-soft)]">Show us the spot and we&apos;ll text you a price. Gravel, river rock, decomposed granite, all of it.</p>
+          <p className="mt-6 text-xl font-semibold">Rock is priced by the job.</p>
+          <p className="mt-1 text-lg text-[var(--ink-soft)]">Show us the spot and we&apos;ll text you a price. Gravel, river rock, decomposed granite, all of it.</p>
 
           <div className="mt-4 flex flex-wrap gap-3">
             {shots.map((s) => (
@@ -299,22 +301,25 @@ export default function OneScreen({
           </div>
           <input ref={fileInput} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
 
-          <label className="mt-4 flex items-center gap-3">
-            <input type="checkbox" checked={visit} onChange={(e) => setVisit(e.target.checked)} className="h-5 w-5 shrink-0 accent-[var(--ink)]" />
+          <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 text-lg">
+            <input type="checkbox" checked={visit} onChange={(e) => setVisit(e.target.checked)} className="h-6 w-6 shrink-0 accent-[var(--ink)]" />
             <span>Or come measure it for me (free)</span>
           </label>
         </>
       )}
 
-      <label htmlFor="os-phone" className="mb-1.5 mt-5 block text-sm text-[var(--muted)]">Your phone number</label>
-      <input id="os-phone" name="phone" type="tel" required autoComplete="tel" placeholder="214-555-0100" className="w-full rounded-xl border-2 border-[var(--line-strong)] px-4 py-3 text-lg focus:border-[var(--ink)] focus:outline-none" />
+      <label htmlFor="os-phone" className="mb-1.5 mt-5 block text-lg font-medium">Your cell phone number</label>
+      <input id="os-phone" name="phone" type="tel" required autoComplete="tel" className="w-full rounded-xl border-2 border-[var(--ink-soft)] px-4 py-3.5 !text-xl focus:border-[var(--ink)] focus:outline-none" />
 
-      <button disabled={pending || uploading} className="mt-3 w-full rounded-full bg-[var(--clay-deep)] py-4 text-lg font-semibold text-white disabled:opacity-50">
+      <button disabled={pending || uploading} className="mt-3 w-full rounded-full bg-[var(--clay-deep)] py-4 text-xl font-semibold text-white disabled:opacity-50">
         {pending ? "Sending…" : uploading ? "Photo uploading…" : mode === "mulch" ? "Text me to set it up" : "Text me a price"}
       </button>
-      {error && <p role="alert" className="mt-2 text-center text-sm text-[var(--danger)]">{error}</p>}
-      <p className="mt-3 text-center text-sm text-[var(--muted)]">
-        No payment now.{mode === "mulch" ? ` ${minBags} bag minimum.` : ""} Or call <a href={"tel:" + PHONE} className="whitespace-nowrap underline underline-offset-2">{PHONE}</a>.
+      {error && <p role="alert" className="mt-2 text-center text-base font-medium text-[var(--danger)]">{error}</p>}
+      <a href={"tel:" + PHONE} className="mt-3 block w-full rounded-full border-2 border-[var(--ink)] py-3.5 text-center text-lg font-semibold">
+        Or call {PHONE}
+      </a>
+      <p className="mt-3 text-center text-base text-[var(--ink-soft)]">
+        No payment now.{mode === "mulch" ? ` ${minBags} bag minimum.` : ""}
       </p>
     </form>
   );

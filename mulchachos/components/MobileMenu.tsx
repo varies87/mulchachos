@@ -12,7 +12,7 @@ export default function MobileMenu({ phone }: { phone: string }) {
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Close menu" : "Open menu"}
         aria-expanded={open}
-        className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--line)] text-[var(--ink)]"
+        className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-[var(--line-strong)] px-2.5 text-base font-medium text-[var(--ink)]"
       >
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           {open ? (
@@ -21,6 +21,7 @@ export default function MobileMenu({ phone }: { phone: string }) {
             <path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
           )}
         </svg>
+        Menu
       </button>
 
       {open && (

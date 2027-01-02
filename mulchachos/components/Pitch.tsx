@@ -54,7 +54,7 @@ export default function Pitch({
           By the Mulchachos, a crew of Dallas high schoolers.{" "}
           <a href="#reviews" className="whitespace-nowrap font-medium text-[var(--ink)]"><span aria-hidden="true" className="text-[var(--clay)]">★★★★★</span> on Google</a>
         </p>
-        <a href="/past-jobs" className="mt-2 inline-block font-medium text-[var(--clay-deep)] underline underline-offset-4">See our past jobs</a>
+        <a href="/past-jobs" className="mt-3 inline-flex min-h-12 items-center rounded-full border-2 border-[var(--ink)] px-5 text-lg font-medium">See our past jobs <span aria-hidden="true" className="ml-2">→</span></a>
       </div>
 
       <OneScreen mode={mode} onMode={setMode} {...card} />
