@@ -192,27 +192,33 @@ export default function OneScreen({
   }
 
   return (
-    <form data-estimate-form action={send} className="rounded-3xl border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-7">
-      {/* Mulch or rock. */}
-      <p className="mb-2 text-center text-lg font-medium">What do you need?</p>
-      <div role="tablist" aria-label="What do you need?" className="grid grid-cols-2 rounded-full bg-[var(--paper-deep)] p-1 text-xl font-semibold">
+    <form data-estimate-form action={send} className="rounded-3xl border-2 border-[var(--ink)] bg-[var(--paper)] p-4 sm:p-7">
+      {/* Rock or mulch: two plain choices with a filled dot on the one that's picked, like any form. */}
+      <p className="mb-2 text-lg font-semibold">What do you need?</p>
+      <div role="radiogroup" aria-label="What do you need?" className="grid grid-cols-2 gap-2">
         {(["rock", "mulch"] as const).map((m) => (
           <button
             key={m}
             type="button"
-            role="tab"
-            aria-selected={mode === m}
+            role="radio"
+            aria-checked={mode === m}
             onClick={() => { onMode(m); setError(""); count(m === "rock" ? "Rock picked" : "Mulch picked"); }}
-            className={"flex min-h-14 flex-wrap items-center justify-center gap-x-1.5 rounded-full px-2 py-2 leading-tight " + (mode === m ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]")}
+            className={"flex min-h-16 items-center gap-2.5 rounded-2xl border-2 px-3 py-2 text-left leading-tight " + (mode === m ? "border-[var(--ink)] bg-[var(--ink)] text-white" : "border-[var(--line-strong)] bg-[var(--paper)]")}
           >
-            {m === "rock" ? "Rock" : <>Mulch <span className="whitespace-nowrap text-base font-medium opacity-80">{usd(bagPrice)}/bag</span></>}
+            <span aria-hidden="true" className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 " + (mode === m ? "border-white" : "border-[var(--ink-soft)]")}>
+              {mode === m && <span className="h-3 w-3 rounded-full bg-white" />}
+            </span>
+            <span>
+              <span className="block text-xl font-bold">{m === "rock" ? "Rock" : "Mulch"}</span>
+              <span className="block text-base opacity-85">{m === "rock" ? "Free quote" : `${usd(bagPrice)} a bag`}</span>
+            </span>
           </button>
         ))}
       </div>
 
       {mode === "mulch" ? (
         <>
-          <p className="mt-6 text-center text-lg font-medium">How many bags?</p>
+          <p className="mt-5 text-center text-lg font-medium">How many bags?</p>
           <div className="mt-2 flex items-center justify-between gap-2">
             <button type="button" aria-label="One bag fewer" disabled={bags <= minBags} {...stepper(-1)} className={ROUND + " touch-none"}>−</button>
             <label className="text-center">
@@ -282,8 +288,7 @@ export default function OneScreen({
         </>
       ) : (
         <>
-          <p className="mt-6 text-xl font-semibold">Rock is priced by the job.</p>
-          <p className="mt-1 text-lg text-[var(--ink-soft)]">Show us the spot and we&apos;ll text you a price. Gravel, river rock, decomposed granite, all of it.</p>
+          <p className="mt-5 text-[var(--ink-soft)]">Gravel, river rock, decomposed granite, all of it. Show us the spot and we&apos;ll text you a price.</p>
 
           <div className="mt-4 flex flex-wrap gap-3">
             {shots.map((s) => (

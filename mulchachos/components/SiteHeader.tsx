@@ -16,7 +16,7 @@ export default function SiteHeader() {
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-5 py-2 sm:gap-6 sm:px-6 sm:py-2.5">
         <a href="/" className="shrink-0">
           {/* The source PNG is 1024px and ~740 KB; this serves a few-KB copy at display size. */}
-          <Image src="/logo.png" alt="Preston Hollow Mulchachos" width={64} height={64} priority className="h-13 w-13 sm:h-16 sm:w-16" />
+          <Image src="/logo.png" alt="Preston Hollow Mulchachos" width={64} height={64} priority className="h-11 w-11 sm:h-16 sm:w-16" />
         </a>
 
         {/* Wide screens: full text nav. */}

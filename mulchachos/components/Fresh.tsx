@@ -56,7 +56,7 @@ export default function Fresh({
     <main>
       <SiteHeader />
 
-      <section className="mx-auto grid max-w-5xl gap-6 px-4 pb-12 pt-4 sm:px-6 sm:pt-8 lg:grid-cols-2 lg:items-start lg:gap-12 lg:pt-12">
+      <section className="mx-auto grid max-w-5xl gap-6 px-4 pb-12 pt-3 sm:px-6 sm:pt-8 lg:grid-cols-2 lg:items-start lg:gap-12 lg:pt-12">
         {mulch ? (
           <Pitch start={start} price={price} card={{ bagPrice, minBags, sizes, mulchSlug: mulch.slug, mulchName: mulch.name, months: months() }} />
         ) : null}
