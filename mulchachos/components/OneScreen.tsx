@@ -193,7 +193,7 @@ export default function OneScreen({
 
   return (
     <form data-estimate-form action={send} className="rounded-3xl border-2 border-[var(--ink)] bg-[var(--paper)] p-4 sm:p-7">
-      {/* Rock or mulch: two plain choices with a filled dot on the one that's picked, like any form. */}
+      {/* Rock or mulch: two buttons in the same style as the rest of the card. The picked one is filled. */}
       <p className="mb-2 text-lg font-semibold">What do you need?</p>
       <div role="radiogroup" aria-label="What do you need?" className="grid grid-cols-2 gap-2">
         {(["rock", "mulch"] as const).map((m) => (
@@ -203,15 +203,9 @@ export default function OneScreen({
             role="radio"
             aria-checked={mode === m}
             onClick={() => { onMode(m); setError(""); count(m === "rock" ? "Rock picked" : "Mulch picked"); }}
-            className={"flex min-h-16 items-center gap-2.5 rounded-2xl border-2 px-3 py-2 text-left leading-tight " + (mode === m ? "border-[var(--ink)] bg-[var(--ink)] text-white" : "border-[var(--line-strong)] bg-[var(--paper)]")}
+            className={"min-h-13 rounded-full border-2 px-3 py-2.5 text-center text-xl font-semibold leading-tight " + (mode === m ? "border-[var(--ink)] bg-[var(--ink)] text-white" : "border-[var(--line-strong)] bg-[var(--paper)] text-[var(--ink)]")}
           >
-            <span aria-hidden="true" className={"flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 " + (mode === m ? "border-white" : "border-[var(--ink-soft)]")}>
-              {mode === m && <span className="h-3 w-3 rounded-full bg-white" />}
-            </span>
-            <span>
-              <span className="block text-xl font-bold">{m === "rock" ? "Rock" : "Mulch"}</span>
-              <span className="block text-base opacity-85">{m === "rock" ? "Free quote" : `${usd(bagPrice)} a bag`}</span>
-            </span>
+            {m === "rock" ? "Rock" : <>Mulch <span className="whitespace-nowrap text-base font-medium opacity-80">{usd(bagPrice)}/bag</span></>}
           </button>
         ))}
       </div>
