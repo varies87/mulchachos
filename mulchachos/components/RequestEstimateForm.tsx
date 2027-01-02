@@ -69,6 +69,7 @@ export default function RequestEstimateForm({
   // (or to double-check) the customer's own numbers.
   const [visit, setVisit] = useState(defaultVisit);
   const [shots, setShots] = useState<Shot[]>([]);
+  const [need, setNeed] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -122,6 +123,8 @@ export default function RequestEstimateForm({
 
   function submit(formData: FormData) {
     const paths = shots.filter((s) => s.state === "done" && s.path).map((s) => s.path!);
+    // The quick form's one-tap answer travels in the notes, so it shows up wherever notes do.
+    if (need) formData.set("notes", [`Needs: ${need}`, String(formData.get("notes") ?? "").trim()].filter(Boolean).join("\n"));
     formData.set("photo_paths", JSON.stringify(paths));
     // One ID for both the browser pixel and the server's Conversions API
     // event, so Meta counts this lead once.
@@ -162,7 +165,7 @@ export default function RequestEstimateForm({
   // Uploaded to storage as they are picked, previewed locally.
   const photoPicker = (
       <div>
-        <label className={LABEL}>Photos (optional)</label>
+        <label className={LABEL}>{quick ? "Photos of your beds (optional)" : "Photos (optional)"}</label>
 
         <div className="flex flex-wrap gap-3">
           {shots.map((s) => (
@@ -182,9 +185,9 @@ export default function RequestEstimateForm({
 
           {shots.length === 0 ? (
             // Nothing picked yet: one big, obvious button (opens the camera or photo library on a phone).
-            <button type="button" onClick={() => fileInput.current?.click()} className="flex w-full flex-col items-center justify-center rounded-lg border-2 border-dashed border-[var(--clay)] bg-[var(--paper-warm)] px-4 py-6 text-[var(--clay)] hover:bg-[var(--paper-deep)]">
-              <span className="text-3xl leading-none">+</span>
-              <span className="mt-1 text-lg font-medium">Add photos</span>
+            <button type="button" onClick={() => fileInput.current?.click()} className={"flex w-full items-center justify-center rounded-lg border-2 border-dashed border-[var(--clay)] bg-[var(--paper-warm)] px-4 text-[var(--clay)] hover:bg-[var(--paper-deep)] " + (quick ? "gap-2 py-3" : "flex-col py-6")}>
+              <span className={quick ? "text-2xl leading-none" : "text-3xl leading-none"}>+</span>
+              <span className={"text-lg font-medium" + (quick ? "" : " mt-1")}>Add photos</span>
             </button>
           ) : shots.length < MAX_PHOTOS && (
             <button type="button" onClick={() => fileInput.current?.click()} className="flex h-24 w-24 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--line-strong)] text-sm text-[var(--muted)] hover:border-[var(--clay)] hover:text-[var(--clay)]">
@@ -297,9 +300,20 @@ export default function RequestEstimateForm({
       {quick ? (
         <>
           <div>
-            <label className={LABEL} htmlFor="re-phone">Phone</label>
+            <label className={LABEL} htmlFor="re-phone">Your phone number, so we can text you</label>
             <input id="re-phone" name="phone" type="tel" required className={FIELD} autoComplete="tel" placeholder="214-555-0100" />
           </div>
+          <fieldset>
+            <legend className={LABEL}>What do you need?</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {["Mulch", "Rock", "Not sure"].map((n) => (
+                <label key={n} className="cursor-pointer rounded-lg border border-[var(--line-strong)] py-2.5 text-center font-medium has-checked:border-[var(--clay-deep)] has-checked:bg-[var(--clay-deep)] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--clay)]">
+                  <input type="radio" name="need" checked={need === n} onChange={() => setNeed(n)} className="sr-only" />
+                  {n}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           {photoPicker}
           <details>
             <summary className="cursor-pointer text-sm font-medium text-[var(--clay)]">Add your name, address, or a note</summary>

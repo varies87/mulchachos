@@ -12,6 +12,6 @@ export default function CornerClip() {
     v.play().catch(() => {});
   }, []);
   return (
-    <video ref={ref} poster="/video/clip1.jpg" muted loop playsInline preload="none" aria-label="A trailer load of river rock being dumped on a job" className="absolute -bottom-10 right-4 aspect-[4/5] w-[27%] max-w-44 rounded-xl border-4 border-white bg-[var(--paper-deep)] object-cover sm:right-6 lg:-bottom-8 lg:-right-4" />
+    <video ref={ref} poster="/video/clip1.jpg" muted loop playsInline preload="none" aria-label="A trailer load of river rock being dumped on a job" className="absolute -bottom-6 right-4 aspect-square w-[24%] max-w-44 rounded-xl border-4 border-white bg-[var(--paper-deep)] object-cover sm:right-6 lg:-bottom-8 lg:-right-4" />
   );
 }

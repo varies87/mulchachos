@@ -19,7 +19,9 @@ const LONG = 350;
  */
 export default function Testimonials({ items }: { items: Testimonial[] }) {
   if (items.length === 0) return null;
-  const sorted = [...items].sort((a, b) => a.quote.length - b.quote.length);
+  // Reviews that mention the high schoolers go first: that is who the ads show.
+  const crew = (t: Testimonial) => (/high school/i.test(t.quote) ? 0 : 1);
+  const sorted = [...items].sort((a, b) => crew(a) - crew(b) || a.quote.length - b.quote.length);
 
   return (
     <section id="reviews" className="scroll-mt-6 bg-[var(--paper-warm)] py-12 sm:py-16">

@@ -100,12 +100,13 @@ export default async function RequestEstimatePage({
             record={{ material_slug: "", material_name: "", square_feet: 0, depth_inches: state.depth, weed_fabric: false, limited_access: false, estimated_total: 0, quote_note: "", zip: state.zip, beds: "" }}
           />
         </CrewHero>
+        <Testimonials items={testimonials} />
+
         <MulchachoPromise />
         <section id="work" className="mx-auto max-w-6xl px-6 pb-12 sm:pb-16">
           <h2 className="mb-5 text-3xl font-extrabold">On the job</h2>
           <JobGallery photos={photos} />
         </section>
-        <Testimonials items={testimonials} />
         <CrewStory />
         <SiteFooter />
       </main>

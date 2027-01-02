@@ -3,8 +3,8 @@ import CornerClip from "./CornerClip";
 
 /**
  * The top of the home page and of the page ads point to. Ads show high
- * schoolers working, so the page opens with the same faces, one line people
- * remember, and the form.
+ * schoolers working, so the page opens with the same faces, a headline that
+ * says what we do, our rating, and the form.
  */
 export default function CrewHero({ children }: { children: React.ReactNode }) {
   return (
@@ -19,24 +19,27 @@ export default function CrewHero({ children }: { children: React.ReactNode }) {
               height={1350}
               priority
               sizes="(max-width: 1024px) 100vw, 55vw"
-              className="aspect-[3/2] w-full object-cover object-[50%_48%] sm:aspect-[2/1] lg:aspect-[4/3] lg:rounded-2xl"
+              className="aspect-[2/1] w-full object-cover object-[50%_44%] lg:aspect-[4/3] lg:rounded-2xl"
             />
             <CornerClip />
           </div>
-          <div className="px-6 pt-5 lg:px-0 lg:pt-7">
-            <h1 className="text-[min(3.1rem,12.4vw)] font-extrabold leading-[0.95] sm:text-7xl lg:text-[4.1rem]">
-              You point.<br />We shovel.
+          <div className="px-6 pt-4 lg:px-0 lg:pt-7">
+            <h1 className="max-w-[17ch] text-[min(2.2rem,8.8vw)] font-extrabold leading-[1.02] sm:text-6xl lg:text-[3.4rem]">
+              Rock and mulch, spread by high schoolers.
             </h1>
             <p className="mt-3 max-w-md text-lg leading-snug text-white/90">
-              We&apos;re the Mulchachos, Dallas high schoolers who deliver and spread rock and mulch.
+              We&apos;re the Mulchachos of Dallas. We deliver it and spread it in one visit.
+            </p>
+            <p className="mt-2 font-medium">
+              <span aria-hidden="true" className="tracking-wide">★★★★★</span>{" "}
+              <a href="#reviews" className="underline underline-offset-4">Rated 5 stars on Google</a> · Insured
             </p>
           </div>
         </div>
 
-        <div className="px-4 pb-8 pt-6 sm:px-6 lg:p-0">
+        <div className="px-4 pb-8 pt-5 sm:px-6 lg:p-0">
           <div id="quote" className="scroll-mt-4 rounded-2xl bg-[var(--paper)] p-5 text-[var(--ink)] sm:p-7">
-            <h2 className="text-2xl font-extrabold">Want a price?</h2>
-            <p className="mb-5 mt-1 text-[var(--ink-soft)]">Leave your number and we&apos;ll text you. Photos help.</p>
+            <h2 className="mb-3 text-2xl font-extrabold">Get a free price.</h2>
             {children}
           </div>
         </div>

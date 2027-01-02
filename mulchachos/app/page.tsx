@@ -34,14 +34,14 @@ export default async function Home() {
         <RequestEstimateForm quick summary={null} record={BLANK} />
       </CrewHero>
 
+      <Testimonials items={testimonials} />
+
       <MulchachoPromise />
 
       <section id="work" className="mx-auto max-w-6xl px-6 pb-12 sm:pb-16">
         <h2 className="mb-5 text-3xl font-extrabold">On the job</h2>
         <JobGallery photos={photos} />
       </section>
-
-      <Testimonials items={testimonials} />
 
       <CrewStory />
 
